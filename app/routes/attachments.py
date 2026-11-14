@@ -1,5 +1,6 @@
 """Intentionally insecure file handling: classroom lab, do NOT expose online."""
 from uuid import uuid4
+from ..auth import require_user, require_csrf
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -11,7 +12,7 @@ from ..schemas import AttachmentOut
 router = APIRouter(tags=["Attachments — LAB ONLY"])
 
 
-@router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201)
+@router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201, dependencies=[Depends(require_csrf)])
 async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
     if db.get(LeaveRequest, leave_id) is None:
         raise HTTPException(status_code=404, detail="Leave request not found")
@@ -36,7 +37,7 @@ async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Ses
     return attachment
 
 
-@router.get("/attachments/raw", include_in_schema=True)
+@router.get("/attachments/raw", include_in_schema=True, dependencies=[Depends(require_user)])
 def legacy_raw_download(filename: str):
     """Legacy demo endpoint; deliberately vulnerable to path traversal."""
     # KNOWN FLAW (Phase 2): untrusted path component is not constrained to UPLOAD_DIR.
@@ -46,7 +47,7 @@ def legacy_raw_download(filename: str):
     return FileResponse(path, media_type="application/octet-stream")
 
 
-@router.get("/attachments/{attachment_id}")
+@router.get("/attachments/{attachment_id}", dependencies=[Depends(require_user)])
 def download_attachment(attachment_id: int, db: Session = Depends(get_db)):
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:

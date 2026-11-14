@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 from app.database import Base, get_db
 from app.main import app
 from app import models  # noqa: F401
+from app.auth import hash_password
+from app.models import Account
 from app.routes import attachments
 
 
@@ -15,6 +17,9 @@ def client(tmp_path, monkeypatch):
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(Account(email="tester@example.test", password_hash=hash_password("test-passphrase-sec-r1"), role="ADMIN"))
+        session.commit()
     monkeypatch.setattr(attachments, "UPLOAD_DIR", tmp_path / "uploads")
     attachments.UPLOAD_DIR.mkdir()
 
@@ -25,6 +30,9 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app) as test_client:
+            auth = test_client.post('/auth/login', json={'email': 'tester@example.test', 'password': 'test-passphrase-sec-r1'})
+            assert auth.status_code == 200
+            test_client.headers.update({'X-CSRF-Token': auth.json()['csrf_token']})
             yield test_client
     finally:
         app.dependency_overrides.clear()

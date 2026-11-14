@@ -3,8 +3,15 @@ const $ = (id) => document.getElementById(id);
 const names = {VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
 const statusNames = {PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let employees = [], leaves = [], currentEmployee = '', latestLeaveId = null;
+let csrfToken = null;
+const mutatingMethods = new Set(['POST','PUT','PATCH','DELETE']);
+
 const message = (text, error=false) => {const box=$('feedback');box.hidden=false;box.textContent=text;box.classList.toggle('error',error);};
-async function api(path, options={}) { const res=await fetch(path,options); if(!res.ok){let detail;try{detail=(await res.json()).detail;}catch{};throw new Error(typeof detail==='string'?detail:`Błąd żądania: ${res.status}`);} return res.json(); }
+async function api(path, options={}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (mutatingMethods.has(method) && csrfToken) headers.set('X-CSRF-Token', csrfToken);
+  const res=await fetch(path,{...options,credentials:'same-origin',headers}); if(!res.ok){let detail;try{detail=(await res.json()).detail;}catch{};throw new Error(typeof detail==='string'?detail:`Błąd żądania: ${res.status}`);} if (res.status === 204 || res.status === 205) return null; return res.json(); }
 function showSection(section){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===section));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===section));$('feedback').hidden=true;}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>showSection(n.dataset.section)));
 document.querySelectorAll('[data-goto]').forEach(n=>n.addEventListener('click',()=>showSection(n.dataset.goto)));
@@ -19,4 +26,32 @@ $('addEmployee').addEventListener('click',()=>$('employeeDialog').showModal());$
 $('employeeForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.target;const payload=Object.fromEntries(new FormData(form));try{const employee=await api('/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('employeeDialog').close();form.reset();await refreshEmployees(String(employee.id));message('Dodano pracownika testowego.');}catch(err){message(err.message,true);$('employeeDialog').close();}});
 $('leaveForm').addEventListener('submit',async e=>{e.preventDefault();if(!currentEmployee){message('Najpierw wybierz lub dodaj pracownika testowego.',true);return;}const form=e.target;const payload=Object.fromEntries(new FormData(form));payload.employee_id=Number(currentEmployee);if(!payload.reason)payload.reason=null;if(payload.end_date<payload.start_date){message('Data zakończenia nie może poprzedzać daty rozpoczęcia.',true);return;}try{const leave=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});latestLeaveId=leave.id;$('createdLeaveId').textContent=`#${leave.id}`;$('uploadAfter').hidden=false;form.reset();await refreshLeaves();message(`Zapisano wniosek #${leave.id}. Możesz teraz dodać PDF.`);}catch(err){message(err.message,true);}});
 $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const file=$('uploadFile').files[0];if(!file){message('Wybierz plik PDF.',true);return;}const body=new FormData();body.append('file',file);try{await api(`/leaves/${latestLeaveId}/attachments`,{method:'POST',body});e.target.reset();message('Załącznik dodany do wniosku.');}catch(err){message(err.message,true);}});
-refreshEmployees().catch(err=>message(`Nie można pobrać danych: ${err.message}`,true));
+async function enterPortal(auth) {
+  csrfToken=auth.csrf_token;
+  $('loginScreen').hidden=true;
+  $('appShell').hidden=false;
+  await refreshEmployees();
+  if (auth.employee_id && employees.some(e=>e.id===auth.employee_id)) {
+    currentEmployee=String(auth.employee_id);
+    $('employeeSelect').value=currentEmployee;
+    await refreshLeaves();
+  }
+}
+$('loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const payload=Object.fromEntries(new FormData(e.target));
+  try {
+    const auth=await api('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    e.target.reset(); $('loginError').textContent='';
+    await enterPortal(auth);
+  } catch(err) { $('loginError').textContent=err.message; }
+});
+$('logoutButton').addEventListener('click',async ()=>{
+  try { await api('/auth/logout',{method:'POST'}); }
+  catch(err) { message(err.message,true); return; }
+  csrfToken=null; employees=[];leaves=[];currentEmployee='';
+  $('appShell').hidden=true; $('loginScreen').hidden=false;
+});
+api('/auth/me').then(enterPortal).catch(()=>{
+  $('appShell').hidden=true; $('loginScreen').hidden=false;
+});

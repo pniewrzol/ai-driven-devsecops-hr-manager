@@ -1,3 +1,5 @@
+> **SEC-R1 (wersja pośrednia, localhost only):** dodano sesje HttpOnly i CSRF. Przed uruchomieniem konta utwórz `python create-account.py admin@example.test --role ADMIN`. RBAC i zabezpieczenia plików w przygotowaniu. Zobacz `docs/security/07_SEC_R1_IMPLEMENTATION.md`.
+
 # HR Leave Manager — Faza 1: DEV
 
 > **UWAGA: CELOWO PODATNE LABORATORIUM.** Tylko `127.0.0.1`, wyłącznie fikcyjne dane. Nie uruchamiaj w LAN, na serwerze publicznym, w kontenerze z opublikowanym portem ani z realnymi dokumentami kadrowymi. To **nie** jest wersja produkcyjna.

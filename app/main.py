@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import UPLOAD_DIR
 from .database import Base, engine
 from . import models  # noqa: F401 - register database models
-from .routes import employees, leaves, attachments
+from .routes import employees, leaves, attachments, auth
 
 
 @asynccontextmanager
@@ -18,11 +18,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="HR Leave Manager — Phase 1 (INSECURE LAB)",
-    description="Teaching-only draft API. Run exclusively on 127.0.0.1 using synthetic data.",
-    version="0.1.0",
+    title="HR Leave Manager — Phase 2 SEC-R1 (INTERIM LAB)",
+    description="SEC-R1: sessions and CSRF. RBAC and file-hardening pending: localhost only.",
+    version="0.2.0-r1",
     lifespan=lifespan,
 )
+app.include_router(auth.router)
 app.include_router(employees.router)
 app.include_router(leaves.router)
 app.include_router(attachments.router)
@@ -30,7 +31,7 @@ app.include_router(attachments.router)
 
 @app.get("/health", tags=["Health"])
 def health():
-    return {"status": "ok", "phase": "DEV", "security": "INSECURE_LAB"}
+    return {"status": "ok", "phase": "SEC-R1", "security": "INTERIM_LAB"}
 
 
 # Employee-friendly demo interface; shares the same SQLite database as Swagger API.

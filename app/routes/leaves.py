@@ -1,3 +1,4 @@
+from ..auth import require_user, require_csrf
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +9,7 @@ from ..schemas import LeaveIn, LeaveOut, StatusPatch
 router = APIRouter(prefix="/leaves", tags=["Leave requests"])
 
 
-@router.post("", response_model=LeaveOut, status_code=201)
+@router.post("", response_model=LeaveOut, status_code=201, dependencies=[Depends(require_csrf)])
 def create_leave(data: LeaveIn, db: Session = Depends(get_db)):
     if db.get(Employee, data.employee_id) is None:
         raise HTTPException(status_code=404, detail="Employee not found")
@@ -19,7 +20,7 @@ def create_leave(data: LeaveIn, db: Session = Depends(get_db)):
     return leave
 
 
-@router.get("", response_model=list[LeaveOut])
+@router.get("", response_model=list[LeaveOut], dependencies=[Depends(require_user)])
 def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db)):
     query = select(LeaveRequest)
     if employee_id is not None:
@@ -27,7 +28,7 @@ def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db)):
     return db.scalars(query.order_by(LeaveRequest.id)).all()
 
 
-@router.get("/{leave_id}", response_model=LeaveOut)
+@router.get("/{leave_id}", response_model=LeaveOut, dependencies=[Depends(require_user)])
 def get_leave(leave_id: int, db: Session = Depends(get_db)):
     leave = db.get(LeaveRequest, leave_id)
     if leave is None:
@@ -35,7 +36,7 @@ def get_leave(leave_id: int, db: Session = Depends(get_db)):
     return leave
 
 
-@router.patch("/{leave_id}/status", response_model=LeaveOut)
+@router.patch("/{leave_id}/status", response_model=LeaveOut, dependencies=[Depends(require_csrf)])
 def update_status(leave_id: int, data: StatusPatch, db: Session = Depends(get_db)):
     leave = db.get(LeaveRequest, leave_id)
     if leave is None:
