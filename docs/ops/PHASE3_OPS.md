@@ -92,7 +92,7 @@ submission. A skipped image job after a failed source scan demonstrates the
 instructor's required ordering. Do not describe the historical Phase 2 reports as
 new CI results. No GitHub run evidence is included until the workflow is pushed.
 
-### Local verification — 14 November 2026
+### Original Bookworm verification — 14 November 2026
 
 - `actionlint` 1.7.12: workflow validation passed; YAML parsed and all external
   actions have full commit pins. `bash -n` and `git diff --check` passed.
@@ -105,18 +105,20 @@ new CI results. No GitHub run evidence is included until the workflow is pushed.
 - Negative fixtures outside the repository: Semgrep rejected `eval(user_input)`
   with exit 1; a missing rule configuration failed with exit 7; pip-audit rejected
   `jinja2==2.11.3` with exit 1.
-- **Trivy 0.76.2 blocked the current image** with exit 1: **100 HIGH and 2 CRITICAL
+- **Trivy 0.76.2 blocked the original Bookworm image** with exit 1: **100 HIGH and 2 CRITICAL
   package findings**, representing 32 distinct CVEs. The Debian 12.15 base scan
   listed no fixed versions for these findings. These are scanner results, not a
   claim that every finding is exploitable in this deployment. Examples include
   `CVE-2025-7458` in `libsqlite3-0` and `CVE-2023-45853` in `zlib1g`.
 
-The pipeline is intentionally not publish-ready with this base image under the
-approved strict image policy. Review upstream Debian advisories and evaluate a
-maintained replacement base in a separate container-hardening change, then rerun
-tests and Trivy. Do not use `--ignore-unfixed`, lower the threshold, or suppress
-findings simply to make CI green. No GitHub publish or GCE deployment has been
-performed. Machine-readable local reports are in [`evidence/`](evidence/).
+The original Bookworm image and the intermediate Trixie candidate failed the strict
+image gate. The Dockerfile now uses a digest-pinned Wolfi base with Python 3.12 and
+SQLite >=3.54.1. The final local Trivy 0.76.2 scan passed with **zero findings**,
+including a separate all-severity scan. No ignore rules or severity changes were
+added. The existing smoke test passed. See
+[remediation results](../security/TRIVY_REMEDIATION_RESULTS.md) for exact image
+identity, dependency audit, tests and raw evidence. These are local results;
+GitHub publication and deployment have not been performed.
 
 ## 3. Logical network architecture
 

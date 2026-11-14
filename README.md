@@ -28,7 +28,8 @@ Dane aplikacji przechowywane są w `instance/hr_leave.db`, załączniki w `uploa
 
 ## Docker i Google Compute Engine
 
-Obraz wykorzystuje dwa etapy na bazie `python:3.12-slim-bookworm`: builder instaluje
+Obraz wykorzystuje dwa etapy na wspólnej bazie Wolfi przypiętej do digestu,
+z Pythonem 3.12 i SQLite co najmniej 3.54.1. Builder instaluje
 zależności produkcyjne do virtualenv, a runtime otrzymuje virtualenv i kod `app/`.
 Aplikacja działa jako użytkownik `10001:10001`, z jednym procesem Uvicorn na porcie
 8080. Kod pozostaje własnością roota; zapis jest potrzebny tylko w katalogach danych.

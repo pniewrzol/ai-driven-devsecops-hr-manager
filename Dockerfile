@@ -1,12 +1,14 @@
-# Keep builder and runtime on the same Python and Debian versions.
-FROM python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS base
+# Keep builder and runtime on the same glibc-based Wolfi and Python versions.
+FROM cgr.dev/chainguard/wolfi-base@sha256:1f6b749929164c3d9e7cad0289254f39b2ba51e1dddaeb0fa57532ea03f2db31 AS base
 
-# Apply Debian security updates published after the base image was built.
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+# Use maintained packages, including SQLite fixes unavailable in Debian stable.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache python-3.12 'sqlite-libs>=3.54.1' ca-certificates-bundle
 
 FROM base AS builder
+
+# Install the pip command only in the builder.
+RUN apk add --no-cache py3.12-pip
 
 # Skip pip update notices and avoid storing downloaded package caches.
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -16,8 +18,8 @@ WORKDIR /build
 # Copy dependencies first so application changes can reuse the install layer.
 COPY requirements.txt .
 # Install dependencies into a virtual environment that can be copied to runtime.
-RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install -r requirements.txt
+RUN python -m venv --without-pip /opt/venv \
+    && python -m pip --python /opt/venv install -r requirements.txt
 
 # Start a fresh runtime image and reuse the dependencies built above.
 FROM base AS runtime
@@ -32,8 +34,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 WORKDIR /app
 # Create a non-root account with fixed IDs and writable application data folders.
-RUN groupadd --gid 10001 app \
-    && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+RUN addgroup -g 10001 app \
+    && adduser -D -H -u 10001 -G app -s /sbin/nologin app \
     && mkdir -p /app/instance /app/uploads \
     && chown app:app /app/instance /app/uploads
 
