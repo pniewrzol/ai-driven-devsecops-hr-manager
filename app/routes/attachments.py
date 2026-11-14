@@ -1,60 +1,89 @@
-"""Intentionally insecure file handling: classroom lab, do NOT expose online."""
+"""PDF access restricted by ownership and leave type; no path input."""
+import os
+from pathlib import Path
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from sqlalchemy import select
+from ..auth import require_user, require_csrf
+from ..access import ensure_leave_access, is_admin
 from ..config import UPLOAD_DIR
 from ..database import get_db
-from ..models import Attachment, LeaveRequest
+from ..models import Attachment, LeaveRequest, Account
 from ..schemas import AttachmentOut
 
-router = APIRouter(tags=["Attachments — LAB ONLY"])
+router = APIRouter(tags=["Attachments"])
+MAX_PDF_BYTES = 5 * 1024 * 1024
 
+
+def validate_pdf(payload: bytes) -> bool:
+    # Basic content validation for a classroom MVP, not an antivirus scanner.
+    if not payload.startswith(b"%PDF-") or b"%%EOF" not in payload[-2048:]:
+        return False
+    if any(marker in payload.lower() for marker in (b"/javascript", b"/js ", b"/launch", b"/embeddedfile", b"/openaction")):
+        return False
+    return True
 
 @router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201)
-async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
-    if db.get(LeaveRequest, leave_id) is None:
-        raise HTTPException(status_code=404, detail="Leave request not found")
-    filename = file.filename or ""
-    # KNOWN FLAW (Phase 2): checking extension is not content validation.
+async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), account: Account = Depends(require_csrf)):
+    leave = ensure_leave_access(db, account, leave_id)
+    if not is_admin(account) and leave.employee_id != account.employee_id:
+        raise HTTPException(403, "Cannot upload for another employee")
+    if leave.leave_type != "SICK":
+        raise HTTPException(400, "PDF attachments are allowed only for sick leaves")
+    if leave.status != "PENDING":
+        raise HTTPException(409, "Cannot modify finalized leave")
+    filename = Path((file.filename or "").replace("\\", "/")).name
     if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only .pdf filenames accepted")
+        raise HTTPException(400, "Only PDF files accepted")
+    # Read MAX+1 to prevent unbounded memory usage.
+    payload = await file.read(MAX_PDF_BYTES + 1)
+    if len(payload) > MAX_PDF_BYTES:
+        raise HTTPException(413, "PDF exceeds 5 MiB")
+    if not validate_pdf(payload):
+        raise HTTPException(400, "Invalid or unsupported PDF content")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid4().hex}.pdf"
-    output = UPLOAD_DIR / stored_filename
-    # KNOWN FLAW (Phase 2): unbounded read; size quotas are not implemented.
-    payload = await file.read()
-    output.write_bytes(payload)
-    attachment = Attachment(
-        leave_id=leave_id,
-        original_filename=filename[:255],
-        stored_filename=stored_filename,
-    )
-    db.add(attachment)
-    db.commit()
-    db.refresh(attachment)
-    return attachment
+    path = UPLOAD_DIR / stored_filename
+    try:
+        with path.open("xb") as out:
+            out.write(payload)
+        attachment = Attachment(leave_id=leave_id, original_filename=filename[:255], stored_filename=stored_filename)
+        db.add(attachment)
+        db.commit()
+        db.refresh(attachment)
+        return attachment
+    except Exception:
+        db.rollback()
+        path.unlink(missing_ok=True)
+        raise
 
+@router.get("/leaves/{leave_id}/attachments", response_model=list[AttachmentOut])
+def list_attachments(leave_id: int, db: Session = Depends(get_db), account: Account = Depends(require_user)):
+    leave = ensure_leave_access(db, account, leave_id)
+    if leave.leave_type != "SICK":
+        return []
+    return db.scalars(select(Attachment).where(Attachment.leave_id == leave_id).order_by(Attachment.id)).all()
 
-@router.get("/attachments/raw", include_in_schema=True)
-def legacy_raw_download(filename: str):
-    """Legacy demo endpoint; deliberately vulnerable to path traversal."""
-    # KNOWN FLAW (Phase 2): untrusted path component is not constrained to UPLOAD_DIR.
-    path = UPLOAD_DIR / filename
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(path, media_type="application/octet-stream")
-
+@router.get("/attachments/raw", include_in_schema=False)
+def legacy_raw_download(account: Account = Depends(require_user)):
+    # Endpoint retained as a safe tombstone for explicit before/after tests.
+    raise HTTPException(404, "Endpoint removed")
 
 @router.get("/attachments/{attachment_id}")
-def download_attachment(attachment_id: int, db: Session = Depends(get_db)):
+def download_attachment(attachment_id: int, db: Session = Depends(get_db), account: Account = Depends(require_user)):
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
-        raise HTTPException(status_code=404, detail="Attachment not found")
-    # KNOWN FLAW (Phase 2): object retrieval lacks owner/role authorization (IDOR).
+        raise HTTPException(404, "Attachment not found")
+    leave = ensure_leave_access(db, account, attachment.leave_id)
+    if leave.leave_type != "SICK":
+        raise HTTPException(404, "Attachment not found")
+    # Database filename must match the internally generated UUID format.
+    from re import fullmatch
+    if not fullmatch(r"[0-9a-f]{32}\.pdf", attachment.stored_filename):
+        raise HTTPException(404, "Attachment file unavailable")
     path = UPLOAD_DIR / attachment.stored_filename
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="File missing from storage")
-    return FileResponse(path, media_type="application/pdf", filename=attachment.original_filename)
-
-
+    if not path.is_file() or path.is_symlink():
+        raise HTTPException(404, "Attachment file unavailable")
+    return FileResponse(path, media_type="application/pdf", filename=attachment.original_filename, content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})

@@ -1,0 +1,66 @@
+# HR Leave Manager — Faza 2 SEC, raport implementacji
+
+## Zakres i źródła
+
+Scenariusz 1 „Portal Kadrowy” (AI-Driven DevSecOps). Zakres: FastAPI, SQLite, portal WWW, konta pracowników i managerów, dane demo, ochrona PII i dokumentów, sesje HttpOnly/CSRF, RBAC. Faza 3 (Docker/cloud/CI-CD) jest poza zakresem.
+
+**Wersja bazowa:** Faza 1 oraz SEC-R1 udokumentowane w repozytorium. **Wersja po zmianach:** niniejsza paczka. Podatności dotyczą kontrolowanego lokalnego laboratorium.
+
+## Rejestr zmian przed/po
+
+| ID | Stan przed | Stan po | Weryfikacja |
+|---|---|---|---|
+| SEC-001 Path Traversal | `/attachments/raw?filename=...` umożliwiał przechodzenie po katalogach | Endpoint zwraca `404`, odczyt pliku wyłącznie przez identyfikator z bazy i wewnętrzną nazwę UUID | `test_path_traversal_tombstone` |
+| SEC-002 IDOR / brak autoryzacji | zalogowane konto mogło pobierać cudze załączniki | kontrola własności wniosku, a dla managera przypisanego zespołu | `test_pdf_only_sick_and_file_validation`, `test_manager_cannot_approve_other_team` |
+| SEC-003 Zmiana statusu bez uprawnień | każde konto z sesją mogło rozpatrzyć dowolny wniosek | wyłącznie manager przypisanego pracownika lub admin | `test_manager_visibility_and_approval` |
+| SEC-004 Walidacja tylko rozszerzenia | plik `.pdf` nie musiał być PDF | nagłówek `%PDF-`, znacznik EOF, blokada wybranych akcji aktywnych, rozszerzenie `.pdf` | `test_pdf_only_sick_and_file_validation`, `test_pdf_reject_active_content` |
+| SEC-005 Nieograniczony upload | jednorazowy odczyt bez limitu | limit 5 MiB z odczytem maks. `MAX+1` bajtów | `test_pdf_only_sick_and_file_validation` |
+| SEC-006 Ujawnianie PII | `/employees`, `/leaves` bez filtrów ról | filtrowane zapytania oraz kontrola zasobu | `test_employee_sees_only_self`, `test_admin_can_view_all...` |
+| SEC-R1 Sessje/CSRF | bez uwierzytelniania (Faza 1) | sesje HttpOnly, SameSite=Strict, synchronizer token CSRF; konta i PBKDF2 | `test_anonymous_cannot_access`, `test_csrf_logout_and_session` |
+
+Mapowanie orientacyjne: OWASP Top 10 2021 A01 Broken Access Control, A04 Insecure Design, A05 Security Misconfiguration; CWE-22, CWE-862/863, CWE-434, CWE-400, CWE-639. **Nie wykonano formalnego CVSS**.
+
+## Logika biznesowa
+
+- Wnioski: `VACATION`, `SICK`, `OTHER`. Dodawanie PDF tylko do `SICK`; inne typy: `400`.
+- Kontrola kolizji terminów (wnioski `REJECTED` nie blokują nowych); walidacja kolejności dat.
+- Manager widzi siebie i przypisanych pracowników; zatwierdza wyłącznie wnioski przypisanych podwładnych. Admin widzi wszystkich.
+- Własne wnioski: pracownik oraz manager. Przegląd szczegółów, PDF, historia i statusy.
+- Demo: 2 managerów, 4 pracowników, 8 wniosków oraz fikcyjne PDF-y (seed idempotentny); wcześniejsze rekordy pozostawiono bez modyfikowania.
+
+## Model zagrożeń i granice zaufania
+
+Przeglądarka → sesja Cookie HttpOnly → FastAPI (Origin + CSRF dla mutacji) → SQLAlchemy/SQLite → katalog plików PDF poza statycznym WWW.
+
+- Spoofing: hashowane hasła, losowe identyfikatory sesji, wygaśnięcie.
+- Tampering: weryfikacja CSRF i polityka uprawnień.
+- Repudiation: ograniczenie protokołu — brak pełnego audytu decyzji/centralnego dziennika.
+- Information disclosure: scoping danych i minimalizacja wycieków (`404` dla cudzych zasobów).
+- DoS: limit dokumentu 5 MiB; brak globalnego rate-limit logowania.
+- Elevation of privilege: role egzekwowane na serwerze, nie w HTML.
+
+## Dowody
+
+Próba lokalna: 15 testów pytest zakończonych `PASS`; smoki na kopii dostarczonej SQLite: login pracownika i managerów, liczby dostępnych pracowników i wniosków, odczyt demo PDF. Wynik testów zapisany w `TEST_RESULTS_SEC_R2_R3.txt`.
+
+Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip-audit 0 (nie dowodzą braku luk). **Skany po naprawie nie zostały wykonane w środowisku budowania**, ponieważ brak narzędzi Semgrep/Bandit/pip-audit. Na laptopie uruchom `./run-security-scans.sh`; wynik zapisz w `evidence/after`. Nie należy raportować stanu „0 po” bez faktycznych wyników.
+
+## Ograniczenia / nieobjęte produkcyjnym hardeningiem
+
+1. Detekcja PDF jest uproszczona (sygnatura/EOF/wybrane ryzykowne akcje), nie zastępuje pełnego parsera, AV/CDR ani sandboxingu.
+2. Brak rate-limit logowania, rejestrowania decyzji audytowych i polityki retencji danych medycznych.
+3. Ochrona ciasteczka `Secure` musi być włączona na HTTPS przez `HR_COOKIE_SECURE=true`; lokalnie działa HTTP tylko na loopback.
+4. Stare wpisy `attachments` z przesłanej bazy mogą wskazywać na pliki nieprzesłane w załączniku (sam plik `.db` nie zawiera zawartości PDF). Takie pozycje wymagają oryginalnych plików z katalogu `uploads/`.
+5. Narzędzia do skanowania trzeba uruchomić ponownie i przejrzeć ich znaleziska przed formalnym zamknięciem procesu SEC.
+
+## Kryteria akceptacji
+
+- [x] Logowanie i sesje HttpOnly z CSRF.
+- [x] RBAC Employee/Manager/Admin i przypisania podwładnych.
+- [x] Zablokowanie Path Traversal i IDOR w załącznikach.
+- [x] Przesyłanie PDF tylko przy SICK z ograniczeniem wielkości.
+- [x] Testy funkcjonalne i bezpieczeństwa kodu.
+- [x] Dane demonstracyjne i kopia bazy, bez nadpisania oryginału.
+- [ ] Uruchomienie Semgrep/Bandit/pip-audit na poprawionej wersji i zatwierdzenie wyników.
+- [ ] Ręczna weryfikacja portalu po instalacji na docelowym laptopie.
+- [ ] Commit/tag/PR do gałęzi `main`.

@@ -15,6 +15,7 @@ class Employee(Base):
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    manager_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), nullable=True)
     leaves: Mapped[list["LeaveRequest"]] = relationship(back_populates="employee")
 
 
@@ -42,3 +43,24 @@ class Attachment(Base):
     stored_filename: Mapped[str] = mapped_column(String(80), nullable=False)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     leave: Mapped[LeaveRequest] = relationship(back_populates="attachments")
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(300), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), default="EMPLOYEE", nullable=False)
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    sessions: Mapped[list["LoginSession"]] = relationship(back_populates="account", cascade="all, delete-orphan")
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    csrf_token: Mapped[str] = mapped_column(String(100), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    account: Mapped[Account] = relationship(back_populates="sessions")
