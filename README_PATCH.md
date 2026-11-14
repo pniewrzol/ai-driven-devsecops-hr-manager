@@ -1,5 +1,7 @@
 # Poprawka UI: obsługa PDF w zwolnieniach lekarskich (Faza 2)
 
+> **Archiwalna instrukcja aktualizacji.** Poprawka jest już częścią `main` i tagu `phase-2-secured`. Nie trzeba jej ponownie instalować w aktualnej wersji.
+
 Pakiet zawiera wyłącznie `app/web/app.js` oraz `app/web/index.html`. Nie zawiera bazy SQLite, załączników ani backendu.
 
 ## Zmiany
