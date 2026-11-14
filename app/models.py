@@ -1,0 +1,44 @@
+from datetime import date, datetime, timezone
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from .database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class Employee(Base):
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    first_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    leaves: Mapped[list["LeaveRequest"]] = relationship(back_populates="employee")
+
+
+class LeaveRequest(Base):
+    __tablename__ = "leave_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), nullable=False)
+    leave_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    employee: Mapped[Employee] = relationship(back_populates="leaves")
+    attachments: Mapped[list["Attachment"]] = relationship(back_populates="leave")
+
+
+class Attachment(Base):
+    __tablename__ = "attachments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    leave_id: Mapped[int] = mapped_column(ForeignKey("leave_requests.id"), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(80), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    leave: Mapped[LeaveRequest] = relationship(back_populates="attachments")
