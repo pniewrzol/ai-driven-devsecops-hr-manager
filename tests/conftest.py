@@ -5,59 +5,50 @@ from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 from app.database import Base, get_db
 from app.main import app
-from app import models  # noqa: F401
 from app.auth import hash_password
-from app.models import Account
+from app.models import Account, Employee
 from app.routes import attachments
 
-
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
+def setup(tmp_path, monkeypatch):
+    engine=create_engine('sqlite://', connect_args={'check_same_thread':False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
-    with Session(engine) as session:
-        session.add(Account(email="tester@example.test", password_hash=hash_password("test-passphrase-sec-r1"), role="ADMIN"))
-        session.commit()
-    monkeypatch.setattr(attachments, "UPLOAD_DIR", tmp_path / "uploads")
+    with Session(engine) as db:
+        manager=Employee(first_name='Marta',last_name='Manager',email='marta@example.test')
+        alice=Employee(first_name='Anna',last_name='A',email='alice@example.test')
+        bob=Employee(first_name='Bob',last_name='B',email='bob@example.test')
+        outsider=Employee(first_name='Celia',last_name='C',email='celia@example.test')
+        db.add_all([manager,alice,bob,outsider]);db.flush()
+        mgracc=Account(email=manager.email,password_hash=hash_password('password-strong-000'),role='MANAGER',employee_id=manager.id)
+        db.add(mgracc);db.flush()
+        alice.manager_account_id=mgracc.id
+        bob.manager_account_id=mgracc.id
+        for e,role in [(alice,'EMPLOYEE'),(bob,'EMPLOYEE'),(outsider,'EMPLOYEE')]:
+            db.add(Account(email=e.email,password_hash=hash_password('password-strong-000'),role=role,employee_id=e.id))
+        db.add(Account(email='admin@example.test',password_hash=hash_password('password-strong-000'),role='ADMIN'))
+        db.commit()
+        ids={e.email:e.id for e in [manager,alice,bob,outsider]}
+    monkeypatch.setattr(attachments,'UPLOAD_DIR',tmp_path/'uploads')
     attachments.UPLOAD_DIR.mkdir()
-
-    def override_get_db():
-        with Session(engine) as db:
-            yield db
-
-    app.dependency_overrides[get_db] = override_get_db
+    def override():
+        with Session(engine) as db:yield db
+    app.dependency_overrides[get_db]=override
     try:
-        with TestClient(app) as test_client:
-            auth = test_client.post('/auth/login', json={'email': 'tester@example.test', 'password': 'test-passphrase-sec-r1'})
-            assert auth.status_code == 200
-            test_client.headers.update({'X-CSRF-Token': auth.json()['csrf_token']})
-            yield test_client
+        with TestClient(app) as client:yield client,ids
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
 
+@pytest.fixture
+def login():
+    def do(client,email):
+        client.cookies.clear();client.headers.pop('X-CSRF-Token',None)
+        res=client.post('/auth/login',json={'email':email,'password':'password-strong-000'})
+        assert res.status_code==200,res.text
+        client.headers['X-CSRF-Token']=res.json()['csrf_token']
+        return res.json()
+    return do
 
 @pytest.fixture
-def employee(client):
-    response = client.post(
-        "/employees",
-        json={"first_name": "Alicja", "last_name": "Testowa", "email": "alicja@example.test"},
-    )
-    assert response.status_code == 201
-    return response.json()
-
-
-@pytest.fixture
-def leave(client, employee):
-    response = client.post(
-        "/leaves",
-        json={
-            "employee_id": employee["id"], "leave_type": "VACATION",
-            "start_date": "2027-06-01", "end_date": "2027-06-05",
-            "reason": "Urlop wypoczynkowy",
-        },
-    )
-    assert response.status_code == 201
-    return response.json()
+def pdf():
+    return b'%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n'

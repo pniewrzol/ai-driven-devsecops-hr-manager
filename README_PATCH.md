@@ -1,15 +1,27 @@
-# SEC-R1 — poprawka podglądu PDF
+# Poprawka UI: obsługa PDF w zwolnieniach lekarskich (Faza 2)
 
-Zmienione pliki: `app/web/app.js`, `app/routes/attachments.py`, `tests/test_api.py`.
+Pakiet zawiera wyłącznie `app/web/app.js` oraz `app/web/index.html`. Nie zawiera bazy SQLite, załączników ani backendu.
 
-- `GET /leaves/{leave_id}/attachments`: lista plików przypiętych do wniosku.
-- `GET /attachments/{attachment_id}`: `Content-Disposition: inline`, aby przeglądarka mogła wyświetlić PDF.
-- Panel: `Pokaż PDF` otwiera faktycznie przypięty plik w nowej karcie; `Dodaj PDF` pozwala dosłać plik do wniosku.
-- Zachowano poprawkę HTTP 204 po wylogowaniu.
-- Testy: 20 passed.
+## Zmiany
 
-Instalacja: zatrzymaj Uvicorn, rozpakuj archiwum w katalogu głównym `hr-leave-manager`, nadpisz wskazane pliki, uruchom `python -m pytest -q`, potem `./start-project.sh`. Odśwież stronę Ctrl+Shift+R.
+- W formularzu nowego wniosku opcjonalny wybór PDF pojawia się wyłącznie dla rodzaju `SICK` (zwolnienie lekarskie), przed wysłaniem wniosku.
+- Po utworzeniu zwolnienia plik jest przesyłany do powstałego wniosku. Jeśli sam upload się nie powiedzie, wniosek zostaje zapisany i wyświetla się możliwość ponownego przesłania pliku (bez tworzenia drugiego wniosku).
+- Akcja „Dodaj PDF” na istniejącym zwolnieniu otwiera osobne okno dialogowe, bez przekierowania do formularza nowego wniosku.
+- Akcja „Pokaż PDF” nadal otwiera istniejący załącznik.
+- Dla wniosków `VACATION` i `OTHER` pole dodawania PDF pozostaje ukryte. Backend nadal odrzuca PDF dla tych rodzajów wniosków.
+- Dodawanie PDF do istniejącego zwolnienia jest dostępne tylko dla wniosku `PENDING` i jego właściciela lub administratora (zgodnie z istniejącym backendem).
 
-Nie zawiera ani nie usuwa pliku SQLite ani załączników.
+## Instalacja
 
-Uwaga: SEC-R1 pozostaje fazą przejściową. Nowy endpoint listy załączników wymaga uwierzytelnienia, ale nie sprawdza własności wniosku — RBAC i IDOR zostaną zaadresowane w SEC-R2. Nie udostępniaj aplikacji publicznie.
+1. Zatrzymaj Uvicorn.
+2. Zrób kopię plików `app/web/app.js` i `app/web/index.html`.
+3. Rozpakuj ZIP do katalogu głównego `hr-leave-manager`, nadpisując te dwa pliki.
+4. Uruchom `python -m pytest -q` i `./start-project.sh`.
+5. W przeglądarce odśwież portal przez Ctrl+Shift+R.
+
+## Testy pakietu
+
+- `node --check app/web/app.js` — PASS.
+- `python -m pytest -q` — 15 passed (po utworzeniu pustego katalogu `instance/` w środowisku testowym).
+
+Nie umieszczaj w repozytorium plików SQLite i testowych załączników.

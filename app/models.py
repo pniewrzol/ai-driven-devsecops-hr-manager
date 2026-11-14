@@ -15,6 +15,7 @@ class Employee(Base):
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    manager_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), nullable=True)
     leaves: Mapped[list["LeaveRequest"]] = relationship(back_populates="employee")
 
 

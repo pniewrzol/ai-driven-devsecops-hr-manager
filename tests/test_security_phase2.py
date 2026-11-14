@@ -1,0 +1,114 @@
+from io import BytesIO
+from app.models import Employee
+
+def leave(client,employee_id,kind='VACATION',start='2027-06-01',end='2027-06-03'):
+    return client.post('/leaves',json={'employee_id':employee_id,'leave_type':kind,'start_date':start,'end_date':end})
+
+def test_anonymous_cannot_access(setup):
+    c,ids=setup
+    assert c.get('/employees').status_code==401
+    assert c.get('/leaves').status_code==401
+    assert c.get('/attachments/1').status_code==401
+
+def test_employee_sees_only_self(setup,login):
+    c,ids=setup
+    login(c,'alice@example.test')
+    assert [x['email'] for x in c.get('/employees').json()]==['alice@example.test']
+    ok=leave(c,ids['alice@example.test']);assert ok.status_code==201
+    bad=leave(c,ids['bob@example.test'],start='2027-07-01',end='2027-07-02')
+    assert bad.status_code in (403,404)
+    assert len(c.get('/leaves').json())==1
+    assert c.get('/leaves?employee_id='+str(ids['bob@example.test'])).status_code==404
+
+def test_manager_visibility_and_approval(setup,login):
+    c,ids=setup
+    login(c,'alice@example.test');r=leave(c,ids['alice@example.test']);lid=r.json()['id']
+    login(c,'marta@example.test')
+    visible={x['email'] for x in c.get('/employees').json()}
+    assert visible=={'marta@example.test','alice@example.test','bob@example.test'}
+    assert c.patch(f'/leaves/{lid}/status',json={'status':'APPROVED'}).status_code==200
+    assert c.patch(f'/leaves/{lid}/status',json={'status':'REJECTED'}).status_code==409
+    login(c,'alice@example.test')
+    assert c.patch(f'/leaves/{lid}/status',json={'status':'REJECTED'}).status_code==403
+
+def test_manager_cannot_approve_other_team(setup,login):
+    c,ids=setup;login(c,'celia@example.test');r=leave(c,ids['celia@example.test']);lid=r.json()['id']
+    login(c,'marta@example.test')
+    assert c.get(f'/leaves/{lid}').status_code==404
+    assert c.patch(f'/leaves/{lid}/status',json={'status':'APPROVED'}).status_code==404
+
+def test_pdf_only_sick_and_file_validation(setup,login,pdf):
+    c,ids=setup;login(c,'alice@example.test')
+    r=leave(c,ids['alice@example.test']);lid=r.json()['id']
+    assert c.post(f'/leaves/{lid}/attachments',files={'file':('x.pdf',pdf,'application/pdf')}).status_code==400
+    s=leave(c,ids['alice@example.test'],'SICK',start='2027-07-01',end='2027-07-02');sid=s.json()['id']
+    assert c.post(f'/leaves/{sid}/attachments',files={'file':('fake.pdf',b'not a pdf','application/pdf')}).status_code==400
+    assert c.post(f'/leaves/{sid}/attachments',files={'file':('big.pdf',b'%PDF-'+b'0'* (5*1024*1024),'application/pdf')}).status_code==413
+    good=c.post(f'/leaves/{sid}/attachments',files={'file':('scan.pdf',pdf,'application/pdf')});assert good.status_code==201,good.text
+    aid=good.json()['id']
+    assert c.get(f'/attachments/{aid}').status_code==200
+    login(c,'bob@example.test')
+    assert c.get(f'/attachments/{aid}').status_code==404
+    assert c.get(f'/leaves/{sid}/attachments').status_code==404
+
+def test_path_traversal_tombstone(setup,login):
+    c,_=setup;login(c,'admin@example.test')
+    assert c.get('/attachments/raw?filename=../../etc/passwd').status_code==404
+
+def test_csrf_logout_and_session(setup,login):
+    c,_=setup;login(c,'alice@example.test')
+    c.headers.pop('X-CSRF-Token')
+    assert c.post('/leaves',json={}).status_code==403
+    assert c.post('/auth/logout').status_code==403
+    login(c,'alice@example.test')
+    assert c.post('/auth/logout').status_code==204
+    assert c.get('/auth/me').status_code==401
+
+def test_overlap_and_valid_dates(setup,login):
+    c,ids=setup;login(c,'alice@example.test')
+    assert leave(c,ids['alice@example.test']).status_code==201
+    assert leave(c,ids['alice@example.test'],start='2027-06-03',end='2027-06-05').status_code==409
+    assert leave(c,ids['alice@example.test'],start='2027-06-09',end='2027-06-01').status_code==422
+
+def test_admin_create_and_assign(setup,login):
+    c,ids=setup;login(c,'alice@example.test')
+    assert c.post('/employees',json={'first_name':'A','last_name':'B','email':'new@example.test'}).status_code==403
+    login(c,'admin@example.test')
+    assert c.post('/employees',json={'first_name':'A','last_name':'B','email':'new@example.test'}).status_code==201
+    assert c.patch('/management/employees/'+str(ids['celia@example.test'])+'/manager',json={'manager_account_id':1}).status_code==200
+
+def test_security_headers(setup,login):
+    c,_=setup;login(c,'alice@example.test')
+    assert c.get('/auth/me').headers['cache-control']=='no-store'
+
+def test_pdf_reject_active_content(setup,login):
+    c,ids=setup;login(c,'alice@example.test')
+    s=leave(c,ids['alice@example.test'],'SICK',start='2027-09-01',end='2027-09-02')
+    assert c.post(f"/leaves/{s.json()['id']}/attachments",files={'file':('script.pdf',b'%PDF-1.4 /JavaScript %%EOF','application/pdf')}).status_code==400
+
+def test_admin_can_view_all_but_unauthorized_user_cannot_see_personal_data(setup,login):
+    c,ids=setup;login(c,'celia@example.test');assert leave(c,ids['celia@example.test']).status_code==201
+    login(c,'admin@example.test')
+    assert {e['email'] for e in c.get('/employees').json()}==set(ids)
+    assert len(c.get('/leaves').json())==1
+
+def test_manager_cannot_create_employee_or_impersonate(setup,login):
+    c,ids=setup;login(c,'marta@example.test')
+    assert c.post('/employees',json={'first_name':'X','last_name':'Y','email':'new@example.test'}).status_code==403
+    assert leave(c,ids['alice@example.test']).status_code==403
+    assert leave(c,ids['marta@example.test']).status_code==201
+
+def test_portal_and_static_assets_available(setup):
+    c,_=setup
+    assert c.get('/portal').status_code==200
+    assert c.get('/portal/static/app.js').status_code==200
+    assert c.get('/health').json()['phase']=='SEC-R2/R3'
+
+def test_pdf_disposition_and_no_sniff(setup,login,pdf):
+    c,ids=setup;login(c,'alice@example.test')
+    s=leave(c,ids['alice@example.test'],'SICK',start='2027-10-01',end='2027-10-02')
+    r=c.post(f"/leaves/{s.json()['id']}/attachments",files={'file':('test.pdf',pdf,'application/pdf')})
+    assert r.status_code==201
+    f=c.get(f"/attachments/{r.json()['id']}")
+    assert f.status_code==200 and f.headers['x-content-type-options']=='nosniff'
+    assert f.content==pdf

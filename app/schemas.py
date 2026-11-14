@@ -12,6 +12,7 @@ class EmployeeIn(BaseModel):
 class EmployeeOut(EmployeeIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    manager_account_id: int | None = None
 
 
 class LeaveType(str, Enum):
