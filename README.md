@@ -156,3 +156,30 @@ hr-leave-manager/
 - Nie implementowano aplikacji frontend — Swagger UI wystarcza dla scenariusza zaliczeniowego.
 - SQLite to narzędzie lokalne na potrzeby MVP, nie wybrana produkcyjna baza danych.
 - Nie umieszczaj obrazów, kontenerów ani tego repozytorium na produkcyjnym serwerze z prawdziwymi sekretami.
+
+## Portal pracownika — rozszerzenie Fazy 1
+
+Po uruchomieniu Uvicorn otwórz **http://127.0.0.1:8001/portal**. Interfejs pokazuje wnioski wybranego pracownika, umożliwia tworzenie fikcyjnych pracowników i wniosków oraz dodawanie plików testowych PDF. Swagger jest nadal dostępny pod `/docs`.
+
+**To nie jest prawdziwy portal kadrowy:** wybór pracownika z listy nie stanowi logowania; brak autoryzacji, brak kontroli dostępu i słaba walidacja uploadu są celowo pozostawione do Fazy 2. Uruchamiaj wyłącznie lokalnie (`127.0.0.1`), nigdy z danymi prawdziwych pracowników.
+
+### Trwałość danych
+
+Domyślna baza jest zapisywana w pliku `instance/hr_leave.db` (katalog projektu); zamknięcie procesu HTTP jej nie usuwa. Plik może być inny, jeśli ustawiono zmienną `HR_DATABASE_URL`. Testy pytest używają odrębnej bazy w pamięci i nie powinny zostawiać rekordów w bazie produkcyjnej/laboratoryjnej. Baza i folder `uploads/` nie są dodawane do Git.
+
+Sprawdzenie bieżącej ścieżki i liczby rekordów:
+
+```bash
+python - <<'PY'
+from app.config import DATABASE_URL
+from app.database import SessionLocal
+from app.models import Employee, LeaveRequest
+from sqlalchemy import select, func
+print('Baza:', DATABASE_URL)
+with SessionLocal() as db:
+    print('Pracownicy:', db.scalar(select(func.count()).select_from(Employee)))
+    print('Wnioski:', db.scalar(select(func.count()).select_from(LeaveRequest)))
+PY
+```
+
+W razie problemu: sprawdź `echo "$HR_DATABASE_URL"`, czy aplikacja działa z tej samej kopii projektu oraz czy plik `instance/hr_leave.db` istnieje.

@@ -1,33 +1,9 @@
-# Python
 .venv/
-venv/
 __pycache__/
-*.py[cod]
 .pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-
-# IDE
-.idea/
-.vscode/
-
-# Local database
-*.db
-*.sqlite
-*.sqlite3
-
-# Uploaded documents
-uploads/
+*.py[cod]
+instance/*
+!instance/.gitkeep
+uploads/*
 !uploads/.gitkeep
-
-# Secrets
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-
-# System
-.DS_Store
-Thumbs.db

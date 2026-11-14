@@ -98,3 +98,15 @@ def test_known_flaw_legacy_path_traversal_reads_lab_marker(client, tmp_path):
     response = client.get("/attachments/raw", params={"filename": "../lab_marker.txt"})
     assert response.status_code == 200
     assert response.text == "synthetic-lab-marker"
+
+
+def test_employee_portal_is_available(client):
+    response = client.get("/portal")
+    assert response.status_code == 200
+    assert "Portal pracownika" in response.text
+    assert "Środowisko demonstracyjne" in response.text
+
+
+def test_portal_static_files_are_available(client):
+    assert client.get("/portal/static/style.css").status_code == 200
+    assert client.get("/portal/static/app.js").status_code == 200

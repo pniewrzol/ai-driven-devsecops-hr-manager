@@ -131,3 +131,9 @@ Nie użyto prawdziwych danych osobowych ani dokumentacji medycznej. Wszystkie sy
 ## 9. Ograniczenia i kolejne kroki
 
 Aplikacja jest wyłącznie lokalnym szkicem i nie jest zabezpieczona do publikacji w sieci. Nie przygotowano jeszcze formalnego raportu SEC, produkcyjnego obrazu kontenera ani pipeline CI/CD. To zgodne z kolejnością etapów podaną w instrukcji.
+
+## Rozszerzenie: portal pracownika (po weryfikacji MVP)
+
+Dodano lekki interfejs HTML/CSS/JavaScript pod `/portal`, korzystający z istniejącego REST API i tej samej bazy SQLite. Dostępne są: wybór fikcyjnego pracownika, przegląd wniosków i ich statusów, złożenie wniosku, upload testowego PDF. Nie dodano uwierzytelniania ani kontroli dostępu: demonstracyjne braki pozostają przedmiotem Fazy 2. Swagger UI pozostaje dostępny pod `/docs`.
+
+Baza `instance/hr_leave.db` jest trwała między restartami procesu. Testy jednostkowe korzystają z oddzielnej bazy in-memory. Nie wprowadzono zmian w schemacie bazy danych.

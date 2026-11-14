@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HR Leave Manager — Portal pracownika</title>
+  <link rel="stylesheet" href="/portal/static/style.css">
+  <script defer src="/portal/static/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/portal"><span class="brandicon">H</span><span>HR Leave <strong>Manager</strong><small>Portal pracownika</small></span></a>
+      <div class="navtitle">PANEL</div>
+      <button class="nav active" data-section="dashboard">⌂ <span>Pulpit</span></button>
+      <button class="nav" data-section="requests">▤ <span>Moje wnioski</span></button>
+      <button class="nav" data-section="new">＋ <span>Nowy wniosek</span></button>
+      <div class="sidefoot">Wersja demonstracyjna · DEV<br><span>Brak logowania — tylko laboratorium</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div class="eyebrow">PORTAL PRACOWNIKA / FAZA 1</div><div class="topright"><label for="employeeSelect">Pracownik</label><select id="employeeSelect" aria-label="Wybierz pracownika"><option value="">Wybierz pracownika</option></select><button class="quiet" id="addEmployee">+ Dodaj</button></div></header>
+      <div class="content">
+        <div class="warning" role="note"><strong>Środowisko demonstracyjne.</strong> Ta wersja nie posiada uwierzytelniania ani kontroli dostępu. Korzystaj wyłącznie z fikcyjnych danych na localhost.</div>
+        <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+        <section id="dashboard" class="section active">
+          <div class="headline"><div><div class="eyebrow">PRZEGLĄD</div><h1>Twój panel urlopowy</h1><p>Wszystkie wnioski i ich statusy w jednym miejscu.</p></div><button class="primary" data-goto="new">+ Złóż wniosek</button></div>
+          <div class="stats"><article class="stat"><span>Wszystkie wnioski</span><strong id="countTotal">0</strong><small>Łączna liczba</small></article><article class="stat"><span>Oczekujące</span><strong id="countPending">0</strong><small>Do rozpatrzenia</small></article><article class="stat"><span>Zaakceptowane</span><strong id="countApproved">0</strong><small>Zatwierdzone</small></article></div>
+          <div class="panel"><div class="panelhead"><div><h2>Ostatnie wnioski</h2><p>Historia Twoich zgłoszeń</p></div><button class="linkbtn" data-goto="requests">Zobacz wszystkie →</button></div><div id="recentRequests"></div></div>
+        </section>
+        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Moje wnioski</h1><p>Sprawdź daty, statusy i dodane dokumenty.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div><div class="panel"><div id="allRequests"></div></div></section>
+        <section id="new" class="section"><div class="headline"><div><div class="eyebrow">NOWE ZGŁOSZENIE</div><h1>Złóż wniosek</h1><p>Uzupełnij poniższe informacje, a następnie możesz dodać załącznik PDF.</p></div></div><div class="panel formpanel"><form id="leaveForm"><div class="formgrid"><label>Rodzaj nieobecności<select name="leave_type" required><option value="VACATION">Urlop wypoczynkowy</option><option value="SICK">Zwolnienie lekarskie</option><option value="OTHER">Inne</option></select></label><label>Data od<input type="date" name="start_date" required></label><label>Data do<input type="date" name="end_date" required></label><label class="wide">Powód / uwagi (opcjonalnie)<textarea name="reason" rows="4" maxlength="2000" placeholder="Dodatkowe informacje..."></textarea></label></div><div class="formactions"><button class="primary" type="submit">Wyślij wniosek</button></div></form><div id="uploadAfter" hidden class="afterupload"><h3>Dodaj załącznik do wniosku <span id="createdLeaveId"></span></h3><p>Opcjonalnie: wybierz dokument testowy PDF. Dane medyczne i dokumenty rzeczywistych osób są zabronione.</p><form id="uploadForm"><input type="file" id="uploadFile" accept=".pdf,application/pdf" required><button class="secondary" type="submit">Prześlij PDF</button></form><button class="linkbtn" data-goto="requests">Przejdź do moich wniosków →</button></div></div></section>
+      </div>
+    </main>
+  </div>
+  <dialog id="employeeDialog"><form id="employeeForm" class="dialogbody"><h2>Dodaj pracownika testowego</h2><p>Wyłącznie fikcyjne dane. Wersja demonstracyjna nie weryfikuje tożsamości.</p><label>Imię<input name="first_name" required maxlength="100"></label><label>Nazwisko<input name="last_name" required maxlength="100"></label><label>Adres e-mail<input name="email" type="email" required maxlength="255" placeholder="pracownik@example.test"></label><div class="formactions"><button type="button" class="secondary" id="cancelEmployee">Anuluj</button><button class="primary" type="submit">Dodaj pracownika</button></div></form></dialog>
+</body>
+</html>
