@@ -4,7 +4,7 @@
 
 Scenariusz 1 „Portal Kadrowy” (AI-Driven DevSecOps). Zakres: FastAPI, SQLite, portal WWW, konta pracowników i managerów, dane demo, ochrona PII i dokumentów, sesje HttpOnly/CSRF, RBAC. Faza 3 (Docker/cloud/CI-CD) jest poza zakresem.
 
-**Wersja bazowa:** Faza 1 oraz SEC-R1 udokumentowane w repozytorium. **Wersja po zmianach:** niniejsza paczka. Podatności dotyczą kontrolowanego lokalnego laboratorium.
+**Wersja bazowa:** tag `phase-1-vulnerable` (`89093b6`). **Wersja po zmianach:** tag `phase-2-secured` (merge commit `0781502` na `main`; PR #1, scalony 2026-11-14). Materiały archiwalne SEC-R1 pokazują stan pośredni, a nie aktualną politykę uprawnień. Podatności dotyczą kontrolowanego lokalnego laboratorium.
 
 ## Rejestr zmian przed/po
 
@@ -43,7 +43,7 @@ Przeglądarka → sesja Cookie HttpOnly → FastAPI (Origin + CSRF dla mutacji) 
 
 Próba lokalna: 15 testów pytest zakończonych `PASS`; smoki na kopii dostarczonej SQLite: login pracownika i managerów, liczby dostępnych pracowników i wniosków, odczyt demo PDF. Wynik testów zapisany w `TEST_RESULTS_SEC_R2_R3.txt`.
 
-Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip-audit 0 (nie dowodzą braku luk). **Skany po naprawie nie zostały wykonane w środowisku budowania**, ponieważ brak narzędzi Semgrep/Bandit/pip-audit. Na laptopie uruchom `./run-security-scans.sh`; wynik zapisz w `evidence/after`. Nie należy raportować stanu „0 po” bez faktycznych wyników.
+Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip-audit 0 (nie dowodzą braku luk). **Skany po naprawie zostały wykonane na laptopie** i ich pliki znajdują się w `docs/security/evidence/after/`: Semgrep OSS — 0 znalezisk i 0 błędów (17 przeskanowanych plików), Bandit — 0 znalezisk i 0 błędów (523 LOC), pip-audit — 0 zgłoszonych podatności w 16 rozwiązanych zależnościach. Są to wyniki użytych reguł i wersji, nie dowód pełnego bezpieczeństwa.
 
 ## Ograniczenia / nieobjęte produkcyjnym hardeningiem
 
@@ -61,6 +61,12 @@ Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip
 - [x] Przesyłanie PDF tylko przy SICK z ograniczeniem wielkości.
 - [x] Testy funkcjonalne i bezpieczeństwa kodu.
 - [x] Dane demonstracyjne i kopia bazy, bez nadpisania oryginału.
-- [ ] Uruchomienie Semgrep/Bandit/pip-audit na poprawionej wersji i zatwierdzenie wyników.
-- [ ] Ręczna weryfikacja portalu po instalacji na docelowym laptopie.
-- [ ] Commit/tag/PR do gałęzi `main`.
+- [x] Uruchomienie Semgrep/Bandit/pip-audit na poprawionej wersji; raporty `docs/security/evidence/after/` bez znalezisk (automatyczna analiza ma ograniczenia).
+- [x] Ręczna weryfikacja portalu przez użytkownika na docelowym laptopie: pracownik, decyzje managera, formularz i obsługa PDF (potwierdzone w przebiegu projektu; bez zautomatyzowanego testu E2E w przeglądarce).
+- [x] Kod zabezpieczony zmergowany przez PR #1 do `main` i oznaczony tagiem `phase-2-secured`.
+
+## Status kontroli wersji i przekazanie do OPS
+
+PR #1 został scalony 2026-11-14; `main` i utworzona gałąź `feature/phase-3-ops` wskazywały wtedy commit `0781502`. Tag `phase-1-vulnerable` pozostawia podatny punkt odniesienia. Aktualizacje porządkowe dokumentacji nie zmieniają historycznego tagu `phase-2-secured`.
+
+Konta i hasła demonstracyjne pozostawiono świadomie na potrzeby zaliczenia. Aplikacja i dane demonstracyjne są przeznaczone wyłącznie do izolowanego laboratorium.
