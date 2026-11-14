@@ -51,7 +51,7 @@ Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip
 2. Brak rate-limit logowania, rejestrowania decyzji audytowych i polityki retencji danych medycznych.
 3. Ochrona ciasteczka `Secure` musi być włączona na HTTPS przez `HR_COOKIE_SECURE=true`; lokalnie działa HTTP tylko na loopback.
 4. Stare wpisy `attachments` z przesłanej bazy mogą wskazywać na pliki nieprzesłane w załączniku (sam plik `.db` nie zawiera zawartości PDF). Takie pozycje wymagają oryginalnych plików z katalogu `uploads/`.
-5. Narzędzia do skanowania trzeba uruchomić ponownie i przejrzeć ich znaleziska przed formalnym zamknięciem procesu SEC.
+5. Wyniki skanów po naprawach zapisano w `docs/security/evidence/after/`; przy każdej istotnej zmianie kodu należy je ponowić i przejrzeć. Zero zgłoszeń nie gwarantuje pełnego bezpieczeństwa.
 
 ## Kryteria akceptacji
 
@@ -70,3 +70,10 @@ Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip
 PR #1 został scalony 2026-11-14; `main` i utworzona gałąź `feature/phase-3-ops` wskazywały wtedy commit `0781502`. Tag `phase-1-vulnerable` pozostawia podatny punkt odniesienia. Aktualizacje porządkowe dokumentacji nie zmieniają historycznego tagu `phase-2-secured`.
 
 Konta i hasła demonstracyjne pozostawiono świadomie na potrzeby zaliczenia. Aplikacja i dane demonstracyjne są przeznaczone wyłącznie do izolowanego laboratorium.
+
+## Uzupełnienia dokumentacyjne SEC
+
+- [Metodyka „Wirtualnego Red Teamera”](AI_RED_TEAM_METHODOLOGY.md) — rola AI, metoda, przykładowe (odtworzone, nie archiwalne) prompty, dowody i ograniczenia.
+- [Macierz podatności przed/po](VULNERABILITIES_BEFORE_AFTER.md) — SEC-001…SEC-006, OWASP/CWE, lokalizacje kodu, status bazowy, remediacja i testy regresji.
+
+Oba dokumenty są uzupełnieniem raportu SEC, a nie nowym wynikiem skanowania. Historyczne tagi nie ulegają zmianie.
