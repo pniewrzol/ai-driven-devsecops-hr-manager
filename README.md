@@ -1,38 +1,82 @@
-# HR Leave Manager — Phase 2 SEC (secured laboratory version)
+# HR Leave Manager — AI-Driven DevSecOps (projekt akademicki)
 
-FastAPI + SQLite + HTML/JS. Scenariusz 1: urlopy i fikcyjne zwolnienia lekarskie. Wdrożono logowanie, sesje HttpOnly, CSRF, RBAC i ograniczony upload PDF.
+Portal kadrowy demonstracyjny: **Python / FastAPI + SQLite + HTML/JavaScript**. Obsługuje pracowników, wnioski urlopowe i zwolnienia lekarskie (załączniki PDF wyłącznie do `SICK`), historię zgłoszeń, przypisania zespołów oraz zatwierdzanie przez managera.
 
-## Szybki start w EndeavourOS
+## Status projektu (14 listopada 2026)
 
-1. **Zatrzymaj Uvicorn.** Wykonaj kopię `instance/` i `uploads/` (`cp -a instance uploads ../hr-leave-backup/` po uprzednim utworzeniu katalogu). Zachowaj istniejące `instance/` i `uploads/`, nie nadpisuj ich plikami z ZIP kodu.
-2. W katalogu projektu: `python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt`.
-3. `./prepare-upgrade.sh` — archiwizacja ewentualnych starszych testów z Fazy 1, bez usuwania danych. Następnie `python -m pytest -q` — oczekiwane 15 testów.
-4. `python seed_demo.py --db instance/hr_leave.db --uploads uploads` — opcjonalnie doda konta i fikcyjne dane, tworzy kopię SQLite. Operacja jest idempotentna dla kont i wniosków.
-5. `./start-project.sh` → `http://127.0.0.1:8001/portal`.
+| Etap | Stan |
+|---|---|
+| Faza 1 — DEV | Ukończona; wersja referencyjna: tag `phase-1-vulnerable` |
+| Faza 2 — SEC | Ukończona jako etap akademicki; PR #1 scalony do `main`, tag `phase-2-secured` |
+| Faza 3 — OPS | Do realizacji na `feature/phase-3-ops`: Docker, CI/CD, architektura chmurowa |
 
-### Konta demonstracyjne
+**Uwaga:** to środowisko laboratoryjne, nie system produkcyjny. Hasła i konta demonstracyjne są celowo opisane w repozytorium; nie wykorzystuj ich w rzeczywistych systemach ani nie wystawiaj tej konfiguracji do Internetu.
 
-**Hasło wszystkich nowych kont** (lokalny lab): `Demo-HR-2026!ChangeMe`
+## Uruchomienie lokalne (EndeavourOS/Linux)
 
-| E-mail | Rola | Przypisani pracownicy |
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+./start-project.sh
+```
+
+Portal: `http://127.0.0.1:8001/portal` · Swagger: `http://127.0.0.1:8001/docs`.
+
+Dane aplikacji przechowywane są w `instance/hr_leave.db`, załączniki w `uploads/`. **Nie nadpisuj ani nie usuwaj tych katalogów przy aktualizacji.** Przed zmianami wykonaj kopię bezpieczeństwa obu katalogów. Plików SQLite i PDF nie przechowujemy w Git.
+
+## Demonstracyjne konta
+
+Wspólne hasło **fikcyjnych kont laboratoryjnych**: `Demo-HR-2026!ChangeMe`.
+
+| Konto | Rola | Zakres |
 |---|---|---|
-| manager.it@example.test | MANAGER | Anna Kowalska, Adam Nowak |
-| manager.hr@example.test | MANAGER | Ewa Maj, Tomasz Lis |
-| anna.kowalska@example.test | EMPLOYEE | tylko własne wnioski |
-| adam.nowak@example.test | EMPLOYEE | tylko własne wnioski |
-| ewa.maj@example.test | EMPLOYEE | tylko własne wnioski |
-| tomasz.lis@example.test | EMPLOYEE | tylko własne wnioski |
+| `manager.it@example.test` | MANAGER | Anna Kowalska, Adam Nowak |
+| `manager.hr@example.test` | MANAGER | Ewa Maj, Tomasz Lis |
+| `anna.kowalska@example.test` | EMPLOYEE | Własne wnioski |
+| `adam.nowak@example.test` | EMPLOYEE | Własne wnioski |
+| `ewa.maj@example.test` | EMPLOYEE | Własne wnioski |
+| `tomasz.lis@example.test` | EMPLOYEE | Własne wnioski |
 
-Istniejący `admin@example.test` nie ma resetowanego hasła.
+W projekcie pozostawiono również przykładowe konto administratora; jego dane są udokumentowane w `users.txt` (tylko laboratorium). Jeżeli konta są już w bazie, **nie musisz ponownie uruchamiać seedera**.
 
-## Pliki
+Dla nowej, pustej bazy (wyłącznie lokalnie):
 
-- `app/` — kod backendu i portalu.
-- `tests/` — testy bieżącej wersji; historyczne scenariusze podatnego projektu w `docs/security/legacy_phase1_tests/`.
-- `seed_demo.py` — fikcyjne konta i wnioski, kopia bezpieczeństwa bazy i PDF demo.
-- `docs/security/PHASE2_FINAL_REPORT.md` — raport przed/po, STRIDE, ograniczenia.
-- `run-security-scans.sh` — końcowe skanowanie na lokalnym EndeavourOS.
+```bash
+python seed_demo.py --db instance/hr_leave.db --uploads uploads
+```
 
-**Ważne:** w ZIP kodu nie ma kopii Twojej SQLite ani dokumentów. Baza i załączniki demonstracyjne są dostarczone w **osobnym** ZIP, tylko na użytek lokalny. Nie wysyłaj plików `.db` ani `uploads/` do GitHub.
+Seeder dopisuje fikcyjne dane i wykonuje kopię istniejącego pliku SQLite; nie zastępuje zasobów aplikacji.
 
-**Zamknięcie Fazy 2:** po lokalnym skanie powtórnym i manualnym teście UI zapisz kod na gałęzi `feature/phase-2-sec`; dopiero potem PR do main. Bez zakończenia tych czynności etap wdrożenia jest ukończony, ale audyt końcowy pozostaje do potwierdzenia.
+## Funkcje i ograniczenia
+
+- Role: EMPLOYEE (własne dane), MANAGER (pracownicy przypisani do zespołu), ADMIN (zarządzanie).
+- Logowanie sesyjne HttpOnly, SameSite=Strict, token CSRF i serwerowa kontrola dostępu (RBAC).
+- PDF wyłącznie dla `SICK`: limit 5 MiB, podstawowa weryfikacja zawartości, identyfikatory plików generowane po stronie serwera, kontrola dostępu.
+- Walidacja dat i odrzucanie nakładających się wniosków.
+
+Nie jest to kompletna ochrona produkcyjna: walidacja PDF nie zastępuje AV/CDR, nie ma globalnego rate limit ani pełnego dziennika audytowego, a HTTPS i cookies `Secure` trzeba skonfigurować przy wdrożeniu. Zobacz `docs/security/PHASE2_FINAL_REPORT.md`.
+
+## Testy i materiały dowodowe
+
+```bash
+python -m pytest -q
+./run-security-scans.sh
+```
+
+Ostatni **zapisany** przebieg: `15 passed` (`TEST_RESULTS_SEC_R2_R3.txt`). Wyniki Semgrep/Bandit/pip-audit sprzed napraw i po naprawach znajdują się w `docs/security/evidence/{baseline,after}/` (wszystkie zgłaszają 0 znalezisk). Skany automatyczne nie dowodzą braku wszystkich podatności.
+
+- Faza 1: `Phases/Phase1/`.
+- Audyt bazowy: `Phases/phase2-audit-deliverable/docs/security/` (archiwalny materiał „przed”).
+- Raport SEC: `docs/security/PHASE2_FINAL_REPORT.md`.
+- Instrukcja poprawki interfejsu PDF: `README_PATCH.md` (archiwum techniczne).
+
+## Git i kolejne prace
+
+- `main`: kod Fazy 1 i Fazy 2 po scaleniu PR #1.
+- `feature/phase-2-sec`: historia prac zabezpieczających.
+- `feature/phase-3-ops`: gałąź przygotowana dla Fazy 3.
+- Tagi `phase-1-vulnerable` i `phase-2-secured` pozostają punktami odniesienia dla porównania przed/po.
+
+Prace OPS należy prowadzić na osobnej gałęzi i dopiero po testach scalić z `main`.
