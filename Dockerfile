@@ -1,5 +1,12 @@
 # Keep builder and runtime on the same Python and Debian versions.
-FROM python:3.12-slim-bookworm AS builder
+FROM python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS base
+
+# Apply Debian security updates published after the base image was built.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS builder
 
 # Skip pip update notices and avoid storing downloaded package caches.
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -13,7 +20,7 @@ RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install -r requirements.txt
 
 # Start a fresh runtime image and reuse the dependencies built above.
-FROM python:3.12-slim-bookworm AS runtime
+FROM base AS runtime
 
 # Use the virtual environment, disable bytecode files, and flush logs immediately.
 # Default database and upload paths can be overridden with environment variables.
