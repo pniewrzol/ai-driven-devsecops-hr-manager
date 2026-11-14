@@ -183,3 +183,10 @@ Ostatni **zapisany** przebieg: `15 passed` (`TEST_RESULTS_SEC_R2_R3.txt`). Wynik
 - Tagi `phase-1-vulnerable` i `phase-2-secured` pozostają punktami odniesienia dla porównania przed/po.
 
 Prace OPS należy prowadzić na osobnej gałęzi i dopiero po testach scalić z `main`.
+
+## Uzupełniające materiały do zaliczenia SEC
+
+- [Metodyka pracy AI w roli Wirtualnego Red Teamera](docs/security/AI_RED_TEAM_METHODOLOGY.md) — proces analizy, modelowanie zagrożeń, przykładowe prompty i sposób weryfikacji.
+- [Macierz podatności: stan przed/po](docs/security/VULNERABILITIES_BEFORE_AFTER.md) — mapowanie OWASP/CWE, lokalizacje w kodzie, testy i ryzyka rezydualne.
+
+Prompty w dokumencie metodycznym są oznaczone jako rekonstrukcje do demonstracji, nie jako dosłowne historyczne cytaty.
