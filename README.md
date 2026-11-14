@@ -8,7 +8,7 @@ Portal kadrowy demonstracyjny: **Python / FastAPI + SQLite + HTML/JavaScript**. 
 |---|---|
 | Faza 1 — DEV | Ukończona; wersja referencyjna: tag `phase-1-vulnerable` |
 | Faza 2 — SEC | Ukończona jako etap akademicki; PR #1 scalony do `main`, tag `phase-2-secured` |
-| Faza 3 — OPS | Do realizacji na `feature/phase-3-ops`: Docker, CI/CD, architektura chmurowa |
+| Faza 3 — OPS | Implementacja na `feature/phase-3-ops`: Docker, CI/CD i architektura; publikacja blokowana przez wyniki Trivy, wdrożenie oczekuje |
 
 **Uwaga:** to środowisko laboratoryjne, nie system produkcyjny. Hasła i konta demonstracyjne są celowo opisane w repozytorium; nie wykorzystuj ich w rzeczywistych systemach ani nie wystawiaj tej konfiguracji do Internetu.
 
@@ -115,6 +115,19 @@ Kontener ma wbudowany health check `/health`; Docker oznacza jego stan,
 ale sama polityka restartu nie restartuje kontenera tylko dlatego, że jest unhealthy.
 Provisioning VM, konfiguracja HTTPS i publikacja obrazu są osobnym etapem.
 Dotychczasowe ograniczenia bezpieczeństwa aplikacji nadal obowiązują.
+
+## Faza 3 — CI/CD i architektura sieciowa
+
+Workflow [GitHub Actions](.github/workflows/ci.yml) uruchamia testy, Semgrep oraz
+pip-audit **przed zbudowaniem obrazu Docker**. Następnie Trivy sprawdza obraz,
+a test kontenera weryfikuje `/health`, użytkownika non-root i trwałość danych.
+Udany push do `main` publikuje sprawdzony obraz w GHCR z tagiem pełnego SHA commita;
+pull requesty i uruchomienia ręczne nie publikują obrazów.
+
+[Instrukcja Fazy 3](docs/ops/PHASE3_OPS.md) wyjaśnia etapy potoku, dowody do oddania,
+diagram sieci, reguły firewall oraz ręczne wdrożenie, backup i rollback na jednej
+VM Google Compute Engine. Utworzenie infrastruktury i wdrożenie nie są wykonywane
+automatycznie przez workflow. Wyniki CI będą dostępne po wypchnięciu zmian do GitHub.
 
 ## Demonstracyjne konta
 

@@ -1,0 +1,164 @@
+name: Phase 3 CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase3-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Application tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HR_DATABASE_URL: sqlite:////tmp/hr-ci-tests.db
+      HR_UPLOAD_DIR: /tmp/hr-ci-uploads
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  security:
+    name: Source and dependency security gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated scanners and resolve production dependencies
+        run: |
+          mkdir -p reports
+          python -m venv "$RUNNER_TEMP/scanners"
+          "$RUNNER_TEMP/scanners/bin/pip" install semgrep==1.185.0 pip-audit==2.10.1
+          python -m venv "$RUNNER_TEMP/production"
+          "$RUNNER_TEMP/production/bin/pip" install -r requirements.txt
+          "$RUNNER_TEMP/production/bin/pip" freeze > reports/requirements-resolved.txt
+      - name: Semgrep (findings and scan errors block the build)
+        run: |
+          "$RUNNER_TEMP/scanners/bin/semgrep" scan \
+            --config p/security-audit --config p/owasp-top-ten \
+            --metrics=off --error --strict --json \
+            --output reports/semgrep.json app/
+      - name: Audit resolved production dependencies
+        if: ${{ !cancelled() && hashFiles('reports/requirements-resolved.txt') != '' }}
+        run: |
+          "$RUNNER_TEMP/scanners/bin/pip-audit" \
+            -r reports/requirements-resolved.txt --no-deps --disable-pip \
+            --format json --output reports/pip-audit.json
+      - name: Keep security reports even on failure
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: source-security-reports
+          path: reports/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Pass audited dependency versions to the image build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: audited-requirements
+          path: reports/requirements-resolved.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  image:
+    name: Build, scan and smoke-test image
+    needs: [tests, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: audited-requirements
+          path: resolved/
+      - name: Build using the audited versions
+        run: |
+          cp resolved/requirements-resolved.txt requirements.txt
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t hr-leave-manager:ci .
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+          cache: false
+      - name: Scan image (including vulnerabilities without fixes)
+        run: |
+          mkdir -p reports
+          trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+            --format json --output reports/trivy.json hr-leave-manager:ci
+      - name: Verify health, permissions and persistent volumes
+        run: bash scripts/ci-smoke.sh hr-leave-manager:ci
+      - name: Keep image scan report even on failure
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: image-security-reports
+          path: reports/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Export the validated image for publication
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: docker save hr-leave-manager:ci | gzip > "$RUNNER_TEMP/image.tar.gz"
+      - name: Transfer the validated image (no rebuild)
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: validated-image
+          path: ${{ runner.temp }}/image.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish approved main image to GHCR
+    needs: image
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: validated-image
+          path: ${{ runner.temp }}/validated
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the exact validated image and record its digest
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker load --input "$RUNNER_TEMP/validated/image.tar.gz"
+          docker tag hr-leave-manager:ci "$image"
+          docker push "$image"
+          digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
+          printf '### Published image\n\nTag: `%s`\n\nDeploy by digest: `%s`\n' \
+            "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
