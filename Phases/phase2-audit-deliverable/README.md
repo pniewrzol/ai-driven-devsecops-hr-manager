@@ -1,5 +1,7 @@
 # Pakiet audytu bazowego — Faza 2 SEC
 
+> **Archiwalny artefakt audytu sprzed remediacji.** Poniższe kroki były instrukcją z chwili rozpoczęcia Fazy 2. Faza 2 została później ukończona i scalona do `main` przez PR #1. Aktualny raport: `docs/security/PHASE2_FINAL_REPORT.md`.
+
 Pakiet zawiera **dokumentację i dowód testów**, nie zmienia kodu aplikacji i nie zawiera bazy/załączników użytkownika.
 
 - `docs/security/01_SECURITY_AUDIT.md` — ustalenia audytu, ograniczenia i dowody.
