@@ -110,3 +110,19 @@ def test_employee_portal_is_available(client):
 def test_portal_static_files_are_available(client):
     assert client.get("/portal/static/style.css").status_code == 200
     assert client.get("/portal/static/app.js").status_code == 200
+
+
+def test_list_attachments_for_leave_and_inline_pdf(client, leave):
+    first = client.post(f"/leaves/{leave['id']}/attachments", files={
+        "file": ("test-document.pdf", b"%PDF-1.4\nsynthetic document", "application/pdf")
+    })
+    assert first.status_code == 201
+    attachment_id = first.json()["id"]
+    listing = client.get(f"/leaves/{leave['id']}/attachments")
+    assert listing.status_code == 200
+    assert len(listing.json()) == 1
+    assert listing.json()[0]["id"] == attachment_id
+    preview = client.get(f"/attachments/{attachment_id}")
+    assert preview.status_code == 200
+    assert preview.headers["content-disposition"].startswith("inline;")
+    assert client.get("/leaves/999/attachments").status_code == 404
