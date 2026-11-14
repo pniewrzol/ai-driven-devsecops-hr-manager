@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.0.2, pluggy-1.6.0 -- /opt/pyvenv/bin/python
+cachedir: .pytest_cache
+metadata: {'Python': '3.13.5', 'Platform': 'Linux-6.18.57-x86_64-with-glibc2.41', 'Packages': {'pytest': '9.0.2', 'pluggy': '1.6.0'}, 'Plugins': {'anyio': '4.13.0', 'ddtrace': '4.4.0', 'Faker': '40.1.2', 'asyncio': '1.3.0', 'cov': '7.0.0', 'json-report': '1.5.0', 'metadata': '3.1.1'}, 'PLATFORM': 'linux/amd64', 'CI': 'true'}
+rootdir: /mnt/data/phase2-audit/hr-leave-manager
+plugins: anyio-4.13.0, ddtrace-4.4.0, Faker-40.1.2, asyncio-1.3.0, cov-7.0.0, json-report-1.5.0, metadata-3.1.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 15 items
+
+tests/test_api.py::test_health PASSED                                    [  6%]
+tests/test_api.py::test_employee_creation_and_list PASSED                [ 13%]
+tests/test_api.py::test_duplicate_email_returns_409 PASSED               [ 20%]
+tests/test_api.py::test_create_and_read_leave PASSED                     [ 26%]
+tests/test_api.py::test_invalid_date_order_returns_422 PASSED            [ 33%]
+tests/test_api.py::test_unknown_employee_returns_404 PASSED              [ 40%]
+tests/test_api.py::test_approve_leave_and_block_second_decision PASSED   [ 46%]
+tests/test_api.py::test_upload_and_download_pdf PASSED                   [ 53%]
+tests/test_api.py::test_non_pdf_extension_rejected PASSED                [ 60%]
+tests/test_api.py::test_missing_resource_returns_404 PASSED              [ 66%]
+tests/test_api.py::test_known_flaw_fake_pdf_passes_filename_check PASSED [ 73%]
+tests/test_api.py::test_known_flaw_attachment_can_be_downloaded_without_auth PASSED [ 80%]
+tests/test_api.py::test_known_flaw_legacy_path_traversal_reads_lab_marker PASSED [ 86%]
+tests/test_api.py::test_employee_portal_is_available PASSED              [ 93%]
+tests/test_api.py::test_portal_static_files_are_available PASSED         [100%]
+
+============================== 15 passed in 0.21s ==============================
