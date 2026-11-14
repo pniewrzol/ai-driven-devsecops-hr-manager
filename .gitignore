@@ -7,3 +7,6 @@ instance/*
 uploads/*
 !uploads/.gitkeep
 .env
+
+# Security audit environment
+.venv-security/
