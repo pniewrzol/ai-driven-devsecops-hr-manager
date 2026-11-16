@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..auth import (COOKIE_NAME, get_session, hash_password, issue_session,
                     require_csrf, set_session_cookie, token_hash, verify_password, _check_origin)
-from ..database import get_db
+from ..database import get_auth_db
 from ..models import Account, LoginSession
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -16,7 +16,7 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 @router.post("/login")
-def login(data: LoginIn, response: Response, request: Request, db: Session = Depends(get_db)):
+def login(data: LoginIn, response: Response, request: Request, db: Session = Depends(get_auth_db)):
     _check_origin(request)
     account = db.scalar(select(Account).where(Account.email == data.email.strip().lower()))
     # Always execute password derivation to limit account enumeration via timing.
