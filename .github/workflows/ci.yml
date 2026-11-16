@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 10
     env:
       HR_DATABASE_URL: sqlite:////tmp/hr-ci-tests.db
+      AUTH_DATABASE_URL: sqlite:////tmp/hr-ci-auth.db
       HR_UPLOAD_DIR: /tmp/hr-ci-uploads
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
