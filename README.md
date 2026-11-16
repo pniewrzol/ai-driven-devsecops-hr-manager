@@ -26,102 +26,48 @@ Portal: `http://127.0.0.1:8001/portal` · Swagger: `http://127.0.0.1:8001/docs`.
 
 Dane aplikacji przechowywane są w `instance/hr_leave.db`, załączniki w `uploads/`. **Nie nadpisuj ani nie usuwaj tych katalogów przy aktualizacji.** Przed zmianami wykonaj kopię bezpieczeństwa obu katalogów. Plików SQLite i PDF nie przechowujemy w Git.
 
-## Docker i Google Compute Engine
+## Faza 3 — kontenery z dwiema bazami
 
-Obraz wykorzystuje dwa etapy na wspólnej bazie Wolfi przypiętej do digestu,
-z Pythonem 3.12 i SQLite co najmniej 3.54.1. Builder instaluje
-zależności produkcyjne do virtualenv, a runtime otrzymuje virtualenv i kod `app/`.
-Aplikacja działa jako użytkownik `10001:10001`, z jednym procesem Uvicorn na porcie
-8080. Kod pozostaje własnością roota; zapis jest potrzebny tylko w katalogach danych.
-Obraz nie zawiera lokalnej bazy, PDF-ów, kont demonstracyjnych ani narzędzi testowych.
+Nowy układ danych wynika z feedbacku prowadzącego: **SQLite przechowuje dane HR**
+(`employees`, `leave_requests`, `attachments`), natomiast **PostgreSQL w osobnym
+kontenerze przechowuje `accounts` i `login_sessions`**. Dockerfile zawiera kod
+i sterowniki, ale nie kopię bazy ani hasła użytkowników. Dane przeżywają restart dzięki
+trwałym wolumenom Docker Compose.
 
-### Budowanie i uruchomienie
-
-```bash
-docker build -t hr-leave-manager:local .
-docker volume create hr-instance
-docker volume create hr-uploads
-docker run -d --name hr-leave-manager --restart unless-stopped \
-  -p 127.0.0.1:8080:8080 \
-  --mount type=volume,src=hr-instance,dst=/app/instance \
-  --mount type=volume,src=hr-uploads,dst=/app/uploads \
-  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-  --cap-drop ALL --security-opt no-new-privileges=true \
-  hr-leave-manager:local
-curl --fail http://127.0.0.1:8080/health
-docker inspect --format '{{.State.Health.Status}}' hr-leave-manager
-```
-
-Portal: `http://127.0.0.1:8080/portal`. Nowa baza jest inicjalizowana automatycznie,
-ale nie są tworzone żadne konta. Istniejące dane można przenieść według instrukcji
-poniżej. Docker nadaje nowym, pustym wolumenom uprawnienia katalogów z obrazu.
-Zmienne `HR_DATABASE_URL` i `HR_UPLOAD_DIR` pozwalają zmienić lokalizacje danych;
-nowe lokalizacje muszą mieć odpowiednie montowania i uprawnienia.
-
-### Przeniesienie istniejących danych
-
-Zatrzymaj wszystkie procesy zapisujące do źródłowej bazy i wykonaj kopię zapasową
-`instance/` oraz `uploads/`. Przed pierwszym uruchomieniem aplikacji skopiuj dane
-do **nowych, pustych** wolumenów. Nie wykonuj tej operacji na używanych wolumenach.
-Poniższe polecenie uruchom z katalogu projektu po utworzeniu wolumenów:
+### Pierwsze uruchomienie (puste magazyny)
 
 ```bash
-docker run --rm --user 0:0 \
-  --mount type=bind,src="$PWD/instance",dst=/source-instance,readonly \
-  --mount type=bind,src="$PWD/uploads",dst=/source-uploads,readonly \
-  --mount type=volume,src=hr-instance,dst=/app/instance \
-  --mount type=volume,src=hr-uploads,dst=/app/uploads \
-  --entrypoint /bin/sh hr-leave-manager:local -c \
-  'cp -a /source-instance/. /app/instance/ && cp -a /source-uploads/. /app/uploads/ && chown -R 10001:10001 /app/instance /app/uploads'
+cp .env.example .env
+docker compose build
+docker compose up -d
+docker compose ps
+curl -f http://127.0.0.1:8080/health
+
+# Opcjonalne fikcyjne konta i zgłoszenia laboratoryjne:
+docker compose exec hr-app python seed_demo.py --db /app/instance/hr_leave.db --uploads /app/uploads
 ```
 
-Pomocniczy kontener używa roota tylko do kopiowania i ustawienia właściciela danych.
-Przy rootless Docker jest to root wewnątrz przestrzeni użytkownika, nie root hosta.
-Nie ustawiaj właściciela katalogów hosta na UID 10001 w ciemno: rootless Docker
-mapuje identyfikatory na inne UID hosta. Preferuj powyższe wolumeny nazwane.
-Usunięcie kontenera nie usuwa tych wolumenów; `docker volume rm` usuwa dane.
+Portal: `http://127.0.0.1:8080/portal`. PostgreSQL nie ma wystawionego portu hosta.
+Kontener aplikacji działa jako użytkownik `10001:10001`, z systemem plików
+`read_only`, a zapis jest możliwy wyłącznie do wolumenów.
 
-### Rootless Docker na VM
+**Istniejąca baza Fazy 2 wymaga jednorazowej migracji** przed startem nowej aplikacji.
+Zatrzymaj stary serwer i wykonaj backup. Instrukcja zawiera dokładną kolejność:
+uruchomienie PostgreSQL, przeniesienie bazy i PDF do pustych wolumenów, uruchomienie
+migratora i weryfikację przypisań managerów. Migrator zachowuje ID i hashe haseł,
+usuwa stare tabele auth z nowej bazy HR i unieważnia dotychczasowe sesje.
 
-Dyrektywa `USER` zapewnia użytkownika non-root w kontenerze. Rootless Docker wymaga
-osobnej konfiguracji hosta zgodnie z [instrukcją Docker](https://docs.docker.com/engine/security/rootless/).
-Na VM z Linuxem zainstaluj wymagane narzędzia `newuidmap`/`newgidmap` oraz pakiet
-Docker rootless i skonfiguruj co najmniej 65 536 podrzędnych UID/GID dla użytkownika.
-Następnie, jako zwykły użytkownik VM:
+**[Pełna instrukcja migracji i rollbacku](docs/ops/SPLIT_DATABASES.md)**
 
-```bash
-dockerd-rootless-setuptool.sh install
-docker context use rootless
-systemctl --user enable --now docker
-sudo loginctl enable-linger "$(whoami)"
-docker info
-```
-
-Sprawdź obecność `rootless` w `Security Options`. Polecenia `docker` wykonuj bez
-`sudo`; upewnij się, że wskazują rootless daemon. Konfiguracja ta dotyczy przyszłej
-VM; Docker Desktop na komputerze deweloperskim nie jest dowodem rootless na VM.
-
-### Wdrożenie na Compute Engine
-
-Użyj jednego kontenera aplikacji i dysku trwałego VM dla danych Docker, w tym obu
-wolumenów. Ustal kopie zapasowe bazy i PDF-ów oraz politykę zachowania dysku przy
-usuwaniu VM; wolumen Docker sam w sobie nie jest kopią zapasową.
-Obraz buduj dla architektury VM (np. `docker build --platform linux/amd64 ...`
-dla VM x86, także gdy budujesz na komputerze ARM).
-
-Port jest publikowany tylko na loopback. Przy wdrożeniu wystaw aplikację przez
-reverse proxy z HTTPS, a w `docker run` dodaj `-e HR_COOKIE_SECURE=true`.
-Do lokalnych testów HTTP pozostaw domyślną wartość `false`.
-Kontener ma wbudowany health check `/health`; Docker oznacza jego stan,
-ale sama polityka restartu nie restartuje kontenera tylko dlatego, że jest unhealthy.
-Provisioning VM, konfiguracja HTTPS i publikacja obrazu są osobnym etapem.
-Dotychczasowe ograniczenia bezpieczeństwa aplikacji nadal obowiązują.
+Nie wykonuj `docker compose down -v`, jeśli chcesz zachować dane. Do wdrożenia
+chmurowego wymagane są kopie **obu baz** i załączników, HTTPS z
+`HR_COOKIE_SECURE=true` oraz prywatna sieć dla PostgreSQL.
 
 ## Faza 3 — CI/CD i architektura sieciowa
 
 Workflow [GitHub Actions](.github/workflows/ci.yml) uruchamia testy, Semgrep oraz
 pip-audit **przed zbudowaniem obrazu Docker**. Następnie Trivy sprawdza obraz,
-a test kontenera weryfikuje `/health`, użytkownika non-root i trwałość danych.
+a test kontenera weryfikuje `/health`, użytkownika non-root, izolację SQLite/PostgreSQL i trwałość obu baz.
 Udany push do `main` publikuje sprawdzony obraz w GHCR z tagiem pełnego SHA commita;
 pull requesty i uruchomienia ręczne nie publikują obrazów.
 
@@ -145,7 +91,7 @@ Wspólne hasło **fikcyjnych kont laboratoryjnych**: `Demo-HR-2026!ChangeMe`.
 
 W projekcie pozostawiono również przykładowe konto administratora; jego dane są udokumentowane w `users.txt` (tylko laboratorium). Jeżeli konta są już w bazie, **nie musisz ponownie uruchamiać seedera**.
 
-Dla nowej, pustej bazy (wyłącznie lokalnie):
+Dla nowej, pustej bazy (wyłącznie lokalnie, osobna baza Auth SQLite):
 
 ```bash
 python seed_demo.py --db instance/hr_leave.db --uploads uploads
@@ -169,7 +115,7 @@ python -m pytest -q
 ./run-security-scans.sh
 ```
 
-Ostatni **zapisany** przebieg: `15 passed` (`TEST_RESULTS_SEC_R2_R3.txt`). Wyniki Semgrep/Bandit/pip-audit sprzed napraw i po naprawach znajdują się w `docs/security/evidence/{baseline,after}/` (wszystkie zgłaszają 0 znalezisk). Skany automatyczne nie dowodzą braku wszystkich podatności.
+Ostatni **historyczny** przebieg Fazy 2: `15 passed` (`TEST_RESULTS_SEC_R2_R3.txt`). Wyniki Semgrep/Bandit/pip-audit sprzed napraw i po naprawach znajdują się w `docs/security/evidence/{baseline,after}/` (wszystkie zgłaszają 0 znalezisk). Skany automatyczne nie dowodzą braku wszystkich podatności.
 
 - Faza 1: `Phases/Phase1/`.
 - Audyt bazowy: `Phases/phase2-audit-deliverable/docs/security/` (archiwalny materiał „przed”).
@@ -180,7 +126,7 @@ Ostatni **zapisany** przebieg: `15 passed` (`TEST_RESULTS_SEC_R2_R3.txt`). Wynik
 
 - `main`: kod Fazy 1 i Fazy 2 po scaleniu PR #1.
 - `feature/phase-2-sec`: historia prac zabezpieczających.
-- `feature/phase-3-ops`: gałąź przygotowana dla Fazy 3.
+- `feature/phase-3-ops`: główna gałąź Fazy 3; zmiany podziału baz powstają na `feature/phase3-split-auth-postgres`.
 - Tagi `phase-1-vulnerable` i `phase-2-secured` pozostają punktami odniesienia dla porównania przed/po.
 
 Prace OPS należy prowadzić na osobnej gałęzi i dopiero po testach scalić z `main`.

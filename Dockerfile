@@ -42,6 +42,8 @@ RUN addgroup -g 10001 app \
 # Bring installed dependencies and application source into the runtime image.
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
+COPY scripts/migrate_auth_db.py ./scripts/migrate_auth_db.py
+COPY seed_demo.py ./seed_demo.py
 
 # Run the application with the restricted account created above.
 USER 10001:10001

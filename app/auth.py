@@ -12,7 +12,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .database import get_db
+from .database import get_auth_db
 from .models import Account, LoginSession
 
 COOKIE_NAME = "hr_session"
@@ -61,7 +61,7 @@ def issue_session(db: Session, account: Account) -> tuple[str, LoginSession]:
     return token, record
 
 
-def get_session(request: Request, db: Session = Depends(get_db)) -> LoginSession:
+def get_session(request: Request, db: Session = Depends(get_auth_db)) -> LoginSession:
     raw = request.cookies.get(COOKIE_NAME)
     if not raw:
         raise HTTPException(401, "Authentication required")

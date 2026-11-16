@@ -1,25 +1,30 @@
+"""HR entities in SQLite, identity and sessions in PostgreSQL (or separate SQLite in dev).
+
+Cross-database identifiers are application-validated, not SQL foreign keys.
+"""
 from datetime import date, datetime, timezone
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from .database import Base
+from .database import HRBase, AuthBase
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class Employee(Base):
+class Employee(HRBase):
     __tablename__ = "employees"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    manager_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), nullable=True)
+    # ID of Account in the *other* database; cannot be a SQL foreign key.
+    manager_account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     leaves: Mapped[list["LeaveRequest"]] = relationship(back_populates="employee")
 
 
-class LeaveRequest(Base):
+class LeaveRequest(HRBase):
     __tablename__ = "leave_requests"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -34,7 +39,7 @@ class LeaveRequest(Base):
     attachments: Mapped[list["Attachment"]] = relationship(back_populates="leave")
 
 
-class Attachment(Base):
+class Attachment(HRBase):
     __tablename__ = "attachments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -45,19 +50,22 @@ class Attachment(Base):
     leave: Mapped[LeaveRequest] = relationship(back_populates="attachments")
 
 
-class Account(Base):
+class Account(AuthBase):
     __tablename__ = "accounts"
+
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(300), nullable=False)
     role: Mapped[str] = mapped_column(String(20), default="EMPLOYEE", nullable=False)
-    employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
+    # Employee ID refers to HR SQLite, validated in FastAPI.
+    employee_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     sessions: Mapped[list["LoginSession"]] = relationship(back_populates="account", cascade="all, delete-orphan")
 
 
-class LoginSession(Base):
+class LoginSession(AuthBase):
     __tablename__ = "login_sessions"
+
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)

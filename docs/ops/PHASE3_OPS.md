@@ -120,6 +120,34 @@ added. The existing smoke test passed. See
 identity, dependency audit, tests and raw evidence. These are local results;
 GitHub publication and deployment have not been performed.
 
+## Database separation added for instructor feedback
+
+The current deployment plan now includes **two separate database stores**: local
+SQLite HR data in the app's persistent volume and a PostgreSQL service for
+account identifiers, password hashes, roles and sessions. PostgreSQL is only
+available on the Compose bridge network and does not publish port 5432.
+
+- Compose manifest: [compose.yaml](../../compose.yaml).
+- Technical design, migration, test and rollback: [SPLIT_DATABASES.md](SPLIT_DATABASES.md).
+- CI image smoke now starts a disposable PostgreSQL and verifies that both
+  databases survive an application container restart.
+- The original `architecture.svg` was created for the earlier single-database
+  design. Use the **current diagram below** as the canonical storage section
+  until the broader GCE architecture drawing is updated.
+
+```mermaid
+flowchart LR
+  browser[Browser] --> proxy[Reverse proxy HTTPS]
+  proxy --> app[FastAPI - non-root container]
+  app --> hr[(SQLite HR on named volume)]
+  app --> auth[(PostgreSQL Auth on named volume)]
+  app --> pdf[(PDF files on named volume)]
+  subgraph Private Docker network
+    app
+    auth
+  end
+```
+
 ## 3. Logical network architecture
 
 [Open the rendered architecture diagram](architecture.svg) to zoom or export it.
