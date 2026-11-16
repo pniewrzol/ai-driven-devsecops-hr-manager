@@ -79,8 +79,8 @@ You should **not** see `accounts` or `login_sessions` in HR SQLite, nor `employe
 
    ```bash
    docker compose run --rm --no-deps --user 0:0 \
-     --mount "type=bind,src=$PWD/instance,dst=/source-instance,readonly" \
-     --mount "type=bind,src=$PWD/uploads,dst=/source-uploads,readonly" \
+     -v "$PWD/instance:/source-instance:ro" \
+     -v "$PWD/uploads:/source-uploads:ro" \
      --entrypoint /bin/sh hr-app -c \
      'cp -a /source-instance/. /app/instance/ && cp -a /source-uploads/. /app/uploads/ && chown -R 10001:10001 /app/instance /app/uploads'
    ```
