@@ -39,7 +39,7 @@ def whoami(response: Response, session: LoginSession = Depends(get_session)):
 
 @router.post("/logout", status_code=204)
 def logout(response: Response, session: LoginSession = Depends(get_session),
-           _account: Account = Depends(require_csrf), db: Session = Depends(get_db)):
+           _account: Account = Depends(require_csrf), db: Session = Depends(get_auth_db)):
     db.delete(session)
     db.commit()
     response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="strict",
