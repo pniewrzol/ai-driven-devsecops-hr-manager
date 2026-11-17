@@ -35,6 +35,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Validate browser JavaScript syntax
+        run: node --check app/web/app.js
 
   security:
     name: Source and dependency security gate
