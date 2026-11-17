@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from ..auth import hash_password, require_csrf
+from ..auth import hash_password, require_csrf, require_user
 from ..access import require_admin
 from ..database import get_db, get_auth_db
 from ..models import Account, Employee
@@ -46,3 +46,11 @@ def assign_manager(employee_id: int, data: AssignmentIn, db: Session = Depends(g
     employee.manager_account_id=data.manager_account_id
     db.commit()
     return {"employee_id":employee.id,"manager_account_id":employee.manager_account_id}
+
+@router.get("/accounts")
+def list_accounts(auth_db: Session = Depends(get_auth_db), actor: Account = Depends(require_user)):
+    """List non-sensitive account metadata for admin management UI (never hashes)."""
+    require_admin(actor)
+    accounts = auth_db.scalars(select(Account).order_by(Account.id)).all()
+    return [{"id": a.id, "email": a.email, "role": a.role,
+             "employee_id": a.employee_id, "is_active": a.is_active} for a in accounts]
