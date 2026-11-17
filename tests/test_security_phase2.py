@@ -112,3 +112,40 @@ def test_pdf_disposition_and_no_sniff(setup,login,pdf):
     f=c.get(f"/attachments/{r.json()['id']}")
     assert f.status_code==200 and f.headers['x-content-type-options']=='nosniff'
     assert f.content==pdf
+
+def test_admin_account_inventory_never_exposes_password_hash(setup, login):
+    client, ids = setup
+    assert client.get('/management/accounts').status_code == 401
+    login(client, 'alice@example.test')
+    assert client.get('/management/accounts').status_code == 403
+    login(client, 'admin@example.test')
+    response = client.get('/management/accounts')
+    assert response.status_code == 200
+    accounts = response.json()
+    assert len(accounts) == 5
+    assert {entry['role'] for entry in accounts} == {'EMPLOYEE', 'MANAGER', 'ADMIN'}
+    assert all('password_hash' not in entry and 'csrf_token' not in entry for entry in accounts)
+
+
+def test_manager_assignment_and_account_created_in_auth_store(setup, login):
+    client, ids = setup
+    login(client, 'admin@example.test')
+    employee = client.post('/employees', json={
+        'first_name': 'Nowa', 'last_name': 'Osoba', 'email': 'new-person@example.test'
+    })
+    assert employee.status_code == 201
+    new_id = employee.json()['id']
+    created = client.post('/management/accounts', json={
+        'email': 'new-person@example.test', 'password': 'new-password-strong-2026',
+        'role': 'EMPLOYEE', 'employee_id': new_id
+    })
+    assert created.status_code == 201
+    accounts = client.get('/management/accounts').json()
+    manager = next(a for a in accounts if a['role'] == 'MANAGER')
+    assigned = client.patch(f'/management/employees/{new_id}/manager',
+                            json={'manager_account_id': manager['id']})
+    assert assigned.status_code == 200
+    assert assigned.json()['manager_account_id'] == manager['id']
+    assert any(a['email'] == 'new-person@example.test' for a in client.get('/management/accounts').json())
+    login(client, 'marta@example.test')
+    assert any(x['id'] == new_id for x in client.get('/employees').json())
