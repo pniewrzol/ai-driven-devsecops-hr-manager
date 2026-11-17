@@ -67,7 +67,7 @@ async function refresh(){employees=await api('/employees');const sel=$('employee
  leaves=await Promise.all(leaves.map(async x=>({...x,attachments:await api(`/leaves/${x.id}/attachments`)})));
  $('countTotal').textContent=leaves.length;$('countPending').textContent=leaves.filter(x=>x.status==='PENDING').length;$('countApproved').textContent=leaves.filter(x=>x.status==='APPROVED').length;
  render('recentRequests',leaves.slice(-5).reverse());render('allRequests',leaves.slice().reverse());
- if(account.role!=='EMPLOYEE'){const all=await api('/leaves');const allowed=all.filter(x=>x.status==='PENDING' && (account.role==='ADMIN'||x.employee_id!==account.employee_id));render('approvalRequests',allowed,true);}
+ if(account.role!=='EMPLOYEE'){const all=await api('/leaves');const allowed=all.filter(x=>x.status==='PENDING' && (account.role==='ADMIN'||x.employee_id!==account.employee_id));render('approvalRequests',allowed,true);const history=all.filter(x=>x.status!=='PENDING' && (account.role==='ADMIN'||x.employee_id!==account.employee_id));render('approvalHistory',history.slice().reverse(),true);}
  if(account.role==='ADMIN')await refreshAdmin();
 }
 async function refreshAdmin(){allAccounts=await api('/management/accounts');const everyone=await api('/leaves');const managers=allAccounts.filter(a=>a.role==='MANAGER'&&a.is_active);const byId=new Map(allAccounts.map(a=>[a.id,a]));
