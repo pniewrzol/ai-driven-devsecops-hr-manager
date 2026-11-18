@@ -11,7 +11,7 @@ Pull request / push to main / manual validation
   ├── pytest
   └── Semgrep + pip-audit
           ↓ both jobs must pass
-      Docker build (linux/amd64)
+      Docker Compose syntax validation + Docker build (linux/amd64)
           ↓
       Trivy image scan → container smoke test
           ↓ only a push to main
@@ -30,7 +30,7 @@ publishing an image, while deployment remains manual.
 |---|---|---|
 | `tests` | Python 3.12, existing pytest suite, temporary data paths | Any failed test blocks image build |
 | `security` | Semgrep security-audit + OWASP rules on `app/`; pip-audit on resolved production dependencies | Any Semgrep finding, scan error, or audited vulnerability blocks image build |
-| `image` | Existing Dockerfile; Trivy scan; health, UID, write permissions and volume persistence checks | HIGH/CRITICAL image vulnerabilities, even without fixes, or any smoke-test failure block publishing |
+| `image` | Compose configuration validation; Docker build; Trivy scan; readiness/liveness, UID, write permissions and volume persistence checks | HIGH/CRITICAL image vulnerabilities, even without fixes, or any smoke-test failure block publishing |
 | `publish` | Loads the validated image artifact and pushes to GHCR without rebuilding | Runs only after successful image validation on a `main` push |
 
 Semgrep uses `--error --strict`; pip-audit and Trivy use failing exit codes.
@@ -274,3 +274,9 @@ References:
 - [Docker rootless mode](https://docs.docker.com/engine/security/rootless/)
 - [GCP IAP TCP forwarding](https://cloud.google.com/iap/docs/using-tcp-forwarding)
 - [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+## Kontrola gotowości kontenerów (Faza 3)
+
+Endpoint `/health` służy wyłącznie do badania żywotności procesu FastAPI. `/ready` wysyła proste, tylko do odczytu zapytania do tabel `employees` w SQLite i `accounts` w PostgreSQL i zwraca `200` tylko wtedy, gdy oba magazyny są dostępne; w przeciwnym razie `503` bez informacji o konfiguracji połączenia. Dockerfile używa `/ready` w HEALTHCHECK. Dodatkowy test CI na jednorazowym kontenerze zatrzymuje Auth PostgreSQL i wymaga `503` z `/ready` przy zachowanym `200` na `/health`. Nie należy stosować tego testu awarii do działającej instalacji użytkownika.
+
+Aplikacja działa jako UID 10001 z read-only rootfs, `no-new-privileges`, bez capabilities i limitem 256 PID. PostgreSQL ma osobną sieć Compose bez publikacji `5432`. Zweryfikowane wymagania kodu i otwarte ryzyka są w [raporcie DevSecOps](DEVSECOPS_AUDIT_2026-11-18.md).
