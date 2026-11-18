@@ -33,7 +33,7 @@ A single Docker network connects containers; PostgreSQL does **not** publish por
 
 ## 1. Start a fresh demonstration
 
-Run in the repository root on branch `feature/phase3-split-auth-postgres` (or after merge, `feature/phase-3-ops`):
+Run in the repository root on the current `feature/phase-3-ops` branch. These steps apply to a **first-time** split-store install, not an already migrated system:
 
 ```bash
 cp .env.example .env
@@ -78,20 +78,23 @@ You should **not** see `accounts` or `login_sessions` in HR SQLite, nor `employe
 3. Copy the existing HR SQLite and PDF directory to **new empty** Compose volumes (not to a build layer):
 
    ```bash
-   docker compose run --rm --no-deps --user 0:0 \
+   docker compose run --rm --no-deps --user 10001:10001 \
      -v "$PWD/instance:/source-instance:ro" \
      -v "$PWD/uploads:/source-uploads:ro" \
      --entrypoint /bin/sh hr-app -c \
-     'cp -a /source-instance/. /app/instance/ && cp -a /source-uploads/. /app/uploads/ && chown -R 10001:10001 /app/instance /app/uploads'
+     'set -e
+      cp /source-instance/hr_leave.db /app/instance/hr_leave.db
+      cp -R /source-uploads/. /app/uploads/
+      ls -lh /app/instance/hr_leave.db'
    ```
 
-   Run this only if the named volumes are empty; it is a one-time import.
+   Run only when the volumes are **empty**. The non-root application user already owns the volume mount points. The old `cp -a` with `chown` could fail with `Permission denied`; the commands above were verified during the November local migration.
 
 4. Run the offline migrator **before starting hr-app**:
 
    ```bash
    docker compose run --rm --no-deps hr-app \
-     python scripts/migrate_auth_db.py --db /app/instance/hr_leave.db
+     python -m scripts.migrate_auth_db --db /app/instance/hr_leave.db
    ```
 
    The script takes a SQLite backup in the HR volume, copies HR tables to a new schema, imports credentials into PostgreSQL preserving `Account.id`, then atomically replaces the old HR SQLite. Existing sessions are intentionally invalidated. **No plaintext passwords are required**, and assignments to managers retain their IDs.
@@ -128,3 +131,9 @@ For local Python tests, `AUTH_DATABASE_URL` can point to a **different** SQLite 
 - A named volume is not a backup; back up both DBs and PDF files.
 - Sample `.env` is laboratory-only. In a real deployment use an external secret manager or Docker secrets and HTTPS.
 - Faza 3 cloud deployment, reverse proxy, WAF and network diagram must reflect this two-store architecture.
+
+## Post-migration note (18 November 2026)
+
+The student has completed the local split-store migration, loaded the synthetic 18-employee/19-account/81-request/30-PDF dataset, and performed manual role and document tests. New test records can change those counts.
+
+**Subsequent code updates must not re-run** the one-time import, migrator or destructive dataset generator. Update only the app image (`docker compose build hr-app && docker compose up -d hr-app`) and retain all three named volumes. See [REVIEW_2026-11-18.md](REVIEW_2026-11-18.md) for regression and audit details.

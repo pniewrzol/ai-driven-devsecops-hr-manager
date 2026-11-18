@@ -1,18 +1,74 @@
 # HR Leave Manager — AI-Driven DevSecOps (projekt akademicki)
 
-Portal kadrowy demonstracyjny: **Python / FastAPI + SQLite + HTML/JavaScript**. Obsługuje pracowników, wnioski urlopowe i zwolnienia lekarskie (załączniki PDF wyłącznie do `SICK`), historię zgłoszeń, przypisania zespołów oraz zatwierdzanie przez managera.
+Demonstracyjny portal wniosków o nieobecności pracowników z podziałem uprawnień. Technologie: **FastAPI, Python 3.12, SQLite HR, PostgreSQL Auth, JavaScript, Docker Compose i GitHub Actions**. Kod nie jest przeznaczony do użytku produkcyjnego; w repozytorium występują wyłącznie fikcyjne dane i testowe hasła.
 
-## Status projektu (14 listopada 2026)
+## Stan projektu — 18 listopada 2026
 
 | Etap | Stan |
 |---|---|
-| Faza 1 — DEV | Ukończona; wersja referencyjna: tag `phase-1-vulnerable` |
-| Faza 2 — SEC | Ukończona jako etap akademicki; PR #1 scalony do `main`, tag `phase-2-secured` |
-| Faza 3 — OPS | Implementacja na `feature/phase-3-ops`: Docker, CI/CD i architektura; publikacja blokowana przez wyniki Trivy, wdrożenie oczekuje |
+| Faza 1 DEV | Zakończona; punkt referencyjny `phase-1-vulnerable` |
+| Faza 2 SEC | Zakończona; PR #1 i tag `phase-2-secured` |
+| Faza 3 OPS | **Lokalny PoC działający z SQLite + PostgreSQL**, CI/CD, kontener non-root, testy i audyty automatyczne; chmurowe GCE i publiczny HTTPS pozostają do zrealizowania |
 
-**Uwaga:** to środowisko laboratoryjne, nie system produkcyjny. Hasła i konta demonstracyjne są celowo opisane w repozytorium; nie wykorzystuj ich w rzeczywistych systemach ani nie wystawiaj tej konfiguracji do Internetu.
+Aktualna gałąź rozwojowa: `feature/phase-3-ops`. `main` pozostaje bazą do finalnego zatwierdzenia prac OPS. Na GitHubie są historyczne fazy i wynikowe pliki archiwalne, których nie należy mylić z aktualnymi testami.
 
-## Uruchomienie lokalne (EndeavourOS/Linux)
+**[Aktualna instrukcja Fazy 3](docs/ops/PHASE3_OPS.md)** · **[Architektura dwóch baz](docs/ops/SPLIT_DATABASES.md)** · **[Przegląd kodu i testów](docs/ops/REVIEW_2026-11-18.md)**
+
+## Architektura
+
+```mermaid
+flowchart LR
+    B[Przeglądarka] -->|HTTP lokalnie / HTTPS docelowo| A[FastAPI - non-root]
+    A -->|SQLAlchemy| H[(SQLite HR: pracownicy / wnioski / metadane PDF)]
+    A -->|SQLAlchemy| P[(PostgreSQL Auth: konta / hashe / sesje)]
+    A -->|Filesystem| U[(Wolumen: pliki PDF)]
+    subgraph Docker Compose
+        A
+        P
+        H
+        U
+    end
+```
+
+- `hr-instance` — trwały wolumen SQLite HR (`employees`, `leave_requests`, `attachments`);
+- `auth-db-data` — trwały wolumen PostgreSQL (`accounts`, `login_sessions`);
+- `hr-uploads` — pliki PDF; aplikacja udostępnia je tylko przez kontrolowane API;
+- `auth-db` nie publikuje portu `5432` na hoście.
+
+Baza **nie jest wypalana w Dockerfile**: obraz zawiera kod i środowisko uruchomieniowe, zaś dane znajdują się w osobnych wolumenach. To realizuje separację wymaganą przez prowadzącego bez utraty trwałości danych.
+
+## Instalacja i aktualizacja — Docker Compose
+
+W katalogu repozytorium:
+
+```bash
+cp .env.example .env   # tylko przy pierwszej instalacji
+docker compose config -q
+docker compose build hr-app
+docker compose up -d
+docker compose ps
+curl -f http://127.0.0.1:8080/health
+```
+
+Domyślnie portal: `http://127.0.0.1:8080/portal`, Swagger: `http://127.0.0.1:8080/docs`. Własne mapowanie portów hosta (np. **8082:8080**) można ustawić w `compose.yaml`; wewnątrz kontenera API nadal nasłuchuje na `8080`.
+
+Przy aktualizacji istniejącej instalacji:
+
+```bash
+git switch feature/phase-3-ops
+git pull --ff-only origin feature/phase-3-ops
+docker compose build hr-app
+docker compose up -d hr-app
+docker compose ps
+```
+
+**Aktualizacja obrazu nie resetuje danych**. Nie uruchamiaj ponownie migratora ani generatora demonstracyjnej bazy. Nie używaj `docker compose down -v`. Przed większymi zmianami twórz backup **SQLite, PostgreSQL i załączników**; nazwany wolumen nie jest kopią zapasową.
+
+- Migracja starej, wspólnej SQLite do dwóch baz: [SPLIT_DATABASES.md](docs/ops/SPLIT_DATABASES.md). Dotyczy **wyłącznie jednorazowej migracji** wcześniejszej Fazy 2.
+- Nowy kompletny zestaw fikcyjnych danych: [FRESH_DEMO_DATA.md](docs/ops/FRESH_DEMO_DATA.md) — **reset destrukcyjny, tylko na życzenie i po backupie**.
+- `seed_demo.py` to stary, idempotentny generator 6 przykładowych kont; **nie** uruchamiaj go po załadowaniu nowego zestawu 19 kont.
+
+### Uruchomienie bez Dockera (lokalne development)
 
 ```bash
 python -m venv .venv
@@ -22,124 +78,53 @@ python -m pytest -q
 ./start-project.sh
 ```
 
-Portal: `http://127.0.0.1:8001/portal` · Swagger: `http://127.0.0.1:8001/docs`.
+Deweloperska baza Auth musi być oddzielna od HR nawet wtedy, gdy obie korzystają z SQLite. Dla docelowego Compose używamy PostgreSQL. Serwer development: `http://127.0.0.1:8001/portal`.
 
-Dane aplikacji przechowywane są w `instance/hr_leave.db`, załączniki w `uploads/`. **Nie nadpisuj ani nie usuwaj tych katalogów przy aktualizacji.** Przed zmianami wykonaj kopię bezpieczeństwa obu katalogów. Plików SQLite i PDF nie przechowujemy w Git.
+## Role i funkcje
 
-## Faza 3 — kontenery z dwiema bazami
+| Rola | Dostęp |
+|---|---|
+| EMPLOYEE | Własne dane i wnioski; dodawanie/usuwanie PDF tylko z własnych oczekujących zwolnień |
+| MANAGER | Własne wnioski i zespół; zatwierdzanie/odrzucanie oczekujących wniosków podwładnych; wgląd w ich PDF, bez modyfikacji |
+| ADMIN | Pełna ewidencja, tworzenie pracowników i kont, przypisywanie managerów, rozpatrywanie wniosków i edycja PDF tylko przed ich finalizacją |
 
-Nowy układ danych wynika z feedbacku prowadzącego: **SQLite przechowuje dane HR**
-(`employees`, `leave_requests`, `attachments`), natomiast **PostgreSQL w osobnym
-kontenerze przechowuje `accounts` i `login_sessions`**. Dockerfile zawiera kod
-i sterowniki, ale nie kopię bazy ani hasła użytkowników. Dane przeżywają restart dzięki
-trwałym wolumenom Docker Compose.
+Typy: `VACATION`, `SICK`, `OTHER`. Statusy: `PENDING`, `APPROVED`, `REJECTED`; decyzje finalne nie są odwracalne w obecnym MVP.
 
-### Pierwsze uruchomienie (puste magazyny)
+- Pole dat kontroluje kolejność **przed wysłaniem**; nie zaznacza pustych pól na czerwono przed interakcją. Backend nadal zwraca `422` dla nieprawidłowych wartości.
+- Zgłoszenia o nakładających się terminach są odrzucane (`409`), z pominięciem wcześniejszych wniosków `REJECTED`.
+- Możliwe jest dodawanie **wielu PDF-ów** tylko do zwolnień `SICK`: każdy plik do **5 MiB**, uproszczona weryfikacja zawartości; przy statusie `PENDING` uprawniony właściciel lub admin może usunąć pomyłkowy PDF. Manager nie może modyfikować dokumentów zespołu.
+- PDF-y odczytuje się przez `/attachments/{id}` po sprawdzeniu sesji i dostępu do wniosku, nie przez publiczny katalog plików.
+- UI pokazuje przetłumaczone błędy i polskie przyciski wyboru plików; natywny systemowy kalendarz może mieć język zależny od przeglądarki.
 
-```bash
-cp .env.example .env
-docker compose build
-docker compose up -d
-docker compose ps
-curl -f http://127.0.0.1:8080/health
+## Demonstracyjne konta i testy
 
-# Opcjonalne fikcyjne konta i zgłoszenia laboratoryjne:
-docker compose exec hr-app python seed_demo.py --db /app/instance/hr_leave.db --uploads /app/uploads
-```
+Nowy zestaw danych: **1 administrator, 3 managerów, 15 pracowników (18 rekordów HR), 19 kont, 81 wniosków, 30 PDF-ów** przed testami manualnymi. Testy mogą zwiększyć liczbę rekordów w lokalnych wolumenach. Wspólne hasło demonstracyjne: `Demo-HR-2026!ChangeMe`.
 
-Portal: `http://127.0.0.1:8080/portal`. PostgreSQL nie ma wystawionego portu hosta.
-Kontener aplikacji działa jako użytkownik `10001:10001`, z systemem plików
-`read_only`, a zapis jest możliwy wyłącznie do wolumenów.
+| Konto | Rola i zespół |
+|---|---|
+| `admin@example.test` | Administrator |
+| `manager.it@example.test` | Marta Zielińska, IT — 5 pracowników |
+| `manager.hr@example.test` | Piotr Wiśniewski, HR — 5 pracowników |
+| `manager.ops@example.test` | Karolina Nowicka, OPS — 5 pracowników |
+| `anna.kowalska@example.test` | Pracownik IT |
+| `ewa.maj@example.test` | Pracownik HR |
+| `kamil.sikora@example.test` | Pracownik OPS |
 
-**Istniejąca baza Fazy 2 wymaga jednorazowej migracji** przed startem nowej aplikacji.
-Zatrzymaj stary serwer i wykonaj backup. Instrukcja zawiera dokładną kolejność:
-uruchomienie PostgreSQL, przeniesienie bazy i PDF do pustych wolumenów, uruchomienie
-migratora i weryfikację przypisań managerów. Migrator zachowuje ID i hashe haseł,
-usuwa stare tabele auth z nowej bazy HR i unieważnia dotychczasowe sesje.
-
-**[Pełna instrukcja migracji i rollbacku](docs/ops/SPLIT_DATABASES.md)**
-
-Nie wykonuj `docker compose down -v`, jeśli chcesz zachować dane. Do wdrożenia
-chmurowego wymagane są kopie **obu baz** i załączników, HTTPS z
-`HR_COOKIE_SECURE=true` oraz prywatna sieć dla PostgreSQL.
-
-## Faza 3 — CI/CD i architektura sieciowa
-
-Workflow [GitHub Actions](.github/workflows/ci.yml) uruchamia testy, Semgrep oraz
-pip-audit **przed zbudowaniem obrazu Docker**. Następnie Trivy sprawdza obraz,
-a test kontenera weryfikuje `/health`, użytkownika non-root, izolację SQLite/PostgreSQL i trwałość obu baz.
-Udany push do `main` publikuje sprawdzony obraz w GHCR z tagiem pełnego SHA commita;
-pull requesty i uruchomienia ręczne nie publikują obrazów.
-
-[Instrukcja Fazy 3](docs/ops/PHASE3_OPS.md) wyjaśnia etapy potoku, dowody do oddania,
-diagram sieci, reguły firewall oraz ręczne wdrożenie, backup i rollback na jednej
-VM Google Compute Engine. Utworzenie infrastruktury i wdrożenie nie są wykonywane
-automatycznie przez workflow. Wyniki CI będą dostępne po wypchnięciu zmian do GitHub.
-
-## Nowy zestaw danych laboratoryjnych (Faza 3)
-
-Można wygenerować od podstaw **18 pracowników, 19 kont, 81 wniosków i 30 fikcyjnych PDF-ów** z podziałem na SQLite HR i PostgreSQL Auth. Operacja **zastępuje** dotychczasowe dane wyłącznie po ręcznym potwierdzeniu i wykonaniu backupu PostgreSQL; nie wykonuje się automatycznie przy aktualizacji kontenera.
-
-**[Instrukcja bezpiecznej podmiany baz i załączników](docs/ops/FRESH_DEMO_DATA.md)**. Stary seeder `seed_demo.py` dopisuje rekordy i **nie służy do resetowania bazy**.
-
-## Demonstracyjne konta
-
-Wspólne hasło **fikcyjnych kont laboratoryjnych**: `Demo-HR-2026!ChangeMe`.
-
-| Konto | Rola | Zakres |
-|---|---|---|
-| `manager.it@example.test` | MANAGER | Anna Kowalska, Adam Nowak |
-| `manager.hr@example.test` | MANAGER | Ewa Maj, Tomasz Lis |
-| `anna.kowalska@example.test` | EMPLOYEE | Własne wnioski |
-| `adam.nowak@example.test` | EMPLOYEE | Własne wnioski |
-| `ewa.maj@example.test` | EMPLOYEE | Własne wnioski |
-| `tomasz.lis@example.test` | EMPLOYEE | Własne wnioski |
-
-W projekcie pozostawiono również przykładowe konto administratora; jego dane są udokumentowane w `users.txt` (tylko laboratorium). Jeżeli konta są już w bazie, **nie musisz ponownie uruchamiać seedera**.
-
-Dla nowej, pustej bazy (wyłącznie lokalnie, osobna baza Auth SQLite):
-
-```bash
-python seed_demo.py --db instance/hr_leave.db --uploads uploads
-```
-
-Seeder dopisuje fikcyjne dane i wykonuje kopię istniejącego pliku SQLite; nie zastępuje zasobów aplikacji.
-
-## Funkcje i ograniczenia
-
-- Role: EMPLOYEE (własne dane), MANAGER (pracownicy przypisani do zespołu), ADMIN (zarządzanie).
-- Logowanie sesyjne HttpOnly, SameSite=Strict, token CSRF i serwerowa kontrola dostępu (RBAC).
-- PDF wyłącznie dla `SICK`: limit 5 MiB, podstawowa weryfikacja zawartości, identyfikatory plików generowane po stronie serwera, kontrola dostępu.
-- Walidacja dat i odrzucanie nakładających się wniosków.
-
-Nie jest to kompletna ochrona produkcyjna: walidacja PDF nie zastępuje AV/CDR, nie ma globalnego rate limit ani pełnego dziennika audytowego, a HTTPS i cookies `Secure` trzeba skonfigurować przy wdrożeniu. Zobacz `docs/security/PHASE2_FINAL_REPORT.md`.
-
-## Testy i materiały dowodowe
+### Kontrole lokalne
 
 ```bash
 python -m pytest -q
-./run-security-scans.sh
+node --check app/web/app.js
+docker compose ps
+docker compose logs --tail=100 hr-app auth-db
 ```
 
-Ostatni **historyczny** przebieg Fazy 2: `15 passed` (`TEST_RESULTS_SEC_R2_R3.txt`). Wyniki Semgrep/Bandit/pip-audit sprzed napraw i po naprawach znajdują się w `docs/security/evidence/{baseline,after}/` (wszystkie zgłaszają 0 znalezisk). Skany automatyczne nie dowodzą braku wszystkich podatności.
+GitHub Actions: [`ci.yml`](.github/workflows/ci.yml) wykonuje pytest, walidację JS, Semgrep, pip-audit, build, Trivy i smoke-test obrazu. Publikacja do GHCR odbywa się **wyłącznie po zaakceptowanym push na `main`**; sam PR nie publikuje obrazu. Historyczne pliki evidence nie są wynikami bieżącego PR.
 
-- Faza 1: `Phases/Phase1/`.
-- Audyt bazowy: `Phases/phase2-audit-deliverable/docs/security/` (archiwalny materiał „przed”).
-- Raport SEC: `docs/security/PHASE2_FINAL_REPORT.md`.
-- Instrukcja poprawki interfejsu PDF: `README_PATCH.md` (archiwum techniczne).
+**Ograniczenia akademickie:** brak AV/CDR dla PDF, rate limitingu logowania, pełnego audit loga i automatycznego rollbacku chmury. Chmurowe wdrożenie z HTTPS i `HR_COOKIE_SECURE=true` jest planowane, nie wykonane. Szczegóły: [raport SEC](docs/security/PHASE2_FINAL_REPORT.md) i [runbook OPS](docs/ops/PHASE3_OPS.md).
 
-## Git i kolejne prace
+## Materiały archiwalne
 
-- `main`: kod Fazy 1 i Fazy 2 po scaleniu PR #1.
-- `feature/phase-2-sec`: historia prac zabezpieczających.
-- `feature/phase-3-ops`: główna gałąź Fazy 3; zmiany podziału baz powstają na `feature/phase3-split-auth-postgres`.
-- Tagi `phase-1-vulnerable` i `phase-2-secured` pozostają punktami odniesienia dla porównania przed/po.
-
-Prace OPS należy prowadzić na osobnej gałęzi i dopiero po testach scalić z `main`.
-
-## Uzupełniające materiały do zaliczenia SEC
-
-- [Metodyka pracy AI w roli Wirtualnego Red Teamera](docs/security/AI_RED_TEAM_METHODOLOGY.md) — proces analizy, modelowanie zagrożeń, przykładowe prompty i sposób weryfikacji.
-- [Macierz podatności: stan przed/po](docs/security/VULNERABILITIES_BEFORE_AFTER.md) — mapowanie OWASP/CWE, lokalizacje w kodzie, testy i ryzyka rezydualne.
-
-Prompty w dokumencie metodycznym są oznaczone jako rekonstrukcje do demonstracji, nie jako dosłowne historyczne cytaty.
+- Faza 1: [raport](Phases/Phase1/PHASE_1_REPORT.md); tag `phase-1-vulnerable`.
+- Faza 2: [raport końcowy](docs/security/PHASE2_FINAL_REPORT.md), [metodyka AI Red Team](docs/security/AI_RED_TEAM_METHODOLOGY.md), [podatności przed/po](docs/security/VULNERABILITIES_BEFORE_AFTER.md); tag `phase-2-secured`.
+- [README_PATCH.md](README_PATCH.md) i `TEST_RESULTS*.txt` to archiwalne instrukcje/wyniki; nie dokumentują bieżącej konfiguracji OPS.

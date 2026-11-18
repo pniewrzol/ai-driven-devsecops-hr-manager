@@ -27,7 +27,11 @@ const translations={
  'Cannot submit requests on behalf of another employee':'Nie możesz składać wniosku za innego pracownika.',
  'Cannot upload for another employee':'Nie możesz dodawać załącznika dla innego pracownika.',
  'Cannot modify finalized leave':'Nie można modyfikować zakończonego wniosku.',
- 'PDF attachments are allowed only for sick leaves':'Załączniki PDF są dozwolone tylko do zwolnień lekarskich.'
+ 'PDF attachments are allowed only for sick leaves':'Załączniki PDF są dozwolone tylko do zwolnień lekarskich.',
+ 'Cannot remove another employee\'s attachment':'Nie możesz usuwać załączników innego pracownika.',
+ 'Attachment file unavailable':'Plik załącznika jest niedostępny.',
+ 'Invalid role':'Nieprawidłowa rola konta.',
+ 'Endpoint removed':'Ten adres nie jest już dostępny.'
 };
 function translateError(message){if(translations[message])return translations[message];if(message.includes('end_date must be on or after start_date'))return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';if(message.startsWith('Value error,'))return 'Nieprawidłowe dane formularza.';return message;}
 const mutating=new Set(['POST','PUT','PATCH','DELETE']);
@@ -46,8 +50,20 @@ function polishFieldValidation(field){
     if(field.validity.badInput)return 'Wpisz poprawną wartość.';
     return '';
   };
-  field.addEventListener('invalid',()=>field.setCustomValidity(getMessage()));
-  const reset=()=>field.setCustomValidity('');
+  field.addEventListener('invalid',()=>{
+    // Preserve a custom cross-field error (e.g. end date before start).
+    if(!field.validity.customError){
+      const message=getMessage();if(message)field.setCustomValidity(message);
+    }
+    field.classList.add('field-invalid');
+    field.setAttribute('aria-invalid','true');
+  });
+  const reset=()=>{
+    // Date-range validity is recalculated by validateDates after this handler.
+    field.setCustomValidity('');
+    field.classList.remove('field-invalid');
+    field.removeAttribute('aria-invalid');
+  };
   field.addEventListener('input',reset);
   field.addEventListener('change',reset);
 }
@@ -77,9 +93,9 @@ function detail(leave){const box=$('detailContent');box.replaceChildren();for(co
 $('closeDetails').addEventListener('click',()=>$('detailDialog').close());
 function render(target,rows,approvals=false){const host=$(target);host.replaceChildren();if(!rows.length){host.append(empty(target==='approvalHistory'?'Brak rozpatrzonych wniosków.':approvals?'Brak wniosków do zatwierdzenia.':'Brak wniosków.'));return;}
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
- for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):`#${leave.id}`);cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.append(button('Szczegóły',()=>detail(leave)));
+ for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):`#${leave.id}`);cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.classList.add('actions-cell');actions.append(button('Szczegóły',()=>detail(leave)));
  if(approvals){if(leave.status==='PENDING'){actions.append(button('Zatwierdź',()=>decide(leave,'APPROVED')));actions.append(button('Odrzuć',()=>decide(leave,'REJECTED')));}}
- else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){const link=document.createElement('a');link.className='linkbtn';link.textContent=a.original_filename||`PDF #${a.id}`;link.href=`/attachments/${a.id}`;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Usuń PDF',async()=>{if(!confirm(`Usunąć dokument „${a.original_filename}” z wniosku #${leave.id}?`))return;try{await api(`/attachments/${a.id}`,{method:'DELETE'});await refresh();notice('Usunięto wybrany PDF.');}catch(err){notice(err.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
+ else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){const group=document.createElement('span');group.className='attachment-item';const link=document.createElement('a');link.className='linkbtn';link.textContent=a.original_filename||`PDF #${a.id}`;link.href=`/attachments/${a.id}`;link.target='_blank';link.rel='noopener noreferrer';group.append(link);if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(button('Usuń PDF',async()=>{if(!confirm(`Usunąć dokument „${a.original_filename}” z wniosku #${leave.id}?`))return;try{await api(`/attachments/${a.id}`,{method:'DELETE'});await refresh();notice('Usunięto wybrany PDF.');}catch(err){notice(err.message,true);}}));}actions.append(group);}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
 async function refresh(){employees=await api('/employees');const sel=$('employeeSelect');const prior=currentEmployee;sel.replaceChildren();for(const employee of employees){const option=document.createElement('option');option.value=employee.id;option.textContent=employeeName(employee.id);sel.append(option);} currentEmployee=employees.some(e=>String(e.id)===prior)?prior:String(account.employee_id||employees[0]?.id||'');sel.value=currentEmployee;sel.disabled=account.role==='EMPLOYEE';
@@ -136,13 +152,21 @@ document.querySelectorAll('input[type="file"]').forEach(input=>{
 const dateForm=$('leaveForm');
 const dateFrom=dateForm.elements.start_date,dateTo=dateForm.elements.end_date;
 function validateDates(){
- const wrong=Boolean(dateFrom.value&&dateTo.value&&dateTo.value<dateFrom.value);
- $('leaveDateError').hidden=!wrong;
- $('leaveDateError').textContent=wrong?'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.':'';
- dateTo.setCustomValidity(wrong?'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.':'');
- return !wrong;
+  const wrong=Boolean(dateFrom.value&&dateTo.value&&dateTo.value<dateFrom.value);
+  const message='Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';
+  dateTo.setCustomValidity(wrong?message:'');
+  $('leaveDateError').hidden=!wrong;
+  $('leaveDateError').textContent=wrong?message:'';
+  dateTo.classList.toggle('field-invalid',wrong);
+  if(wrong)dateTo.setAttribute('aria-invalid','true');
+  else dateTo.removeAttribute('aria-invalid');
+  return !wrong;
 }
-[dateFrom,dateTo].forEach(field=>field.addEventListener('change',validateDates));
+[dateFrom,dateTo].forEach(field=>{
+  field.addEventListener('input',validateDates);
+  field.addEventListener('change',validateDates);
+});
+
 $('existingPdfForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const files=$('existingPdfFile').files,leaveId=Number(e.target.dataset.leaveId);
@@ -168,7 +192,7 @@ $('leaveForm').addEventListener('submit',async e=>{
   const uploadResult=sick?await uploadMany(result.id,selected):{count:0,errors:[]};
   $('uploadAfter').hidden=!sick||(!uploadResult.errors.length&&selected.length>0);
   $('createdLeaveId').textContent=`#${result.id}`;
-  form.reset();updateSickPdfField();fileCaption($('newSickPdfFile'));validateDates();
+  form.reset();form.querySelectorAll('.field-invalid').forEach(field=>{field.classList.remove('field-invalid');field.removeAttribute('aria-invalid');});updateSickPdfField();fileCaption($('newSickPdfFile'));validateDates();
   await refresh();
   notice(uploadResult.errors.length?`Zapisano wniosek #${result.id} i ${uploadResult.count} plików. Błędy: ${uploadResult.errors.join('; ')}`:sick?`Zapisano zwolnienie i ${uploadResult.count} plików PDF. Kolejne możesz dodać później.`:'Wniosek został zapisany.',Boolean(uploadResult.errors.length));
  }catch(err){notice(err.message,true);}
