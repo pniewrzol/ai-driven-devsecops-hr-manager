@@ -8,7 +8,7 @@
   <script defer src="/portal/static/app.js"></script>
 </head>
 <body>
-  <div id="loginScreen" class="authscreen">
+  <div id="loginScreen" class="authscreen"><button type="button" class="theme-toggle theme-login" data-theme-toggle aria-label="Zmień motyw na ciemny" title="Zmień motyw"><span data-theme-icon aria-hidden="true">☾</span><span data-theme-label>Tryb ciemny</span></button>
     <form id="loginForm" class="authcard">
       <div class="brandicon">H</div><h1>HR Leave Manager</h1>
       <p>Zaloguj się na konto demonstracyjne.</p>
@@ -30,7 +30,7 @@
       <div class="sidefoot">Wersja demonstracyjna · Faza 3 OPS<br><span>Sesje HttpOnly / CSRF / RBAC</span></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="eyebrow">PORTAL PRACOWNIKA / FAZA 3 OPS</div><div class="topright"><span id="accountBadge"></span><label for="employeeSelect">Widok</label><select id="employeeSelect" aria-label="Wybierz dostępnego pracownika"><option value="">Pracownik</option></select><button class="quiet" id="addEmployee" hidden>+ Dodaj</button><button class="quiet" id="logoutButton">Wyloguj</button></div></header>
+      <header class="topbar"><div class="eyebrow">PORTAL PRACOWNIKA / FAZA 3 OPS</div><div class="topright"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Zmień motyw na ciemny" title="Zmień motyw"><span data-theme-icon aria-hidden="true">☾</span><span data-theme-label>Tryb ciemny</span></button><span id="accountBadge"></span><label for="employeeSelect">Widok</label><select id="employeeSelect" aria-label="Wybierz dostępnego pracownika"><option value="">Pracownik</option></select><button class="quiet" id="addEmployee" hidden>+ Dodaj</button><button class="quiet" id="logoutButton">Wyloguj</button></div></header>
       <div class="content">
         <div class="warning" role="note"><strong>Środowisko demonstracyjne.</strong> Wersja demonstracyjna: korzystaj wyłącznie z danych testowych.</div>
         <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
