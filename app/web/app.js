@@ -31,6 +31,28 @@ const translations={
 };
 function translateError(message){if(translations[message])return translations[message];if(message.startsWith('Value error,'))return 'Nieprawidłowe dane formularza.';return message;}
 const mutating=new Set(['POST','PUT','PATCH','DELETE']);
+// Browser-native constraint-validation messages follow the browser locale,
+// which may be English even when the portal uses Polish.
+function polishFieldValidation(field){
+  const getMessage=()=>{
+    if(field.validity.valueMissing)return 'To pole jest wymagane.';
+    if(field.validity.typeMismatch && field.type==='email')return 'Wpisz poprawny adres e-mail (np. anna@example.test).';
+    if(field.validity.tooShort)return `Wpisz co najmniej ${field.minLength} znaków.`;
+    if(field.validity.tooLong)return `Maksymalna długość to ${field.maxLength} znaków.`;
+    if(field.validity.patternMismatch)return 'Wpisana wartość ma nieprawidłowy format.';
+    if(field.validity.rangeUnderflow)return 'Wartość jest zbyt mała.';
+    if(field.validity.rangeOverflow)return 'Wartość jest zbyt duża.';
+    if(field.validity.stepMismatch)return 'Wpisz dozwoloną wartość.';
+    if(field.validity.badInput)return 'Wpisz poprawną wartość.';
+    return '';
+  };
+  field.addEventListener('invalid',()=>field.setCustomValidity(getMessage()));
+  const reset=()=>field.setCustomValidity('');
+  field.addEventListener('input',reset);
+  field.addEventListener('change',reset);
+}
+document.querySelectorAll('input, select, textarea').forEach(polishFieldValidation);
+
 function notice(s,error=false){const el=$('feedback');el.hidden=false;el.textContent=s;el.classList.toggle('error',error);}
 async function api(url,options={}){
  const method=(options.method||'GET').toUpperCase(),headers=new Headers(options.headers||{});
