@@ -101,4 +101,41 @@ with AuthSessionLocal() as db:
 for folder in ("instance", "uploads"):
     assert Path("/app", folder, "ci-sentinel").read_text() == "persistent"
 '
-echo 'Smoke PASS: PostgreSQL auth + SQLite HR isolation, app UID 10001 and both stores persist.'
+# Run the *destructive* dataset replacement only against disposable CI resources.
+# The real application must be stopped while SQLite is replaced.
+docker rm -f "$container" >/dev/null
+docker run --rm --network "$network" \
+  --env "AUTH_DATABASE_URL=postgresql+psycopg://hr_auth:$password@auth-db:5432/hr_auth" \
+  --mount "type=volume,src=$instance,dst=/app/instance" \
+  --mount "type=volume,src=$uploads,dst=/app/uploads" \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --cap-drop ALL --security-opt no-new-privileges=true "$image" \
+  python -m scripts.reset_demo_dataset \
+    --confirm REPLACE_DEMO_DATA --postgres-backup-confirmed
+
+start
+docker exec "$container" python -c '
+import sqlite3
+from pathlib import Path
+from sqlalchemy import select, func
+from app.auth import verify_password
+from app.database import SessionLocal, AuthSessionLocal
+from app.models import Account, Employee, LeaveRequest, Attachment
+with SessionLocal() as db:
+    assert db.scalar(select(func.count()).select_from(Employee)) == 18
+    assert db.scalar(select(func.count()).select_from(LeaveRequest)) == 81
+    documents = db.scalars(select(Attachment)).all()
+    assert len(documents) == 30
+    for doc in documents:
+        assert (Path("/app/uploads") / doc.stored_filename).is_file()
+with AuthSessionLocal() as db:
+    assert db.scalar(select(func.count()).select_from(Account)) == 19
+    admin = db.scalar(select(Account).where(Account.email == "admin@example.test"))
+    assert admin is not None and verify_password("Demo-HR-2026!ChangeMe", admin.password_hash)
+with sqlite3.connect("/app/instance/hr_leave.db") as db:
+    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert db.execute("SELECT name FROM sqlite_master WHERE name = ?", ("accounts",)).fetchone() is None
+assert list(Path("/app/instance/demo-backups").glob("*/hr_leave.db"))
+'
+echo 'Smoke PASS: split stores, persistence, fresh 18/19/81/30 demo dataset and backups.'
+

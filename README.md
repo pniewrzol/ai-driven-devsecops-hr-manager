@@ -76,6 +76,12 @@ diagram sieci, reguły firewall oraz ręczne wdrożenie, backup i rollback na je
 VM Google Compute Engine. Utworzenie infrastruktury i wdrożenie nie są wykonywane
 automatycznie przez workflow. Wyniki CI będą dostępne po wypchnięciu zmian do GitHub.
 
+## Nowy zestaw danych laboratoryjnych (Faza 3)
+
+Można wygenerować od podstaw **18 pracowników, 19 kont, 81 wniosków i 30 fikcyjnych PDF-ów** z podziałem na SQLite HR i PostgreSQL Auth. Operacja **zastępuje** dotychczasowe dane wyłącznie po ręcznym potwierdzeniu i wykonaniu backupu PostgreSQL; nie wykonuje się automatycznie przy aktualizacji kontenera.
+
+**[Instrukcja bezpiecznej podmiany baz i załączników](docs/ops/FRESH_DEMO_DATA.md)**. Stary seeder `seed_demo.py` dopisuje rekordy i **nie służy do resetowania bazy**.
+
 ## Demonstracyjne konta
 
 Wspólne hasło **fikcyjnych kont laboratoryjnych**: `Demo-HR-2026!ChangeMe`.
