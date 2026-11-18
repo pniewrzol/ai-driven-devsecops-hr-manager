@@ -2,14 +2,15 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
+from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
 from .config import UPLOAD_DIR
-from .database import HRBase, AuthBase, engine, auth_engine
+from .database import HRBase, AuthBase, engine, auth_engine, get_db, get_auth_db
 from . import models  # noqa: F401; register both metadata collections
 from .routes import employees, leaves, attachments, auth, management
 
@@ -47,17 +48,15 @@ def health():
     return {"status": "ok", "phase": "SEC-R2/R3", "security": "RBAC"}
 
 @app.get("/ready", tags=["Health"])
-def ready():
+def ready(hr: Session = Depends(get_db), auth: Session = Depends(get_auth_db)):
     """Readiness: both independent data stores must be accessible and initialized.
 
     Keep failure details out of the public response (don't leak DB URLs or SQL).
     This is checked by Docker HEALTHCHECK; /health remains a liveness check.
     """
     try:
-        with engine.connect() as hr:
-            hr.execute(text("SELECT id FROM employees LIMIT 1")).first()
-        with auth_engine.connect() as auth:
-            auth.execute(text("SELECT id FROM accounts LIMIT 1")).first()
+        hr.execute(text("SELECT id FROM employees LIMIT 1")).first()
+        auth.execute(text("SELECT id FROM accounts LIMIT 1")).first()
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail="Service not ready")
     return {"status": "ready"}
