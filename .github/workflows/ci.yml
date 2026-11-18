@@ -38,7 +38,7 @@ jobs:
       - name: Validate browser JavaScript syntax
         run: node --check app/web/app.js
       - name: Test browser form validation logic
-        run: node --test tests/ui_validation.test.cjs
+        run: node --test tests/ui_validation.test.cjs tests/theme.test.cjs
 
   security:
     name: Source and dependency security gate
@@ -100,6 +100,10 @@ jobs:
         with:
           name: audited-requirements
           path: resolved/
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: CiDisposableExample2026
+        run: docker compose -f compose.yaml config -q
       - name: Build using the audited versions
         run: |
           cp resolved/requirements-resolved.txt requirements.txt

@@ -1,5 +1,31 @@
 "use strict";
 const $=id=>document.getElementById(id);
+
+const themeStorageKey='hr-leave-manager-theme';
+const systemDark=window.matchMedia('(prefers-color-scheme: dark)');
+let savedTheme=null;
+try{const preferred=window.localStorage.getItem(themeStorageKey);if(preferred==='dark'||preferred==='light')savedTheme=preferred;}catch{}
+function applyTheme(){
+ const effective=savedTheme||(systemDark.matches?'dark':'light');
+ document.documentElement.dataset.theme=effective;
+ document.documentElement.style.colorScheme=effective;
+ const next=effective==='dark'?'light':'dark';
+ document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
+   button.setAttribute('aria-label',next==='dark'?'Zmień motyw na ciemny':'Zmień motyw na jasny');
+   button.setAttribute('aria-pressed',String(effective==='dark'));
+   button.querySelector('[data-theme-icon]').textContent=next==='dark'?'☾':'☀';
+   button.querySelector('[data-theme-label]').textContent=next==='dark'?'Tryb ciemny':'Tryb jasny';
+ });
+}
+function toggleTheme(){
+ savedTheme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+ try{window.localStorage.setItem(themeStorageKey,savedTheme);}catch{}
+ applyTheme();
+}
+document.querySelectorAll('[data-theme-toggle]').forEach(button=>button.addEventListener('click',toggleTheme));
+if(systemDark.addEventListener)systemDark.addEventListener('change',()=>{if(!savedTheme)applyTheme();});
+applyTheme();
+
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let account=null,csrfToken=null,employees=[],leaves=[],allAccounts=[],currentEmployee='',latestLeaveId=null;
