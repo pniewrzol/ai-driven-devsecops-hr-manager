@@ -10,3 +10,10 @@
 .authcard input { padding:11px; border:1px solid #ccd2dc; border-radius:8px; width:100%; box-sizing:border-box; }
 .authcard button { padding:12px; }
 .authcard .loginerror { color:#b91c1c; min-height:1em; }
+
+/* Native file inputs are browser-localized: render a consistent Polish label. */
+input[type="file"]{font-size:0;max-width:100%}
+input[type="file"]::file-selector-button{font-size:12px;border:1px solid #cbd8e8;border-radius:6px;background:#eef5ff;color:#245e99;padding:7px 10px;margin-right:10px;cursor:pointer}
+.file-caption{display:block;font-size:12px;color:#65758b;overflow-wrap:anywhere;font-weight:400}
+.date-error{grid-column:1/-1;margin:-12px 0 0;color:#a63e3e;font-size:12px}
+input:invalid:not(:placeholder-shown){border-color:#e3b5b5}
