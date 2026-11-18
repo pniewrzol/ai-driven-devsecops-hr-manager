@@ -94,3 +94,11 @@ Oczekiwane liczby: `employees 18`, `leave_requests 81`, `attachments 30`, `accou
 - Nie używaj `docker compose down -v`. Nie twórz i nie commituj do GitHub prawdziwych baz ani plików PDF.
 
 **Uwaga:** poprzednia kopia lokalna `instance/hr_leave.db` na hoście nie jest automatycznie aktualizowana. Aplikacja Compose odczytuje dane z własnych nazwanych wolumenów.
+
+## Stan po testach manualnych i aktualizacjach interfejsu
+
+Liczby z tabeli (18 pracowników, 19 kont, 81 wniosków, 30 PDF) dotyczą stanu **tuż po wygenerowaniu** bazy. Prace testowe w portalu mogą dodawać konta, wnioski i wiele PDF do jednego zwolnienia; nie zakładaj niezmienności liczników. Nie nadpisuj aktualnej bazy tylko po to, by przywrócić początkowe liczby.
+
+W aktualnej wersji Fazy 3 pojedynczy wniosek `SICK` może przechowywać wiele załączników. Właściciel i administrator mogą je usuwać wyłącznie do momentu rozpatrzenia wniosku (`PENDING`). Manager ma tylko dostęp do odczytu PDF i zatwierdzania/odrzucania wniosku. Każdy plik ma osobny limit 5 MiB.
+
+Przy zmianach kodu (w tym wyglądu formularzy i komunikatów błędów) stosuj jedynie `docker compose build hr-app && docker compose up -d hr-app`, bez resetowania bazy i bez ponownej migracji kont. Aktualne kryteria testowe: [REVIEW_2026-11-18.md](REVIEW_2026-11-18.md).
