@@ -48,6 +48,7 @@ docker compose build hr-app
 docker compose up -d
 docker compose ps
 curl -f http://127.0.0.1:8080/health
+curl -f http://127.0.0.1:8080/ready
 ```
 
 Domyślnie portal: `http://127.0.0.1:8080/portal`, Swagger: `http://127.0.0.1:8080/docs`. Własne mapowanie portów hosta (np. **8082:8080**) można ustawić w `compose.yaml`; wewnątrz kontenera API nadal nasłuchuje na `8080`.
@@ -95,6 +96,7 @@ Typy: `VACATION`, `SICK`, `OTHER`. Statusy: `PENDING`, `APPROVED`, `REJECTED`; d
 - Możliwe jest dodawanie **wielu PDF-ów** tylko do zwolnień `SICK`: każdy plik do **5 MiB**, uproszczona weryfikacja zawartości; przy statusie `PENDING` uprawniony właściciel lub admin może usunąć pomyłkowy PDF. Manager nie może modyfikować dokumentów zespołu.
 - PDF-y odczytuje się przez `/attachments/{id}` po sprawdzeniu sesji i dostępu do wniosku, nie przez publiczny katalog plików.
 - UI pokazuje przetłumaczone błędy i polskie przyciski wyboru plików; natywny systemowy kalendarz może mieć język zależny od przeglądarki.
+- Przycisk **Tryb jasny / Tryb ciemny** jest dostępny także przed zalogowaniem. Domyślnie motyw podąża za systemem, po ręcznym wyborze preferencja zapisywana jest lokalnie w przeglądarce. Linki PDF mają czytelny kontrast w obu wariantach.
 
 ## Demonstracyjne konta i testy
 
@@ -128,3 +130,7 @@ GitHub Actions: [`ci.yml`](.github/workflows/ci.yml) wykonuje pytest, walidację
 - Faza 1: [raport](Phases/Phase1/PHASE_1_REPORT.md); tag `phase-1-vulnerable`.
 - Faza 2: [raport końcowy](docs/security/PHASE2_FINAL_REPORT.md), [metodyka AI Red Team](docs/security/AI_RED_TEAM_METHODOLOGY.md), [podatności przed/po](docs/security/VULNERABILITIES_BEFORE_AFTER.md); tag `phase-2-secured`.
 - [README_PATCH.md](README_PATCH.md) i `TEST_RESULTS*.txt` to archiwalne instrukcje/wyniki; nie dokumentują bieżącej konfiguracji OPS.
+
+## Audyt DevSecOps Fazy 3
+
+[Raport przeglądu zabezpieczeń, priorytetów i wyników CI](docs/ops/DEVSECOPS_AUDIT_2026-11-18.md). Wdrożenie do GCE wciąż wymaga osobnej kontroli hosta, zapory, TLS, kopii zapasowych i konfiguracji proxy.
