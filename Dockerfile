@@ -42,6 +42,9 @@ RUN addgroup -g 10001 app \
 # Bring installed dependencies and application source into the runtime image.
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
+COPY scripts/migrate_auth_db.py ./scripts/migrate_auth_db.py
+COPY scripts/reset_demo_dataset.py ./scripts/reset_demo_dataset.py
+COPY seed_demo.py ./seed_demo.py
 
 # Run the application with the restricted account created above.
 USER 10001:10001
@@ -50,7 +53,7 @@ EXPOSE 8080
 
 # Probe the local health endpoint; repeated failures mark the container unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).close()"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=3).close()"]
 
 # Start one Uvicorn worker and accept connections on all container interfaces.
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

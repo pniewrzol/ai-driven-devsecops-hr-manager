@@ -10,3 +10,111 @@
 .authcard input { padding:11px; border:1px solid #ccd2dc; border-radius:8px; width:100%; box-sizing:border-box; }
 .authcard button { padding:12px; }
 .authcard .loginerror { color:#b91c1c; min-height:1em; }
+
+/* Native file inputs are browser-localized: render a consistent Polish label. */
+input[type="file"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.file-trigger{display:inline-block;width:max-content;max-width:100%;font-size:12px;font-weight:700;border:1px solid #cbd8e8;border-radius:6px;background:#eef5ff;color:#245e99;padding:8px 12px;cursor:pointer}
+label:focus-within .file-trigger,.file-trigger:focus-visible{outline:2px solid #2878c9;outline-offset:2px}
+.file-caption{display:block;font-size:12px;color:#65758b;overflow-wrap:anywhere;font-weight:400}
+.date-error{grid-column:1/-1;margin:-12px 0 0;color:#a63e3e;font-size:12px}
+.formgrid .date-error{
+  grid-column:1/-1;
+  width:100%;
+  margin:-8px 0 2px;
+  padding:10px 12px;
+  border:1px solid #f0a4a4;
+  border-left:4px solid #c62828;
+  border-radius:7px;
+  background:#fff0f0;
+  color:#aa1c1c;
+  font-size:13px;
+  font-weight:650;
+  line-height:1.5;
+}
+input.field-invalid,select.field-invalid,textarea.field-invalid{
+  border-color:#d43b3b;
+  box-shadow:0 0 0 2px #d43b3b1a;
+}
+input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focus{
+  border-color:#c62828;
+  box-shadow:0 0 0 3px #d43b3b2b;
+}
+.actions-cell{min-width:160px;line-height:1.7}
+.actions-cell .linkbtn{margin:0 5px 3px 0}
+.attachment-item{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;padding:3px 8px;margin:3px 4px 3px 0;border:1px solid #dce3ec;border-radius:8px;background:#f7faff}
+.attachment-item a{overflow-wrap:anywhere;max-width:220px}
+.attachment-item button{color:#aa3030}
+@media(prefers-color-scheme:dark){
+  .formgrid .date-error{background:#441b23;border-color:#a43a4d;color:#ffd3d8}
+  .attachment-item{background:#222d3d;border-color:#475972}
+}
+
+
+
+/* Theme control: default follows the OS; the user's explicit choice overrides it.
+   Explicit color-scheme also synchronizes native date/select controls. */
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+.theme-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  flex-shrink:0;border:1px solid #c2d0e1;border-radius:8px;
+  background:#f4f8ff;color:#194c7e;font-size:12px;font-weight:700;
+  padding:9px 12px;min-height:36px;cursor:pointer
+}
+.theme-toggle:hover{background:#e4effc}
+.theme-toggle:focus-visible{outline:3px solid #2b7fc6;outline-offset:2px}
+.theme-login{position:absolute;right:20px;top:20px;z-index:1}
+.authscreen{position:relative}
+.attachment-item{background:#f1f6fe;border-color:#aac1db}
+.attachment-item a.linkbtn{color:#164e88;text-decoration:underline;text-underline-offset:2px}
+.attachment-item a.linkbtn:hover{color:#0b3764}
+.attachment-item button.linkbtn{color:#9b1c1c;text-decoration:underline;text-underline-offset:2px}
+.attachment-item a:focus-visible,.attachment-item button:focus-visible{outline:2px solid #2677bd;outline-offset:2px}
+
+/* Full dark palette, independent of the browser's forced-color extensions. */
+:root[data-theme="dark"]{background:#1d1f21;color:#e5e7eb}
+:root[data-theme="dark"] body{background:#1d1f21;color:#e5e7eb}
+:root[data-theme="dark"] .sidebar{background:#131e2d}
+:root[data-theme="dark"] .main{background:#1d1f21}
+:root[data-theme="dark"] .topbar{background:#1d1f21;border-color:#343b47}
+:root[data-theme="dark"] .topright label{color:#afbac8}
+:root[data-theme="dark"] .theme-toggle{background:#263b55;border-color:#4b6a8d;color:#e1efff}
+:root[data-theme="dark"] .theme-toggle:hover{background:#325273}
+:root[data-theme="dark"] .stat,:root[data-theme="dark"] .panel{background:#1d1f21;border-color:#35465b;box-shadow:none}
+:root[data-theme="dark"] .table td{color:#d5dce6;border-color:#344053}
+:root[data-theme="dark"] .table th{color:#b0bdcc;border-color:#344053}
+:root[data-theme="dark"] .stat span,:root[data-theme="dark"] .stat small,
+:root[data-theme="dark"] .headline p,:root[data-theme="dark"] .panelhead p{color:#aab5c5}
+:root[data-theme="dark"] .eyebrow{color:#83b8ed}
+:root[data-theme="dark"] .warning{background:#34280f;color:#f3d5a0;border-color:#875d0a}
+:root[data-theme="dark"] .feedback{background:#153b2d;color:#bff1d6;border-color:#2f7151}
+:root[data-theme="dark"] .feedback.error{background:#451f28;color:#ffcad1;border-color:#924052}
+:root[data-theme="dark"] select,:root[data-theme="dark"] input,:root[data-theme="dark"] textarea{
+  background:#1d1f21;color:#e7edf5;border-color:#384c64
+}
+:root[data-theme="dark"] input:focus,:root[data-theme="dark"] select:focus,:root[data-theme="dark"] textarea:focus{border-color:#6ba8ee}
+:root[data-theme="dark"] .formgrid label,:root[data-theme="dark"] .dialogbody label{color:#c0cad8}
+:root[data-theme="dark"] .formactions{border-color:#354051}
+:root[data-theme="dark"] .pill.PENDING{background:#473007;color:#ffda87}
+:root[data-theme="dark"] .pill.APPROVED{background:#153f2e;color:#a7f1c4}
+:root[data-theme="dark"] .pill.REJECTED{background:#4c111a;color:#ffb1b9}
+:root[data-theme="dark"] .empty{color:#b2bfcd}
+:root[data-theme="dark"] .empty strong{color:#e5ecf6}
+:root[data-theme="dark"] button.secondary{background:#23374d;border-color:#57718e;color:#dcecff}
+:root[data-theme="dark"] .linkbtn{color:#93c8ff}
+:root[data-theme="dark"] .attachment-item{background:#263545;border-color:#607d9c}
+:root[data-theme="dark"] .attachment-item a.linkbtn{color:#b5dbff}
+:root[data-theme="dark"] .attachment-item a.linkbtn:hover{color:#e7f3ff}
+:root[data-theme="dark"] .attachment-item button.linkbtn{color:#ffb8b8}
+:root[data-theme="dark"] .formgrid .date-error{background:#441b23;border-color:#a43a4d;color:#ffd3d8}
+:root[data-theme="dark"] .afterupload{background:#233047;border-color:#4b6684}
+:root[data-theme="dark"] .afterupload p{color:#cad5e2}
+:root[data-theme="dark"] .file-trigger{background:#2c4360;border-color:#6387b1;color:#e3f0ff}
+:root[data-theme="dark"] .file-caption{color:#abbacb}
+:root[data-theme="dark"] dialog{background:#1d2431;color:#edf2f8;border-color:#536783}
+:root[data-theme="dark"] .dialogbody p{color:#c0cddd}
+:root[data-theme="dark"] .authscreen{background:#111827}
+:root[data-theme="dark"] .authcard{background:#1e293b;color:#e9f0fa}
+:root[data-theme="dark"] .authcard p{color:#b6c6d8}
+:root[data-theme="dark"] .authcard input{background:#1e293b;color:#edf2f9;border-color:#52667e}
+:root[data-theme="dark"] .authcard .loginerror{color:#ffb2b2}

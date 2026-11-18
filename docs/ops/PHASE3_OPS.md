@@ -2,7 +2,7 @@
 
 This academic deployment uses fictional HR data, GitHub Actions, GHCR, and one
 Google Compute Engine (GCE) VM. The workflow is implemented in
-[`ci.yml`](../../.github/workflows/ci.yml). Cloud resources are not provisioned by CI.
+[`ci.yml`](../../.github/workflows/ci.yml). Cloud resources are not provisioned by CI. As of 18 November 2026 the split-database architecture has been tested locally, but the GCE deployment described below remains a **plan**, not evidence of a completed cloud deployment.
 
 ## 1. What happens when code changes?
 
@@ -11,7 +11,7 @@ Pull request / push to main / manual validation
   ├── pytest
   └── Semgrep + pip-audit
           ↓ both jobs must pass
-      Docker build (linux/amd64)
+      Docker Compose syntax validation + Docker build (linux/amd64)
           ↓
       Trivy image scan → container smoke test
           ↓ only a push to main
@@ -30,7 +30,7 @@ publishing an image, while deployment remains manual.
 |---|---|---|
 | `tests` | Python 3.12, existing pytest suite, temporary data paths | Any failed test blocks image build |
 | `security` | Semgrep security-audit + OWASP rules on `app/`; pip-audit on resolved production dependencies | Any Semgrep finding, scan error, or audited vulnerability blocks image build |
-| `image` | Existing Dockerfile; Trivy scan; health, UID, write permissions and volume persistence checks | HIGH/CRITICAL image vulnerabilities, even without fixes, or any smoke-test failure block publishing |
+| `image` | Compose configuration validation; Docker build; Trivy scan; readiness/liveness, UID, write permissions and volume persistence checks | HIGH/CRITICAL image vulnerabilities, even without fixes, or any smoke-test failure block publishing |
 | `publish` | Loads the validated image artifact and pushes to GHCR without rebuilding | Runs only after successful image validation on a `main` push |
 
 Semgrep uses `--error --strict`; pip-audit and Trivy use failing exit codes.
@@ -90,7 +90,7 @@ publish it as this application. Preserve its report and failing exit code.
 Save run URLs, commit SHAs, report artifacts and screenshots in the instructor's
 submission. A skipped image job after a failed source scan demonstrates the
 instructor's required ordering. Do not describe the historical Phase 2 reports as
-new CI results. No GitHub run evidence is included until the workflow is pushed.
+new CI results. GitHub Actions runs are now active for pull requests on the Phase 3 branch. Preserve exact run URLs and CI artifacts for the submitted revision; the old locally generated reports are not those CI results.
 
 ### Original Bookworm verification — 14 November 2026
 
@@ -116,100 +116,72 @@ image gate. The Dockerfile now uses a digest-pinned Wolfi base with Python 3.12 
 SQLite >=3.54.1. The final local Trivy 0.76.2 scan passed with **zero findings**,
 including a separate all-severity scan. No ignore rules or severity changes were
 added. The existing smoke test passed. See
-[remediation results](../security/TRIVY_REMEDIATION_RESULTS.md) for exact image
+[archived scan evidence](evidence/README.md) for exact image
 identity, dependency audit, tests and raw evidence. These are local results;
-GitHub publication and deployment have not been performed.
+This paragraph describes the **14 November local verification**, not the later GitHub Actions executions. Cloud deployment has not been performed.
 
-## 3. Logical network architecture
+## 3. Two-store architecture and logical network (current)
 
-[Open the rendered architecture diagram](architecture.svg) to zoom or export it.
+Instructor feedback was implemented by **separating HR business data from authentication**. SQLite HR runs as a file in the application's persistent `hr-instance` volume, PostgreSQL Auth runs as an independent `auth-db` service on the private Docker network, and PDFs are saved in `hr-uploads`. The Dockerfile supplies code and dependencies, **not a populated database**.
+
+- Canonical configuration: [compose.yaml](../../compose.yaml).
+- One-time migration and isolation: [SPLIT_DATABASES.md](SPLIT_DATABASES.md).
+- Deterministic laboratory dataset: [FRESH_DEMO_DATA.md](FRESH_DEMO_DATA.md).
+- Code review, tests and UI improvements: [REVIEW_2026-11-18.md](REVIEW_2026-11-18.md).
+
+[Open the updated architecture SVG](architecture.svg) for the visual overview. The Mermaid diagram below is also maintained in text form.
 
 ```mermaid
 flowchart LR
-    users[Authorized lab users] -->|HTTPS 443| fw[GCP VPC firewall]
-    acme[Certificate authority / HTTP clients] -->|HTTP 80: ACME and redirect| fw
-    operator[Authorized operator] -->|IAM and IAP tunnel| iap[GCP IAP]
-    iap -->|TCP 22 from IAP range| fw
-    subgraph gce [Custom VPC subnet: one GCE VM]
-        fw --> proxy[Caddy HTTPS reverse proxy]
-        fw --> ssh[SSH administration]
-        proxy -->|HTTP: host loopback 8080| app[Rootless Docker: FastAPI]
-        app -->|Filesystem access| disk[Persistent disk: SQLite and PDFs]
-        client[Rootless Docker client] -->|Local daemon| app
+    users[Authorized lab browsers] -->|HTTPS 443| firewall[GCP VPC firewall]
+    operator[Operator] -->|IAP SSH 22| firewall
+    firewall --> proxy[Caddy reverse proxy on VM]
+    proxy -->|localhost:8080| app[FastAPI non-root / Compose]
+    subgraph private [Private Docker Compose bridge]
+      app -->|SQLAlchemy HR| hr[(SQLite HR volume)]
+      app -->|SQLAlchemy Auth port 5432 internal| postgres[(PostgreSQL Auth volume)]
+      app -->|Restricted file access| pdf[(PDF uploads volume)]
     end
-    ci[GitHub Actions runner] -->|HTTPS 443: push| registry[GHCR]
-    client -->|HTTPS 443: pull by digest| registry
-    operator -->|Offline backup then upload| backups[Restricted off-VM backup bucket]
-    disk -.->|Consistent snapshot while app stopped| backups
+    ci[GitHub Actions] -->|Publish approved main build| ghcr[GHCR]
+    ghcr -->|Digest pinned pull| app
+    operator -->|Encrypted off-VM backups| backup[(Restricted backup storage)]
+    hr -.-> backup
+    postgres -.-> backup
+    pdf -.-> backup
 ```
 
-The diagram describes logical trust boundaries and connections, not separate
-machines for each box. Caddy and SSH run on the VM host. FastAPI runs in one
-container with one Uvicorn worker. SQLite and PDFs use named volumes on the VM's
-persistent disk. SQLite is an embedded file database: it has no listening port.
+The diagram has **one GCE VM with two containers** and three named data volumes, not independent cloud database servers. Caddy and authorized SSH/IAP access live on the VM host. SQLite has no network listener. PostgreSQL listens on `5432` **within the Docker bridge only**; it is not published to the host or Internet.
 
-| Source → destination | Port/protocol | Purpose / restriction |
+| Source → destination | Port/protocol | Restriction |
 |---|---|---|
-| Authorized student/instructor source CIDRs → VM | TCP 443 | HTTPS portal and API; restrict to agreed lab IP ranges |
-| Internet → VM | TCP 80 | ACME HTTP challenge and HTTPS redirect only; no direct application proxy on HTTP |
-| IAP `35.235.240.0/20` → VM | TCP 22 | IAM-controlled administrative tunnel; no public SSH rule |
-| Caddy → host-published application port | `127.0.0.1:8080`, HTTP | Docker maps this loopback-only port to container port 8080 |
-| Container → SQLite/uploads | Filesystem | Two writable named volumes; no public database or file-share service |
-| Runner → GitHub/PyPI/Semgrep/Trivy databases/GHCR | HTTPS 443 | Source, dependencies, rules, vulnerability data, reports and images |
-| VM → GHCR, updates, ACME, backup bucket | HTTPS 443 | Pull images, maintain host, issue certificates and upload backups |
-| VM → configured DNS/time services | DNS / NTP | Name resolution and accurate time |
+| Authorized demo clients → VM | TCP 443 | HTTPS, allow only intended lab CIDRs |
+| Certificate challenge → VM | TCP 80 | ACME HTTP validation / redirect; assess allowed access |
+| IAP `35.235.240.0/20` → VM SSH | TCP 22 | IAM-controlled administration, no broad public SSH |
+| Caddy → app on VM | HTTP loopback `127.0.0.1:8080` | Compose maps host port to container port 8080 |
+| App → PostgreSQL Auth | TCP 5432 on private Docker bridge | No host `ports:` entry on `auth-db` |
+| App → SQLite and uploads | Named volume mounts | No direct network exposure |
+| CI / VM → GitHub, GHCR, updates, registries | Outbound HTTPS 443 | Images, scanners, updates |
+| VM → external protected backup target | Encrypted transfer | All 3 stores + recovery procedure |
 
-Use a custom VPC with firewall rules targeted only to this VM (for example via a
-network tag), and deny other ingress. Check effective rules, including any broad
-existing SSH or IPv6 rules. Do not add ingress for port 8080. Outbound access uses
-the VM's external IP in this minimal design; Cloud NAT and a load balancer are not
-required. Backups belong in a restricted bucket outside the VM, with a retention
-policy and a tested restoration procedure. Retain the data disk when deleting or
-recreating the VM. A Docker volume by itself is not a backup.
+Use a dedicated VPC and firewall rules targeted to the VM, deny unneeded ingress, and verify IPv6 and effective defaults. Rootless Docker on GCE is **proposed**, while the developer laptop uses regular Docker Engine with a non-root application container. These are separate security controls and should not be confused.
 
-## 4. Manual GCE deployment runbook
+## 4. Manual GCE deployment runbook (planned; not yet executed)
 
 ### Prerequisites
 
-Choose a GCP project, zone, small supported Linux **x86-64** VM, custom VPC/subnet,
-reserved external IPv4 address, domain/subdomain and allowed lab source CIDRs.
-Point the domain's A record at that address; do not add an AAAA record unless IPv6
-is configured and filtered. Actual project/domain values are deployment inputs.
-
-Enable IAP TCP forwarding and OS Login; grant the operator the necessary IAP tunnel
-and OS Login permissions. Enable guest firewall rules consistent with the table.
-Connect from an authenticated operator machine using:
+Create/select a GCP project, zone, supported Linux x86-64 VM, custom VPC/subnet, external IP, DNS record and restricted lab source CIDRs. Configure GCP IAM, OS Login and IAP tunneling:
 
 ```bash
 gcloud compute ssh VM_NAME --project PROJECT_ID --zone ZONE --tunnel-through-iap
 ```
 
-Install Docker rootless and Caddy from their official instructions. Use the
-README's rootless setup and enable user lingering. Run Docker commands as the same
-ordinary deployment user, without `sudo`; `docker info` must report `rootless`.
-Ensure that user's Docker data root is on the retained persistent disk. Configure
-named volume storage before the first deployment, not by moving an active database.
-Enable Caddy and verify its service restarts after VM reboot.
+Install rootless Docker + Compose plugin under a non-privileged user and verify that `docker info` reports rootless; configure persistent volume storage **before** installing data. Install Caddy on the host. Follow official package instructions for the particular VM OS; those procedures are not provisioned by this repository.
 
-For a private package, use a separate GitHub **classic PAT** with only
-`read:packages` and an account allowed to read that package (authorize SSO if
-required). Enter it interactively; do not place it in Git or a command argument:
-
-```bash
-read -r -p 'GitHub username: ' GHCR_USER
-read -r -s -p 'Read-only GHCR token: ' GHCR_READ_TOKEN
-printf '\n'
-printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-unset GHCR_READ_TOKEN
-```
-
-Protect the deployment user's Docker credential file (or use a credential helper).
-Rotate the token when access changes. The workflow's ephemeral `GITHUB_TOKEN` is
-not a VM credential.
+Private GHCR images require an authorized token with package-read permissions; use `docker login ghcr.io` via stdin/credential helper, never commit a token into a Compose file.
 
 ### HTTPS reverse proxy
 
-Set `/etc/caddy/Caddyfile` to the following, replacing the example domain:
+Example Caddy site (replace the domain with the actual lab host):
 
 ```caddyfile
 hr.example.edu {
@@ -217,87 +189,63 @@ hr.example.edu {
 }
 ```
 
-Validate and reload Caddy using its service commands. Caddy handles certificates
-and redirects HTTP to HTTPS. Port 80 must be reachable for ACME HTTP validation;
-restricted 443 can prevent TLS-ALPN validation, so retain HTTP validation support.
-Only allow 443 from lab CIDRs, and leave 8080 closed externally. Do not use real
-employee records or the published demo credentials in an Internet-accessible lab.
+Configure host and VPC firewalls for 80/443, restrict access to authorized users, and use `HR_COOKIE_SECURE=true` when the portal is served over HTTPS. Do **not** expose the PostgreSQL port. If an HTTP `Origin` differs from the backend `Host`, test CSRF and proxy headers before claiming the deployment works end to end; do not bypass CSRF validation to accommodate the proxy.
 
-### First application start
+### Deploy **both** services, not only the app
 
-Copy the digest reference from the successful publish job. Replace the example
-below; never leave the placeholder digest in a command:
+Publish an approved SHA-based image from `main` through the gated CI pipeline, and record its GHCR manifest digest. Copy `compose.yaml`, `.env.example` and any needed compatible runtime config to the VM. **Do not** copy demo credential files or real backups into Git. Configure a private `.env` file for PostgreSQL and the cookie setting.
+
+An override file can pin the app to a previously scanned, published image without rebuilding it on the VM:
+
+```yaml
+# compose.gce.yaml (created on the VM, not committed secrets)
+services:
+  hr-app:
+    image: ${HR_IMAGE:?Use an approved ghcr.io image digest}
+    environment:
+      HR_COOKIE_SECURE: "true"
+```
 
 ```bash
-HR_IMAGE='ghcr.io/OWNER/REPOSITORY@sha256:REPLACE_WITH_PUBLISHED_DIGEST'
-docker pull "$HR_IMAGE"
-docker volume create hr-instance
-docker volume create hr-uploads
-docker run -d --name hr-leave-manager --restart unless-stopped \
-  -p 127.0.0.1:8080:8080 \
-  --mount type=volume,src=hr-instance,dst=/app/instance \
-  --mount type=volume,src=hr-uploads,dst=/app/uploads \
-  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-  --cap-drop ALL --security-opt no-new-privileges=true \
-  -e HR_COOKIE_SECURE=true "$HR_IMAGE"
+# Use an existing, published digest from the successful main branch pipeline.
+export HR_IMAGE='ghcr.io/OWNER/REPOSITORY@sha256:REPLACE_WITH_PUBLISHED_DIGEST'
+docker compose -f compose.yaml -f compose.gce.yaml config -q
+docker compose -f compose.yaml -f compose.gce.yaml pull hr-app auth-db
+docker compose -f compose.yaml -f compose.gce.yaml up -d --no-build
+docker compose -f compose.yaml -f compose.gce.yaml ps
 curl --fail http://127.0.0.1:8080/health
-docker inspect --format '{{.State.Health.Status}}' hr-leave-manager
 ```
 
-Wait for health to become `healthy`. Check `https://YOUR_DOMAIN/health` and
-`/portal` from an allowed client, and verify an unauthorized source cannot reach
-443 or 8080. New volumes have UID/GID 10001 from the image. Do not blindly chown
-host storage to 10001 with rootless Docker; its user-namespace mapping differs.
-For existing records, follow the README's stopped-source migration into new empty
-volumes. No accounts are seeded by the image; account provisioning is a separate
-operator step. Verify Secure/HttpOnly session cookies after login.
+The same Compose project starts `hr-app` **and** `auth-db`. Initial volumes are empty and **no users are seeded automatically**. In a disposable laboratory installation, run the explicit fake-data workflow in [FRESH_DEMO_DATA.md](FRESH_DEMO_DATA.md) after a backup, or import old data via [SPLIT_DATABASES.md](SPLIT_DATABASES.md). Never run both legacy and new processes against one SQLite file.
 
-### Backup before replacement
+Verify HTTPS portal login, the `Secure` and `HttpOnly` cookie flags, CSRF, role isolation and PDF downloads. Check a deliberately unauthenticated request returns `401` and that external clients cannot reach `5432` or `8080`.
 
-Pull the new approved digest first. Record the current digest and stop the app to
-prevent writes while backing up **both** data volumes:
+### Backup **all** stores before every update
+
+Stop writes to the application before taking backups:
 
 ```bash
-OLD_IMAGE=$(docker inspect --format '{{.Config.Image}}' hr-leave-manager)
-docker stop hr-leave-manager
-BACKUP_FILE="$HOME/hr-backup-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+docker compose -f compose.yaml -f compose.gce.yaml stop hr-app
+mkdir -p "$HOME/hr-backups"
 umask 077
-docker run --rm --network none --read-only --user 0:0 \
-  --mount type=volume,src=hr-instance,dst=/data/instance,readonly \
-  --mount type=volume,src=hr-uploads,dst=/data/uploads,readonly \
-  --entrypoint tar "$OLD_IMAGE" -C /data -czf - instance uploads > "$BACKUP_FILE"
-tar -tzf "$BACKUP_FILE"
+docker compose -f compose.yaml -f compose.gce.yaml exec -T auth-db \
+  pg_dump -U hr_auth -d hr_auth -Fc > "$HOME/hr-backups/auth.dump"
+test -s "$HOME/hr-backups/auth.dump"
 ```
 
-If backup or archive verification fails, restart the old container and investigate;
-do not continue replacement. Copy the verified backup to the restricted off-VM
-bucket using an authorized operator identity (`gcloud storage cp`), and record its
-location, timestamp and old image digest. Do not grant public bucket access. The
-temporary helper uses namespace root to read both mounted volumes; it has no
-network access or writable data mounts.
+Also export and verify the SQLite **`hr-instance`** named volume and **`hr-uploads`** PDF volume while the app is stopped (e.g. a rootless-Docker-compatible helper container that mounts both volumes read-only). Save both data exports alongside `auth.dump`, verify the archive contents and SQLite integrity, and transfer all artifacts to an access-controlled off-VM backup location. The exact host-volume names depend on the Compose project name.
 
-### Replace, verify, and roll back
+**PostgreSQL's named volume is not an interchangeable SQL dump.** The backup procedure above uses `pg_dump -Fc`; a rollback must pair it with SQLite and PDFs from the same snapshot time. Test restoration separately before relying on any backup. If backups fail, do not update.
 
-1. After a successful backup, rename the stopped container to
-   `hr-leave-manager-previous`. Ensure that name is free; keep only the previous
-   verified release after recording its digest and backup.
-2. Set `HR_IMAGE` to the new approved digest and repeat the `docker run` command
-   above using the same named volumes. Do not run both releases against SQLite.
-3. Verify health, HTTPS, login, existing leave records, and an authorized PDF
-   download. Check `docker logs --tail 100 hr-leave-manager` and Caddy errors.
-4. For a startup regression with compatible data, stop/remove only the failed new
-   container, rename the previous container back, and start it. Keep both volumes.
-5. If the new application changed data/schema incompatibly, preserve its data for
-   investigation and restore the matching backup into **new empty volumes** using
-   a temporary namespace-root helper. Recreate the old image with those restored
-   volumes and the same runtime restrictions. Never extract over active volumes.
-6. Test restoration before relying on backups. After reboot, verify rootless
-   Docker, the application, volume mounts and Caddy return successfully.
+### Update and recovery
 
-Monitor HTTPS `/health`, Docker health status, host disk capacity and backup age.
-Docker's restart policy handles process exits, but an `unhealthy` status alone does
-not restart the container. Investigate unhealthy status and alert the operator;
-do not claim automatic recovery or high availability from this single-VM design.
+1. Pull the **new, validated digest**; record the current image digest for rollback.
+2. With `hr-app` stopped and all backup artifacts validated, update `HR_IMAGE` in the VM environment or runbook and use `docker compose -f compose.yaml -f compose.gce.yaml up -d --no-build`.
+3. Verify `docker compose ps`, `/health`, HTTPS login, employee/manager/admin visibility, PDF downloads and persisted records. Check both app and database logs.
+4. If code is incompatible, pin the prior image and restart. **Do not automatically revert database files** unless required; when restoring data, stop all writers and restore the **matching SQLite, PostgreSQL and PDF artifacts together**.
+5. Confirm the services recover after VM reboot. An `unhealthy` Docker status does not itself guarantee automatic repair; monitor health, logs and disk capacity.
+
+This is a **manual design/runbook**, not proof that a GCE instance or cloud firewall currently exists. Future deliverables should include actual VPC firewall screenshots, a GHCR digest, HTTPS checks and verified backup/restore evidence.
 
 ## 5. AI assistance and review record
 
@@ -326,3 +274,9 @@ References:
 - [Docker rootless mode](https://docs.docker.com/engine/security/rootless/)
 - [GCP IAP TCP forwarding](https://cloud.google.com/iap/docs/using-tcp-forwarding)
 - [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+## Kontrola gotowości kontenerów (Faza 3)
+
+Endpoint `/health` służy wyłącznie do badania żywotności procesu FastAPI. `/ready` wysyła proste, tylko do odczytu zapytania do tabel `employees` w SQLite i `accounts` w PostgreSQL i zwraca `200` tylko wtedy, gdy oba magazyny są dostępne; w przeciwnym razie `503` bez informacji o konfiguracji połączenia. Dockerfile używa `/ready` w HEALTHCHECK. Dodatkowy test CI na jednorazowym kontenerze zatrzymuje Auth PostgreSQL i wymaga `503` z `/ready` przy zachowanym `200` na `/health`. Nie należy stosować tego testu awarii do działającej instalacji użytkownika.
+
+Aplikacja działa jako UID 10001 z read-only rootfs, `no-new-privileges`, bez capabilities i limitem 256 PID. PostgreSQL ma osobną sieć Compose bez publikacji `5432`. Zweryfikowane wymagania kodu i otwarte ryzyka są w [raporcie DevSecOps](DEVSECOPS_AUDIT_2026-11-18.md).

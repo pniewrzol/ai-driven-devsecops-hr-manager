@@ -1,0 +1,59 @@
+# Academic demo: HR SQLite file in the app volume, Auth PostgreSQL in its own container.
+# Copy .env.example to .env before running. Keep that file out of Git.
+services:
+  hr-app:
+    build:
+      context: .
+    image: hr-leave-manager:split-auth
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    pids_limit: 256
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      HR_DATABASE_URL: sqlite:////app/instance/hr_leave.db
+      HR_UPLOAD_DIR: /app/uploads
+      AUTH_DATABASE_URL: postgresql+psycopg://hr_auth:${POSTGRES_PASSWORD:?Copy .env.example to .env}@auth-db:5432/hr_auth
+      HR_COOKIE_SECURE: "${HR_COOKIE_SECURE:-false}"
+    volumes:
+      - hr-instance:/app/instance
+      - hr-uploads:/app/uploads
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    networks:
+      - hr-backend
+
+  auth-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hr_auth
+      POSTGRES_DB: hr_auth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hr_auth -d hr_auth"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Do not publish 5432 to the host.
+    networks:
+      - hr-backend
+
+volumes:
+  hr-instance:
+  hr-uploads:
+  auth-db-data:
+
+networks:
+  hr-backend:
+    driver: bridge

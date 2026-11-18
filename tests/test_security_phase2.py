@@ -112,3 +112,110 @@ def test_pdf_disposition_and_no_sniff(setup,login,pdf):
     f=c.get(f"/attachments/{r.json()['id']}")
     assert f.status_code==200 and f.headers['x-content-type-options']=='nosniff'
     assert f.content==pdf
+
+def test_admin_account_inventory_never_exposes_password_hash(setup, login):
+    client, ids = setup
+    assert client.get('/management/accounts').status_code == 401
+    login(client, 'alice@example.test')
+    assert client.get('/management/accounts').status_code == 403
+    login(client, 'admin@example.test')
+    response = client.get('/management/accounts')
+    assert response.status_code == 200
+    accounts = response.json()
+    assert len(accounts) == 5
+    assert {entry['role'] for entry in accounts} == {'EMPLOYEE', 'MANAGER', 'ADMIN'}
+    assert all('password_hash' not in entry and 'csrf_token' not in entry for entry in accounts)
+
+
+def test_manager_assignment_and_account_created_in_auth_store(setup, login):
+    client, ids = setup
+    login(client, 'admin@example.test')
+    employee = client.post('/employees', json={
+        'first_name': 'Nowa', 'last_name': 'Osoba', 'email': 'new-person@example.test'
+    })
+    assert employee.status_code == 201
+    new_id = employee.json()['id']
+    created = client.post('/management/accounts', json={
+        'email': 'new-person@example.test', 'password': 'new-password-strong-2026',
+        'role': 'EMPLOYEE', 'employee_id': new_id
+    })
+    assert created.status_code == 201
+    accounts = client.get('/management/accounts').json()
+    manager = next(a for a in accounts if a['role'] == 'MANAGER')
+    assigned = client.patch(f'/management/employees/{new_id}/manager',
+                            json={'manager_account_id': manager['id']})
+    assert assigned.status_code == 200
+    assert assigned.json()['manager_account_id'] == manager['id']
+    assert any(a['email'] == 'new-person@example.test' for a in client.get('/management/accounts').json())
+    login(client, 'marta@example.test')
+    assert any(x['id'] == new_id for x in client.get('/employees').json())
+
+
+def test_multiple_pdf_and_delete_permissions(setup, login, pdf):
+    client, ids = setup
+    login(client, 'alice@example.test')
+    created = leave(client, ids['alice@example.test'], 'SICK',
+                    start='2028-01-04', end='2028-01-06')
+    assert created.status_code == 201, created.text
+    leave_id = created.json()['id']
+
+    pdf_ids = []
+    for name in ('scan-a.pdf', 'scan-b.pdf'):
+        result = client.post(f'/leaves/{leave_id}/attachments',
+                             files={'file': (name, pdf, 'application/pdf')})
+        assert result.status_code == 201, result.text
+        pdf_ids.append(result.json()['id'])
+    listed = client.get(f'/leaves/{leave_id}/attachments')
+    assert listed.status_code == 200 and len(listed.json()) == 2
+    assert {r['id'] for r in listed.json()} == set(pdf_ids)
+
+    login(client, 'bob@example.test')
+    assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 404
+    assert client.get(f'/attachments/{pdf_ids[0]}').status_code == 404
+
+    login(client, 'marta@example.test')
+    # A manager can inspect subordinate attachments, but not remove them.
+    assert client.get(f'/attachments/{pdf_ids[0]}').status_code == 200
+    assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 403
+
+    login(client, 'alice@example.test')
+    client.headers.pop('X-CSRF-Token')
+    assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 403
+    assert client.get(f'/attachments/{pdf_ids[0]}').status_code == 200
+
+    login(client, 'alice@example.test')
+    assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 204
+    assert client.get(f'/attachments/{pdf_ids[0]}').status_code == 404
+    assert len(client.get(f'/leaves/{leave_id}/attachments').json()) == 1
+    assert client.get(f'/attachments/{pdf_ids[1]}').status_code == 200
+
+    login(client, 'marta@example.test')
+    assert client.patch(f'/leaves/{leave_id}/status',
+                        json={'status': 'APPROVED'}).status_code == 200
+    login(client, 'alice@example.test')
+    assert client.delete(f'/attachments/{pdf_ids[1]}').status_code == 409
+    assert client.get(f'/attachments/{pdf_ids[1]}').status_code == 200
+
+
+def test_admin_can_remove_pending_pdf_not_final(setup, login, pdf):
+    client, ids = setup
+    login(client, 'alice@example.test')
+    created = leave(client, ids['alice@example.test'], 'SICK',
+                    start='2028-03-01', end='2028-03-02')
+    leave_id = created.json()['id']
+    uploaded = client.post(f'/leaves/{leave_id}/attachments',
+                           files={'file': ('attachment.pdf', pdf, 'application/pdf')})
+    pdf_id = uploaded.json()['id']
+    login(client, 'admin@example.test')
+    assert client.delete(f'/attachments/{pdf_id}').status_code == 204
+    assert client.get(f'/attachments/{pdf_id}').status_code == 404
+
+
+def test_missing_pdf_delete_404_and_validation_422(setup, login):
+    client, ids = setup
+    login(client, 'alice@example.test')
+    assert client.delete('/attachments/9999999').status_code == 404
+    bad = leave(client, ids['alice@example.test'],
+                start='2028-04-12', end='2028-04-11')
+    assert bad.status_code == 422
+    assert 'end_date must be on or after start_date' in bad.text
