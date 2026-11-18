@@ -10,3 +10,11 @@
 .authcard input { padding:11px; border:1px solid #ccd2dc; border-radius:8px; width:100%; box-sizing:border-box; }
 .authcard button { padding:12px; }
 .authcard .loginerror { color:#b91c1c; min-height:1em; }
+
+/* Native file inputs are browser-localized: render a consistent Polish label. */
+input[type="file"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.file-trigger{display:inline-block;width:max-content;max-width:100%;font-size:12px;font-weight:700;border:1px solid #cbd8e8;border-radius:6px;background:#eef5ff;color:#245e99;padding:8px 12px;cursor:pointer}
+label:focus-within .file-trigger,.file-trigger:focus-visible{outline:2px solid #2878c9;outline-offset:2px}
+.file-caption{display:block;font-size:12px;color:#65758b;overflow-wrap:anywhere;font-weight:400}
+.date-error{grid-column:1/-1;margin:-12px 0 0;color:#a63e3e;font-size:12px}
+input:invalid:not(:placeholder-shown){border-color:#e3b5b5}
