@@ -17,4 +17,35 @@ input[type="file"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-p
 label:focus-within .file-trigger,.file-trigger:focus-visible{outline:2px solid #2878c9;outline-offset:2px}
 .file-caption{display:block;font-size:12px;color:#65758b;overflow-wrap:anywhere;font-weight:400}
 .date-error{grid-column:1/-1;margin:-12px 0 0;color:#a63e3e;font-size:12px}
-input:invalid:not(:placeholder-shown){border-color:#e3b5b5}
+.formgrid .date-error{
+  grid-column:1/-1;
+  width:100%;
+  margin:-8px 0 2px;
+  padding:10px 12px;
+  border:1px solid #f0a4a4;
+  border-left:4px solid #c62828;
+  border-radius:7px;
+  background:#fff0f0;
+  color:#aa1c1c;
+  font-size:13px;
+  font-weight:650;
+  line-height:1.5;
+}
+input.field-invalid,select.field-invalid,textarea.field-invalid{
+  border-color:#d43b3b;
+  box-shadow:0 0 0 2px #d43b3b1a;
+}
+input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focus{
+  border-color:#c62828;
+  box-shadow:0 0 0 3px #d43b3b2b;
+}
+.actions-cell{min-width:160px;line-height:1.7}
+.actions-cell .linkbtn{margin:0 5px 3px 0}
+.attachment-item{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;padding:3px 8px;margin:3px 4px 3px 0;border:1px solid #dce3ec;border-radius:8px;background:#f7faff}
+.attachment-item a{overflow-wrap:anywhere;max-width:220px}
+.attachment-item button{color:#aa3030}
+@media(prefers-color-scheme:dark){
+  .formgrid .date-error{background:#441b23;border-color:#a43a4d;color:#ffd3d8}
+  .attachment-item{background:#222d3d;border-color:#475972}
+}
+
