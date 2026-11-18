@@ -34,3 +34,18 @@ def test_multiple_pdf_ux_still_shows_polish_labels():
     assert "attachment-item" in js
     assert ".attachment-item" in css
     assert "Nie wybrano plików." in js
+
+
+def test_theme_toggle_and_pdf_contrast_present_in_both_modes():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    js = (WEB / "app.js").read_text(encoding="utf-8")
+    css = (WEB / "style.css").read_text(encoding="utf-8")
+    assert html.count('data-theme-toggle') == 2
+    assert html.count('data-theme-icon') == 2
+    assert 'aria-pressed' in js and "prefers-color-scheme: dark" in js
+    assert "hr-leave-manager-theme" in js
+    assert ':root[data-theme="light"]' in css
+    assert ':root[data-theme="dark"]' in css
+    assert ".attachment-item a.linkbtn" in css
+    assert "color:#164e88" in css  # light contrast
+    assert "color:#b5dbff" in css  # dark contrast
