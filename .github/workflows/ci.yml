@@ -37,6 +37,8 @@ jobs:
       - run: python -m pytest -q
       - name: Validate browser JavaScript syntax
         run: node --check app/web/app.js
+      - name: Test browser form validation logic
+        run: node --test tests/ui_validation.test.cjs
 
   security:
     name: Source and dependency security gate
