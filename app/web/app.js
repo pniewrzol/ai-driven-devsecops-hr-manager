@@ -29,7 +29,7 @@ const translations={
  'Cannot modify finalized leave':'Nie można modyfikować zakończonego wniosku.',
  'PDF attachments are allowed only for sick leaves':'Załączniki PDF są dozwolone tylko do zwolnień lekarskich.'
 };
-function translateError(message){if(translations[message])return translations[message];if(message.startsWith('Value error,'))return 'Nieprawidłowe dane formularza.';return message;}
+function translateError(message){if(translations[message])return translations[message];if(message.includes('end_date must be on or after start_date'))return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';if(message.startsWith('Value error,'))return 'Nieprawidłowe dane formularza.';return message;}
 const mutating=new Set(['POST','PUT','PATCH','DELETE']);
 // Browser-native constraint-validation messages follow the browser locale,
 // which may be English even when the portal uses Polish.
@@ -58,7 +58,7 @@ async function api(url,options={}){
  const method=(options.method||'GET').toUpperCase(),headers=new Headers(options.headers||{});
  if(mutating.has(method)&&csrfToken)headers.set('X-CSRF-Token',csrfToken);
  const response=await fetch(url,{...options,headers,credentials:'same-origin'});
- if(!response.ok){let data={};try{data=await response.json();}catch{}throw Error(typeof data.detail==='string'?translateError(data.detail):`Błąd HTTP ${response.status}`);}
+ if(!response.ok){let data={};try{data=await response.json();}catch{}const details=Array.isArray(data.detail)?data.detail.map(x=>String(x.msg||'')).join('; '):data.detail;const error=new Error(typeof details==='string'?translateError(details):`Błąd HTTP ${response.status}`);error.status=response.status;throw error;}
  if(response.status===204||response.status===205)return null;
  return response.json();
 }
@@ -79,7 +79,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
  for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):`#${leave.id}`);cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.append(button('Szczegóły',()=>detail(leave)));
  if(approvals){if(leave.status==='PENDING'){actions.append(button('Zatwierdź',()=>decide(leave,'APPROVED')));actions.append(button('Odrzuć',()=>decide(leave,'REJECTED')));}}
- else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){const link=document.createElement('a');link.className='linkbtn';link.textContent='Pokaż PDF';link.href=`/attachments/${a.id}`;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
+ else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){const link=document.createElement('a');link.className='linkbtn';link.textContent=a.original_filename||`PDF #${a.id}`;link.href=`/attachments/${a.id}`;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Usuń PDF',async()=>{if(!confirm(`Usunąć dokument „${a.original_filename}” z wniosku #${leave.id}?`))return;try{await api(`/attachments/${a.id}`,{method:'DELETE'});await refresh();notice('Usunięto wybrany PDF.');}catch(err){notice(err.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
 async function refresh(){employees=await api('/employees');const sel=$('employeeSelect');const prior=currentEmployee;sel.replaceChildren();for(const employee of employees){const option=document.createElement('option');option.value=employee.id;option.textContent=employeeName(employee.id);sel.append(option);} currentEmployee=employees.some(e=>String(e.id)===prior)?prior:String(account.employee_id||employees[0]?.id||'');sel.value=currentEmployee;sel.disabled=account.role==='EMPLOYEE';
@@ -116,10 +116,87 @@ $('leaveForm').elements.leave_type.addEventListener('change',updateSickPdfField)
 updateSickPdfField();
 async function uploadPdf(leaveId,file){if(file.size>5*1024*1024)throw Error('PDF przekracza 5 MiB.');const body=new FormData();body.append('file',file);return api(`/leaves/${leaveId}/attachments`,{method:'POST',body});}
 $('cancelExistingPdf').addEventListener('click',()=>$('existingPdfDialog').close());
-$('existingPdfForm').addEventListener('submit',async e=>{e.preventDefault();const file=$('existingPdfFile').files[0];const leaveId=Number(e.target.dataset.leaveId);if(!file||!leaveId)return;try{await uploadPdf(leaveId,file);$('existingPdfDialog').close();e.target.reset();await refresh();notice(`Dodano PDF do istniejącego zwolnienia #${leaveId}.`);}catch(err){notice(err.message,true);$('existingPdfDialog').close();}});
-$('leaveForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.target;const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;const chosenFile=$('newSickPdfFile').files[0];payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}if(chosenFile&&chosenFile.size>5*1024*1024){notice('PDF przekracza 5 MiB.',true);return;}try{const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});latestLeaveId=result.id;const sick=result.leave_type==='SICK';let uploadError=null;if(sick&&chosenFile){try{await uploadPdf(result.id,chosenFile);}catch(err){uploadError=err;}}$('uploadAfter').hidden=!sick||(!uploadError&&Boolean(chosenFile));$('createdLeaveId').textContent=`#${result.id}`;form.reset();updateSickPdfField();await refresh();notice(uploadError?`Wniosek #${result.id} zapisano, ale nie udało się dodać PDF: ${uploadError.message}. Możesz spróbować ponownie poniżej.`:sick?(chosenFile?'Zapisano zwolnienie i PDF.':'Zapisano zwolnienie. PDF można dodać teraz lub później.'):'Wniosek został zapisany.',Boolean(uploadError));}catch(err){notice(err.message,true);}});
-$('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const file=$('uploadFile').files[0];if(!file){notice('Wybierz PDF.',true);return;}try{await uploadPdf(latestLeaveId,file);e.target.reset();await refresh();notice('Zapisano załącznik PDF.');}catch(err){notice(err.message,true);}});
+
+async function uploadMany(leaveId,files){
+ const list=Array.from(files);
+ if(!list.length) return {count:0,errors:[]};
+ const errors=[];let count=0;
+ for(const file of list){try{await uploadPdf(leaveId,file);count++;}catch(err){errors.push(`${file.name}: ${err.message}`);}}
+ return {count,errors};
+}
+function fileCaption(input){
+ const label=document.querySelector(`[data-for="${input.id}"]`);
+ if(!label)return;
+ const files=Array.from(input.files);
+ label.textContent=files.length?files.map(x=>x.name).join(', '):'Nie wybrano plików.';
+}
+document.querySelectorAll('input[type="file"]').forEach(input=>{
+ input.addEventListener('change',()=>fileCaption(input));fileCaption(input);
+});
+const dateForm=$('leaveForm');
+const dateFrom=dateForm.elements.start_date,dateTo=dateForm.elements.end_date;
+function validateDates(){
+ const wrong=Boolean(dateFrom.value&&dateTo.value&&dateTo.value<dateFrom.value);
+ $('leaveDateError').hidden=!wrong;
+ $('leaveDateError').textContent=wrong?'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.':'';
+ dateTo.setCustomValidity(wrong?'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.':'');
+ return !wrong;
+}
+[dateFrom,dateTo].forEach(field=>field.addEventListener('change',validateDates));
+$('existingPdfForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const files=$('existingPdfFile').files,leaveId=Number(e.target.dataset.leaveId);
+ if(!files.length||!leaveId)return;
+ const r=await uploadMany(leaveId,files);
+ $('existingPdfDialog').close();e.target.reset();fileCaption($('existingPdfFile'));
+ await refresh();
+ notice(r.errors.length?`Dodano ${r.count} plików. Błędy: ${r.errors.join('; ')}`:`Dodano ${r.count} plików PDF.`,Boolean(r.errors.length));
+});
+$('leaveForm').addEventListener('submit',async e=>{
+ e.preventDefault();const form=e.target;
+ if(!validateDates()){dateTo.reportValidity();return;}
+ const payload=Object.fromEntries(new FormData(form));
+ delete payload.newSickPdfFile;
+ const selected=Array.from($('newSickPdfFile').files);
+ payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;
+ if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}
+ if(selected.some(file=>file.size>5*1024*1024)){notice('PDF przekracza 5 MiB.',true);return;}
+ try{
+  const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  latestLeaveId=result.id;
+  const sick=result.leave_type==='SICK';
+  const uploadResult=sick?await uploadMany(result.id,selected):{count:0,errors:[]};
+  $('uploadAfter').hidden=!sick||(!uploadResult.errors.length&&selected.length>0);
+  $('createdLeaveId').textContent=`#${result.id}`;
+  form.reset();updateSickPdfField();fileCaption($('newSickPdfFile'));validateDates();
+  await refresh();
+  notice(uploadResult.errors.length?`Zapisano wniosek #${result.id} i ${uploadResult.count} plików. Błędy: ${uploadResult.errors.join('; ')}`:sick?`Zapisano zwolnienie i ${uploadResult.count} plików PDF. Kolejne możesz dodać później.`:'Wniosek został zapisany.',Boolean(uploadResult.errors.length));
+ }catch(err){notice(err.message,true);}
+});
+$('uploadForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!latestLeaveId)return;
+ const files=$('uploadFile').files;if(!files.length){notice('Wybierz PDF.',true);return;}
+ const r=await uploadMany(latestLeaveId,files);
+ e.target.reset();fileCaption($('uploadFile'));await refresh();
+ notice(r.errors.length?`Dodano ${r.count} plików. Błędy: ${r.errors.join('; ')}`:`Dodano ${r.count} plików PDF.`,Boolean(r.errors.length));
+});
 async function loggedIn(data){account=data;csrfToken=data.csrf_token;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();try{const result=await api('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();$('loginError').textContent='';await loggedIn(result);}catch(err){$('loginError').textContent=err.message;}});
-$('logoutButton').addEventListener('click',async()=>{try{await api('/auth/logout',{method:'POST'});}catch(err){notice(err.message,true);return;}csrfToken=null;account=null;employees=[];leaves=[];$('appShell').hidden=true;$('loginScreen').hidden=false;});
+$('logoutButton').addEventListener('click',async()=>{
+ $('logoutButton').disabled=true;
+ try{
+  try{await api('/auth/logout',{method:'POST'});}
+  catch(err){
+   if(err.status===403){
+    // A stale CSRF token may remain after switching sessions in another tab.
+    const me=await api('/auth/me');
+    csrfToken=me.csrf_token;
+    await api('/auth/logout',{method:'POST'});
+   }else if(err.status!==401){throw err;}
+  }
+  csrfToken=null;account=null;employees=[];leaves=[];
+  $('appShell').hidden=true;$('loginScreen').hidden=false;
+ }catch(err){notice(err.message,true);}
+ finally{$('logoutButton').disabled=false;}
+});
 api('/auth/me').then(loggedIn).catch(()=>{$('appShell').hidden=true;$('loginScreen').hidden=false;});
