@@ -43,6 +43,7 @@ RUN addgroup -g 10001 app \
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
 COPY scripts/migrate_auth_db.py ./scripts/migrate_auth_db.py
+COPY scripts/reset_demo_dataset.py ./scripts/reset_demo_dataset.py
 COPY seed_demo.py ./seed_demo.py
 
 # Run the application with the restricted account created above.
