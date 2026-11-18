@@ -100,6 +100,10 @@ jobs:
         with:
           name: audited-requirements
           path: resolved/
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: CiDisposableExample2026
+        run: docker compose -f compose.yaml config -q
       - name: Build using the audited versions
         run: |
           cp resolved/requirements-resolved.txt requirements.txt
