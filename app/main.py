@@ -2,10 +2,11 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from .config import UPLOAD_DIR
 from .database import HRBase, AuthBase, engine, auth_engine
@@ -44,6 +45,23 @@ app.include_router(attachments.router)
 @app.get("/health", tags=["Health"])
 def health():
     return {"status": "ok", "phase": "SEC-R2/R3", "security": "RBAC"}
+
+@app.get("/ready", tags=["Health"])
+def ready():
+    """Readiness: both independent data stores must be accessible and initialized.
+
+    Keep failure details out of the public response (don't leak DB URLs or SQL).
+    This is checked by Docker HEALTHCHECK; /health remains a liveness check.
+    """
+    try:
+        with engine.connect() as hr:
+            hr.execute(text("SELECT id FROM employees LIMIT 1")).first()
+        with auth_engine.connect() as auth:
+            auth.execute(text("SELECT id FROM accounts LIMIT 1")).first()
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Service not ready")
+    return {"status": "ready"}
+
 
 
 WEB_ROOT = Path(__file__).resolve().parent / "web"
