@@ -109,7 +109,7 @@ def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
         raise HTTPException(404, "Attachment not found")
     if leave.status != "PENDING":
         raise HTTPException(409, "Cannot modify finalized leave")
-    if not re.fullmatch(r"[0-9a-f]{32}\\.pdf", attachment.stored_filename):
+    if not re.fullmatch(r"[0-9a-f]{32}\.pdf", attachment.stored_filename):
         raise HTTPException(404, "Attachment file unavailable")
     path = UPLOAD_DIR / attachment.stored_filename
     if path.is_symlink():
