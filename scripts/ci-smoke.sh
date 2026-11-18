@@ -137,5 +137,12 @@ with sqlite3.connect("/app/instance/hr_leave.db") as db:
     assert db.execute("SELECT name FROM sqlite_master WHERE name = ?", ("accounts",)).fetchone() is None
 assert list(Path("/app/instance/demo-backups").glob("*/hr_leave.db"))
 '
+# Liveness stays available while readiness fails closed if PostgreSQL disappears.
+port=$(docker port "$container" 8080/tcp | head -n 1)
+curl --fail --silent "http://$port/ready" >/dev/null
+docker stop -t 2 "$postgres" >/dev/null
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$port/ready")
+test "$status" = 503 || { echo "Expected /ready 503 on Auth DB outage, got $status"; exit 1; }
+curl --fail --silent "http://$port/health" >/dev/null
 echo 'Smoke PASS: split stores, persistence, fresh 18/19/81/30 demo dataset and backups.'
 
