@@ -1,4 +1,4 @@
-# Allow only the production build inputs into the build context.
+# Only production build inputs
 **
 !Dockerfile
 !.dockerignore
@@ -11,8 +11,11 @@
 !scripts/migrate_sqlite_to_postgres.py
 !app/
 !app/**
+!scripts/
+!scripts/migrate_auth_db.py
+!scripts/reset_demo_dataset.py
+!seed_demo.py
 
-# Exclude local artifacts even when located inside app/.
 **/__pycache__/
 **/*.py[cod]
 **/.env

@@ -1,4 +1,4 @@
-# Local verification evidence — 14 November 2026
+# Archived local verification evidence — 14 November 2026
 
 These files come from local validation, not GitHub Actions or a cloud deployment.
 
@@ -21,6 +21,4 @@ Temporary fixture paths in reports refer to the validation machine. They are not
 application files. Vulnerability data and remotely maintained rules change over
 time; rerun CI rather than treating these reports as permanent security clearance.
 
-The Trivy result blocks publishing under the approved policy. Review the image
-base and upstream advisories before deployment. GitHub run URLs and publication
-digests must be collected after pushing and resolving the image findings.
+**Historical status only:** the original Bookworm-based image was blocked by Trivy. This report does not describe the later Wolfi image or current GitHub Actions checks. Current PR pipelines execute Semgrep, pip-audit, Trivy and smoke tests and retain current run-specific artifacts. Reference the particular PR commit and Actions run rather than concluding that today's image is blocked by this old scan. GCE deployment is still a separate manual task. See [Phase 3 runbook](../PHASE3_OPS.md).

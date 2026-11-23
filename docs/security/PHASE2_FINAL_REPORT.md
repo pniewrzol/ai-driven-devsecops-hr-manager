@@ -77,3 +77,7 @@ Konta i hasła demonstracyjne pozostawiono świadomie na potrzeby zaliczenia. Ap
 - [Macierz podatności przed/po](VULNERABILITIES_BEFORE_AFTER.md) — SEC-001…SEC-006, OWASP/CWE, lokalizacje kodu, status bazowy, remediacja i testy regresji.
 
 Oba dokumenty są uzupełnieniem raportu SEC, a nie nowym wynikiem skanowania. Historyczne tagi nie ulegają zmianie.
+
+## Odniesienie do Fazy 3 (18 listopada 2026)
+
+Niniejszy raport pozostaje **historycznym raportem Fazy 2 SEC**. Nie aktualizujemy historycznej liczby testów, kont ani wyników SAST tak, jakby były wynikami obecnej Fazy 3. Aktualna gałąź `feature/phase-3-ops` przeniosła konta i sesje z SQLite do osobnej PostgreSQL, dodała kontener non-root, CI/CD, rozszerzone testy oraz wielokrotne załączniki PDF z możliwością ich usuwania przed finalizacją. Opis bieżącej implementacji, znanych ograniczeń i weryfikacji jest w [REVIEW_2026-11-18.md](../ops/REVIEW_2026-11-18.md) oraz [PHASE3_OPS.md](../ops/PHASE3_OPS.md). Oddzielne wyniki CI należy pobierać z konkretnego GitHub Actions run, nie z tego historycznego raportu.

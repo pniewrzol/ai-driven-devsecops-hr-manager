@@ -86,3 +86,40 @@ def download_attachment(attachment_id: int, db: Session = Depends(get_db), accou
     if not path.is_file() or path.is_symlink():
         raise HTTPException(404, "Attachment file unavailable")
     return FileResponse(path, media_type="application/pdf", filename=attachment.original_filename, content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+
+
+@router.delete("/attachments/{attachment_id}", status_code=204)
+def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
+                      account: Account = Depends(require_csrf)):
+    """Remove an erroneously uploaded PDF while its SICK leave is still pending.
+
+    Authorization is evaluated against the *leave*, not just the file id.
+    Always retain uploads on any unauthorized or finalized requests.
+    """
+    import re
+
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None:
+        raise HTTPException(404, "Attachment not found")
+    leave = ensure_leave_access(db, account, attachment.leave_id)
+    if not is_admin(account) and leave.employee_id != account.employee_id:
+        raise HTTPException(403, "Cannot remove another employee's attachment")
+    if leave.leave_type != "SICK":
+        raise HTTPException(404, "Attachment not found")
+    if leave.status != "PENDING":
+        raise HTTPException(409, "Cannot modify finalized leave")
+    if not re.fullmatch(r"[0-9a-f]{32}\.pdf", attachment.stored_filename):
+        raise HTTPException(404, "Attachment file unavailable")
+    path = UPLOAD_DIR / attachment.stored_filename
+    if path.is_symlink():
+        raise HTTPException(404, "Attachment file unavailable")
+    # Delete the DB reference first. If unlink fails, leave an unreferenced
+    # file rather than risking loss of a still-referenced document.
+    db.delete(attachment)
+    db.commit()
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        # A deployment can sweep unreferenced UUID files during maintenance.
+        import logging
+        logging.getLogger(__name__).exception("Could not unlink orphan attachment file")
