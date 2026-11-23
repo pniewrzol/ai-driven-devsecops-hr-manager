@@ -1,17 +1,72 @@
-"use strict";
+import Keycloak from '/portal/static/keycloak-js-26.2.5/lib/keycloak.js';
+
 const $=id=>document.getElementById(id);
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
-let account=null,csrfToken=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null;
-const mutating=new Set(['POST','PUT','PATCH','DELETE']);
-function notice(s,error=false){const el=$('feedback');el.hidden=false;el.textContent=s;el.classList.toggle('error',error);}
+let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
+const documentUrls=new Set();
+function notice(s,error=false){if(!account)return;const el=$('feedback');el.hidden=false;el.textContent=s;el.classList.toggle('error',error);}
+function clearPortal(message=''){
+ sessionGeneration++;
+ account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
+ $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
+ $('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();
+ $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';
+ $('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
+ for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm'])$(id).reset();
+ for(const id of ['employeeDialog','existingPdfDialog','detailDialog'])if($(id).open)$(id).close();
+ for(const url of documentUrls)URL.revokeObjectURL(url);documentUrls.clear();
+}
+async function clearIdentityTokens(){
+ if(!identityAuth)return;
+ try{await identityAuth.clearToken();}catch{}finally{
+  for(const key of ['token','tokenParsed','refreshToken','refreshTokenParsed','idToken','idTokenParsed','subject','realmAccess','resourceAccess','sessionId'])delete identityAuth[key];
+  identityAuth.authenticated=false;
+ }
+}
+async function signOutLocally(message=''){
+ clearPortal(message);
+ await clearIdentityTokens();
+}
+async function authorizedFetch(url,options={}){
+ const target=new URL(url,window.location.origin);
+ if(target.origin!==window.location.origin||target.protocol!==new URL(window.location.origin).protocol||target.username||target.password)throw Error('Invalid API origin');
+ if(!identityAuth?.authenticated||!identityAuth.token){if(account)await signOutLocally('Zaloguj się, aby kontynuować.');throw Error('Authentication required');}
+ const generation=sessionGeneration;
+ try{await identityAuth.updateToken(30);}
+ catch{if(generation===sessionGeneration)await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');else await clearIdentityTokens();throw Error('Session refresh failed');}
+ if(generation!==sessionGeneration){await clearIdentityTokens();throw Error('Session ended');}
+ if(!identityAuth.authenticated||!identityAuth.token){await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');throw Error('Session refresh failed');}
+ const headers=new Headers(options.headers||{});headers.set('Authorization',`Bearer ${identityAuth.token}`);
+ const response=await fetch(target.href,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});
+ if(generation!==sessionGeneration)throw Error('Session ended');
+ if(!response.ok){let data={};try{data=await response.json();}catch{}if(generation!==sessionGeneration)throw Error('Session ended');const message=typeof data.detail==='string'?data.detail:`Błąd HTTP ${response.status}`;if(response.status===401){await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');throw Error('Authentication expired');}if((response.status===403&&message==='No active HR account is linked to this identity')||(response.status===503&&message==='Identity verification is temporarily unavailable'))await signOutLocally(message);throw Error(message);}
+ return response;
+}
 async function api(url,options={}){
- const method=(options.method||'GET').toUpperCase(),headers=new Headers(options.headers||{});
- if(mutating.has(method)&&csrfToken)headers.set('X-CSRF-Token',csrfToken);
- const response=await fetch(url,{...options,headers,credentials:'same-origin'});
- if(!response.ok){let data={};try{data=await response.json();}catch{}throw Error(typeof data.detail==='string'?data.detail:`Błąd HTTP ${response.status}`);}
+ const generation=sessionGeneration;
+ const response=await authorizedFetch(url,options);
  if(response.status===204||response.status===205)return null;
- return response.json();
+ const data=await response.json();
+ if(generation!==sessionGeneration)throw Error('Session ended');
+ return data;
+}
+async function openPdf(attachmentId){
+ const popup=window.open('about:blank','_blank');
+ if(popup)popup.opener=null;
+ const generation=sessionGeneration;
+ let objectUrl;
+ try{
+  const response=await authorizedFetch(`/attachments/${attachmentId}`);
+  if((response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/pdf')throw Error('Nieprawidłowy dokument PDF.');
+  const blob=await response.blob();
+  if(await blob.slice(0,5).text()!=='%PDF-')throw Error('Nieprawidłowy dokument PDF.');
+  if(generation!==sessionGeneration)throw Error('Session ended');
+  objectUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));documentUrls.add(objectUrl);
+  if(popup){popup.location.replace(objectUrl);}
+  else{const link=document.createElement('a');link.href=objectUrl;link.download=`leave-${attachmentId}.pdf`;link.click();}
+  window.setTimeout(()=>{if(documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);},60_000);
+ }catch(error){if(objectUrl&&documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);popup?.close();if(generation===sessionGeneration)notice(error.message,true);}
 }
 function section(id){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===id));$('feedback').hidden=true;}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.section)));
@@ -27,7 +82,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
  for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):`#${leave.id}`);cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.append(button('Szczegóły',()=>detail(leave)));
  if(approvals){if(leave.status==='PENDING'){actions.append(button('Zatwierdź',()=>decide(leave,'APPROVED')));actions.append(button('Odrzuć',()=>decide(leave,'REJECTED')));}}
- else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){const link=document.createElement('a');link.className='linkbtn';link.textContent='Pokaż PDF';link.href=`/attachments/${a.id}`;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
+ else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[])actions.append(button('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
 async function refresh(){employees=await api('/employees');const sel=$('employeeSelect');const prior=currentEmployee;sel.replaceChildren();for(const employee of employees){const option=document.createElement('option');option.value=employee.id;option.textContent=employeeName(employee.id);sel.append(option);} currentEmployee=employees.some(e=>String(e.id)===prior)?prior:String(account.employee_id||employees[0]?.id||'');sel.value=currentEmployee;sel.disabled=account.role==='EMPLOYEE';
@@ -49,9 +104,51 @@ updateSickPdfField();
 async function uploadPdf(leaveId,file){if(file.size>5*1024*1024)throw Error('PDF przekracza 5 MiB.');const body=new FormData();body.append('file',file);return api(`/leaves/${leaveId}/attachments`,{method:'POST',body});}
 $('cancelExistingPdf').addEventListener('click',()=>$('existingPdfDialog').close());
 $('existingPdfForm').addEventListener('submit',async e=>{e.preventDefault();const file=$('existingPdfFile').files[0];const leaveId=Number(e.target.dataset.leaveId);if(!file||!leaveId)return;try{await uploadPdf(leaveId,file);$('existingPdfDialog').close();e.target.reset();await refresh();notice(`Dodano PDF do istniejącego zwolnienia #${leaveId}.`);}catch(err){notice(err.message,true);$('existingPdfDialog').close();}});
-$('leaveForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.target;const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;const chosenFile=$('newSickPdfFile').files[0];payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}if(chosenFile&&chosenFile.size>5*1024*1024){notice('PDF przekracza 5 MiB.',true);return;}try{const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});latestLeaveId=result.id;const sick=result.leave_type==='SICK';let uploadError=null;if(sick&&chosenFile){try{await uploadPdf(result.id,chosenFile);}catch(err){uploadError=err;}}$('uploadAfter').hidden=!sick||(!uploadError&&Boolean(chosenFile));$('createdLeaveId').textContent=`#${result.id}`;form.reset();updateSickPdfField();await refresh();notice(uploadError?`Wniosek #${result.id} zapisano, ale nie udało się dodać PDF: ${uploadError.message}. Możesz spróbować ponownie poniżej.`:sick?(chosenFile?'Zapisano zwolnienie i PDF.':'Zapisano zwolnienie. PDF można dodać teraz lub później.'):'Wniosek został zapisany.',Boolean(uploadError));}catch(err){notice(err.message,true);}});
+$('leaveForm').addEventListener('submit',async e=>{e.preventDefault();const generation=sessionGeneration,form=e.target;const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;const chosenFile=$('newSickPdfFile').files[0];payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}if(chosenFile&&chosenFile.size>5*1024*1024){notice('PDF przekracza 5 MiB.',true);return;}try{const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(generation!==sessionGeneration)return;latestLeaveId=result.id;const sick=result.leave_type==='SICK';let uploadError=null;if(sick&&chosenFile){try{await uploadPdf(result.id,chosenFile);}catch(err){uploadError=err;}}if(generation!==sessionGeneration)return;$('uploadAfter').hidden=!sick||(!uploadError&&Boolean(chosenFile));$('createdLeaveId').textContent=`#${result.id}`;form.reset();updateSickPdfField();await refresh();notice(uploadError?`Wniosek #${result.id} zapisano, ale nie udało się dodać PDF: ${uploadError.message}. Możesz spróbować ponownie poniżej.`:sick?(chosenFile?'Zapisano zwolnienie i PDF.':'Zapisano zwolnienie. PDF można dodać teraz lub później.'):'Wniosek został zapisany.',Boolean(uploadError));}catch(err){notice(err.message,true);}});
 $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const file=$('uploadFile').files[0];if(!file){notice('Wybierz PDF.',true);return;}try{await uploadPdf(latestLeaveId,file);e.target.reset();await refresh();notice('Zapisano załącznik PDF.');}catch(err){notice(err.message,true);}});
-async function loggedIn(data){account=data;csrfToken=data.csrf_token;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();try{const result=await api('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();$('loginError').textContent='';await loggedIn(result);}catch(err){$('loginError').textContent=err.message;}});
-$('logoutButton').addEventListener('click',async()=>{try{await api('/auth/logout',{method:'POST'});}catch(err){notice(err.message,true);return;}csrfToken=null;account=null;employees=[];leaves=[];$('appShell').hidden=true;$('loginScreen').hidden=false;});
-api('/auth/me').then(loggedIn).catch(()=>{$('appShell').hidden=true;$('loginScreen').hidden=false;});
+async function loggedIn(data){account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+async function setupIdentity(){
+ const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
+ if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');
+ const config=await response.json();
+ let parsed;
+ try{parsed=new URL(config.issuer);}catch{throw Error('Nieprawidłowa konfiguracja logowania.');}
+ const match=parsed.pathname.match(/^((?:\/[A-Za-z0-9._~-]+)*)\/realms\/([A-Za-z0-9._~-]+)$/);
+ if(parsed.origin!==window.location.origin||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.href!==config.issuer||!match||!config.clientId||typeof config.clientId!=='string')throw Error('Nieprawidłowa konfiguracja logowania.');
+ issuer=parsed.href;clientId=config.clientId;
+ const tokenEndpoint=`${issuer}/protocol/openid-connect/token`;
+ const nativeFetch=window.fetch.bind(window);
+ window.fetch=(input,options={})=>{
+  const target=new URL(typeof input==='string'||input instanceof URL?input:input.url,window.location.origin);
+  return nativeFetch(input,target.href===tokenEndpoint?{...options,redirect:'error'}:options);
+ };
+ identityAuth=new Keycloak({url:`${parsed.origin}${match[1]}`,realm:match[2],clientId});
+ const authenticated=await identityAuth.init({flow:'standard',pkceMethod:'S256',checkLoginIframe:false,redirectUri:`${window.location.origin}/portal`});
+ $('loginSubmit').disabled=false;
+ if(authenticated){try{await loggedIn(await api('/auth/me'));}catch(error){await signOutLocally(error.message);}}
+}
+identityReady=setupIdentity().catch(async()=>{$('loginSubmit').disabled=true;await signOutLocally('Nie można rozpocząć logowania. Spróbuj ponownie później.');});
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{
+  await identityReady;
+  if(!identityAuth)throw Error('Nie można rozpocząć logowania.');
+  const redirectUri=`${window.location.origin}/portal`,generation=sessionGeneration;
+  const url=new URL(await identityAuth.createLoginUrl({redirectUri}));
+  if(generation!==sessionGeneration)throw Error('Session ended');
+  if(url.origin!==window.location.origin||url.username||url.password||url.hash||`${url.origin}${url.pathname}`!==`${issuer}/protocol/openid-connect/auth`||url.searchParams.getAll('redirect_uri').length!==1||url.searchParams.get('redirect_uri')!==redirectUri||url.searchParams.get('client_id')!==clientId||url.searchParams.get('response_type')!=='code'||url.searchParams.get('code_challenge_method')!=='S256'||!url.searchParams.get('code_challenge')||!url.searchParams.get('state')||['id_token_hint','access_token','refresh_token','id_token'].some(key=>url.searchParams.has(key)))throw Error('Nieprawidłowy adres logowania.');
+  window.location.assign(url.href);
+ }catch(error){$('loginError').textContent=error.message;}
+});
+$('logoutButton').addEventListener('click',async()=>{
+ const message='Wylogowano lokalnie; wylogowanie z Keycloak nie zostało potwierdzone.';
+ let url;
+ try{
+  url=new URL(`${issuer}/protocol/openid-connect/logout`);
+  if(url.origin!==window.location.origin||!clientId)throw Error('Invalid logout endpoint');
+  url.searchParams.set('client_id',clientId);
+  url.searchParams.set('post_logout_redirect_uri',`${window.location.origin}/portal`);
+ }catch{url=null;}
+ await signOutLocally(message);
+ if(url)try{window.location.assign(url.href);}catch{}
+});

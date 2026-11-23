@@ -22,7 +22,7 @@ Rola „Red Teamera” była tu **symulowaną analizą aplikacji i testami lokal
 4. **Testy potwierdzające:** w wersji podatnej historyczne testy `test_known_flaw_*` (archiwum `docs/security/legacy_phase1_tests/`); testy po naprawie: `tests/test_security_phase2.py`.
 5. **SAST/SCA:** Semgrep, Bandit, pip-audit; pliki `docs/security/evidence/baseline/` i `docs/security/evidence/after/`.
 6. **Remediacja:** sesje HttpOnly/CSRF, RBAC i scoping rekordów, ograniczenie załączników do `SICK`, kontrola PDF oraz limit 5 MiB.
-7. **Regresja:** zapisany wynik `TEST_RESULTS_SEC_R2_R3.txt` — 15 passed; osobno weryfikacja interfejsu przez użytkownika.
+7. **Regresja:** historyczny wynik — 15 passed; osobno weryfikacja interfejsu przez użytkownika.
 
 **Uwaga o dowodach:** Git i dokumenty potwierdzają kolejne etapy, testy i zmiany. Nie istnieje w repozytorium kompletny, niezmodyfikowany eksport rozmów AI z timestampami każdego promptu. Nie przedstawiamy więc poniższych przykładów jako dosłownych historycznych transkryptów.
 
@@ -77,7 +77,7 @@ Poniższe polecenia są **rekonstrukcją/szablonami demonstracyjnymi**, możliwy
 - Model i przegląd: `Phases/phase2-audit-deliverable/docs/security/`.
 - Źródła oraz testy po naprawie: `app/`, `tests/test_security_phase2.py`.
 - Dane skanów: `docs/security/evidence/{baseline,after}/`.
-- Wyniki testów i opis ograniczeń: `TEST_RESULTS_SEC_R2_R3.txt`, `docs/security/PHASE2_FINAL_REPORT.md`.
+- Wyniki testów i opis ograniczeń: `docs/security/PHASE2_FINAL_REPORT.md`.
 - Macierz podatności i porównanie wersji: `docs/security/VULNERABILITIES_BEFORE_AFTER.md`.
 
 **Wniosek:** wykorzystanie AI w charakterze „Wirtualnego Red Teamera” było elementem iteracyjnego przeglądu kodu i projektowania testów. Decyzję o istnieniu podatności opierano na kodzie i wynikach testów, nie na samym wskazaniu modelu.

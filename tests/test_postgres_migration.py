@@ -1,0 +1,345 @@
+import argparse
+from datetime import date
+import os
+from pathlib import Path
+import sqlite3
+import uuid
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
+
+from scripts.migrate_sqlite_to_postgres import import_snapshot
+
+
+@pytest.fixture
+def postgres_engine(monkeypatch):
+    url = os.getenv("TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
+    base_url = make_url(url)
+    if base_url.get_backend_name() != "postgresql":
+        pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+
+    schema = f"migration_test_{uuid.uuid4().hex}"
+    admin_engine = create_engine(base_url)
+    with admin_engine.begin() as connection:
+        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+
+    scoped_url = base_url.update_query_dict({"options": f"-csearch_path={schema}"})
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", scoped_url.render_as_string(hide_password=False).replace("%", "%%"))
+    monkeypatch.setenv("HR_DATABASE_URL", scoped_url.render_as_string(hide_password=False))
+    engine = create_engine(scoped_url)
+    try:
+        command.upgrade(config, "head")
+        yield engine
+    finally:
+        engine.dispose()
+        with admin_engine.begin() as connection:
+            connection.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
+        admin_engine.dispose()
+
+
+def create_snapshot(path: Path, invalid_account_link: bool = False) -> None:
+    with sqlite3.connect(path) as source:
+        source.executescript(
+            """
+            CREATE TABLE employees (
+                id INTEGER PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE, manager_account_id INTEGER
+            );
+            CREATE TABLE accounts (
+                id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+                role TEXT NOT NULL, employee_id INTEGER, is_active INTEGER NOT NULL
+            );
+            CREATE TABLE leave_requests (
+                id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL, leave_type TEXT NOT NULL,
+                start_date DATE NOT NULL, end_date DATE NOT NULL, reason TEXT,
+                status TEXT NOT NULL, created_at DATETIME
+            );
+            CREATE TABLE attachments (
+                id INTEGER PRIMARY KEY, leave_id INTEGER NOT NULL, original_filename TEXT NOT NULL,
+                stored_filename TEXT NOT NULL, uploaded_at DATETIME
+            );
+            CREATE TABLE login_sessions (
+                id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, token_hash TEXT NOT NULL,
+                csrf_token TEXT NOT NULL, expires_at DATETIME NOT NULL
+            );
+            INSERT INTO employees VALUES (11, 'Marta', 'Manager', 'marta@example.test', NULL);
+            INSERT INTO employees VALUES (12, 'Anna', 'Employee', 'anna@example.test', 21);
+            INSERT INTO accounts VALUES (21, 'marta@example.test', 'legacy-hash', 'MANAGER', 11, 1);
+            INSERT INTO accounts VALUES (22, 'anna@example.test', 'legacy-hash', 'EMPLOYEE', 12, 1);
+            INSERT INTO leave_requests VALUES
+                (31, 12, 'SICK', '2027-06-01', '2027-06-02', 'test record', 'PENDING', '2027-05-01 10:00:00');
+            INSERT INTO attachments VALUES (41, 31, 'doctor.pdf', 'stored-41.pdf', '2027-05-01 10:01:00');
+            INSERT INTO login_sessions VALUES (51, 22, 'session-hash', 'csrf-token', '2027-05-01 18:00:00');
+            """
+        )
+        if invalid_account_link:
+            source.execute("UPDATE accounts SET employee_id = 404 WHERE id = 22")
+
+
+def test_migration_adds_identity_link_to_legacy_sqlite_without_losing_records(tmp_path, monkeypatch):
+    database_path = tmp_path / "legacy.db"
+    with sqlite3.connect(database_path) as source:
+        source.executescript(
+            """
+            CREATE TABLE employees (
+                id INTEGER PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE accounts (
+                id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+                role TEXT NOT NULL, employee_id INTEGER, is_active BOOLEAN NOT NULL
+            );
+            CREATE TABLE leave_requests (
+                id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL, leave_type TEXT NOT NULL,
+                start_date DATE NOT NULL, end_date DATE NOT NULL, reason TEXT,
+                status TEXT NOT NULL, created_at DATETIME NOT NULL
+            );
+            CREATE TABLE attachments (
+                id INTEGER PRIMARY KEY, leave_id INTEGER NOT NULL, original_filename TEXT NOT NULL,
+                stored_filename TEXT NOT NULL, uploaded_at DATETIME NOT NULL
+            );
+            CREATE TABLE login_sessions (
+                id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, token_hash TEXT NOT NULL,
+                csrf_token TEXT NOT NULL, expires_at DATETIME NOT NULL
+            );
+            INSERT INTO employees VALUES (8, 'Old', 'Employee', 'old@example.test');
+            INSERT INTO accounts VALUES (9, 'old@example.test', 'existing-hash', 'EMPLOYEE', 8, 1);
+            """
+        )
+
+    monkeypatch.setenv("HR_DATABASE_URL", f"sqlite:///{database_path}")
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    command.upgrade(config, "20261121_01")
+
+    with sqlite3.connect(database_path) as migrated:
+        assert migrated.execute("SELECT id, email, role, employee_id, identity_uid FROM accounts").fetchall() == [
+            (9, "old@example.test", "EMPLOYEE", 8, None)
+        ]
+        assert migrated.execute("SELECT id, manager_account_id FROM employees").fetchall() == [(8, None)]
+        assert migrated.execute("SELECT version_num FROM alembic_version").fetchone() == ("20261121_01",)
+
+    with pytest.raises(RuntimeError, match="confirm_credential_removal"):
+        command.upgrade(config, "head")
+    config.cmd_opts = argparse.Namespace(x=["confirm_credential_removal=true"])
+    command.upgrade(config, "head")
+    with sqlite3.connect(database_path) as migrated:
+        assert "password_hash" not in {row[1] for row in migrated.execute("PRAGMA table_info(accounts)")}
+        assert migrated.execute("SELECT name FROM sqlite_master WHERE name='login_sessions'").fetchone() is None
+        assert migrated.execute("SELECT id, email, role, employee_id FROM accounts").fetchall() == [
+            (9, "old@example.test", "EMPLOYEE", 8)
+        ]
+        assert migrated.execute("SELECT identity_issuer, identity_uid FROM accounts").fetchall() == [(None, None)]
+
+
+def test_keycloak_identity_migration_requires_confirmed_legacy_link_reset(tmp_path):
+    database_path = tmp_path / "linked-legacy.db"
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{database_path}")
+    command.upgrade(config, "20261121_01")
+    with sqlite3.connect(database_path) as legacy:
+        legacy.execute(
+            "INSERT INTO employees (id, first_name, last_name, email) VALUES (8, 'Anna', 'Example', 'anna@example.test')"
+        )
+        legacy.execute(
+            "INSERT INTO accounts (id, email, password_hash, identity_uid, role, employee_id, is_active) "
+            "VALUES (9, 'anna@example.test', 'legacy-hash', 'google-subject', 'ADMIN', 8, 1)"
+        )
+        legacy.execute(
+            "INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, status, created_at) "
+            "VALUES (10, 8, 'SICK', '2027-06-01', '2027-06-02', 'PENDING', '2027-05-01 10:00:00')"
+        )
+        legacy.execute(
+            "INSERT INTO attachments (id, leave_id, original_filename, stored_filename, uploaded_at) "
+            "VALUES (11, 10, 'doctor.pdf', 'stored-11.pdf', '2027-05-01 10:01:00')"
+        )
+        legacy.commit()
+
+    config.cmd_opts = argparse.Namespace(x=["confirm_credential_removal=true"])
+    with pytest.raises(RuntimeError, match="confirm_identity_link_reset"):
+        command.upgrade(config, "head")
+
+    with sqlite3.connect(database_path) as blocked:
+        assert blocked.execute("SELECT identity_uid FROM accounts WHERE id=9").fetchone() == ("google-subject",)
+        assert "identity_issuer" not in {row[1] for row in blocked.execute("PRAGMA table_info(accounts)")}
+
+    config.cmd_opts = argparse.Namespace(x=["confirm_identity_link_reset=true"])
+    command.upgrade(config, "head")
+    with sqlite3.connect(database_path) as migrated:
+        assert migrated.execute(
+            "SELECT id, role, employee_id, identity_issuer, identity_uid FROM accounts WHERE id=9"
+        ).fetchone() == (9, "ADMIN", 8, None, None)
+        assert migrated.execute("SELECT id, employee_id FROM leave_requests WHERE id=10").fetchone() == (10, 8)
+        assert migrated.execute("SELECT id, leave_id, stored_filename FROM attachments WHERE id=11").fetchone() == (
+            11,
+            10,
+            "stored-11.pdf",
+        )
+        migrated.execute(
+            "INSERT INTO accounts (id, email, identity_issuer, identity_uid, role, is_active) "
+            "VALUES (20, 'one@example.test', 'https://id.example.test/realms/hr', 'subject-1', 'EMPLOYEE', 1)"
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            migrated.execute(
+                "INSERT INTO accounts (id, email, identity_issuer, identity_uid, role, is_active) "
+                "VALUES (21, 'two@example.test', 'https://id.example.test/realms/hr', 'subject-1', 'EMPLOYEE', 1)"
+            )
+        with pytest.raises(sqlite3.IntegrityError):
+            migrated.execute(
+                "INSERT INTO accounts (id, email, identity_issuer, identity_uid, role, is_active) "
+                "VALUES (22, 'partial@example.test', 'https://id.example.test/realms/hr', NULL, 'EMPLOYEE', 1)"
+            )
+
+    with pytest.raises(RuntimeError, match="restore the protected pre-cutover backup"):
+        command.downgrade(config, "20261121_02")
+
+
+def test_postgres_keycloak_cutover_preserves_records_and_requires_confirmation(monkeypatch):
+    url = os.getenv("TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
+    base_url = make_url(url)
+    if base_url.get_backend_name() != "postgresql":
+        pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    schema = f"cutover_test_{uuid.uuid4().hex}"
+    admin_engine = create_engine(base_url)
+    with admin_engine.begin() as connection:
+        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+    scoped_url = base_url.update_query_dict({"options": f"-csearch_path={schema}"})
+    monkeypatch.setenv("HR_DATABASE_URL", scoped_url.render_as_string(hide_password=False))
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    engine = create_engine(scoped_url)
+    try:
+        command.upgrade(config, "20261121_02")
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO employees (id, first_name, last_name, email) VALUES (8, 'Anna', 'Example', 'anna@example.test')"))
+            connection.execute(text("INSERT INTO accounts (id, email, identity_uid, role, employee_id, is_active) VALUES (9, 'anna@example.test', 'google-subject', 'ADMIN', 8, true)"))
+            connection.execute(text("UPDATE employees SET manager_account_id=9 WHERE id=8"))
+            connection.execute(text("INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, status, created_at) VALUES (10, 8, 'SICK', '2027-06-01', '2027-06-02', 'PENDING', '2027-05-01')"))
+            connection.execute(text("INSERT INTO attachments (id, leave_id, original_filename, stored_filename, uploaded_at) VALUES (11, 10, 'doctor.pdf', 'stored-11.pdf', '2027-05-01')"))
+        with pytest.raises(RuntimeError, match="confirm_identity_link_reset"):
+            command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT identity_uid FROM accounts WHERE id=9")).scalar_one() == "google-subject"
+        config.cmd_opts = argparse.Namespace(x=["confirm_identity_link_reset=true"])
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            assert connection.execute(text("SELECT id, role, employee_id, identity_issuer, identity_uid FROM accounts WHERE id=9")).one() == (9, "ADMIN", 8, None, None)
+            assert connection.execute(text("SELECT manager_account_id FROM employees WHERE id=8")).scalar_one() == 9
+            assert connection.execute(text("SELECT employee_id FROM leave_requests WHERE id=10")).scalar_one() == 8
+            assert connection.execute(text("SELECT leave_id, stored_filename FROM attachments WHERE id=11")).one() == (10, "stored-11.pdf")
+            connection.execute(text("UPDATE accounts SET identity_issuer='https://id.example.test/realms/hr', identity_uid='google-subject' WHERE id=9"))
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(text("INSERT INTO accounts (email, identity_issuer, identity_uid, role, is_active) VALUES ('duplicate@example.test', 'https://id.example.test/realms/hr', 'google-subject', 'ADMIN', true)"))
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(text("UPDATE accounts SET identity_uid=NULL WHERE id=9"))
+        with pytest.raises(RuntimeError, match="restore the protected pre-cutover backup"):
+            command.downgrade(config, "20261121_02")
+    finally:
+        engine.dispose()
+        with admin_engine.begin() as connection:
+            connection.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
+        admin_engine.dispose()
+
+
+def test_import_preserves_hr_links_and_resets_ids(tmp_path, postgres_engine):
+    source_path = tmp_path / "snapshot.db"
+    create_snapshot(source_path)
+    before = source_path.read_bytes()
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    (uploads / "stored-41.pdf").write_bytes(b"%PDF-test")
+
+    counts = import_snapshot(source_path, postgres_engine, uploads)
+
+    assert counts == {"employees": 2, "accounts": 2, "leave_requests": 1, "attachments": 1}
+    with postgres_engine.connect() as connection:
+        assert connection.execute(text("SELECT id, manager_account_id FROM employees ORDER BY id")).all() == [
+            (11, None), (12, 21)
+        ]
+        assert connection.execute(text("SELECT id, employee_id, identity_uid FROM accounts ORDER BY id")).all() == [
+            (21, 11, None), (22, 12, None)
+        ]
+        assert connection.execute(text("SELECT start_date FROM leave_requests WHERE id = 31")).scalar_one() == date(
+            2027, 6, 1
+        )
+        assert connection.execute(text("SELECT stored_filename FROM attachments WHERE id = 41")).scalar_one() == "stored-41.pdf"
+        assert connection.execute(text("SELECT to_regclass('login_sessions')")).scalar_one() is None
+        assert "password_hash" not in {row[0] for row in connection.execute(text(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='accounts'"
+        ))}
+        next_employee_id = connection.execute(
+            text("INSERT INTO employees (first_name, last_name, email) VALUES ('Test', 'Next', 'next@example.test') RETURNING id")
+        ).scalar_one()
+        assert next_employee_id == 13
+        next_account_id = connection.execute(
+            text(
+                "INSERT INTO accounts (email, role, employee_id, is_active) "
+                "VALUES ('next@example.test', 'EMPLOYEE', 13, true) RETURNING id"
+            )
+        ).scalar_one()
+        assert next_account_id == 23
+        next_leave_id = connection.execute(
+            text(
+                "INSERT INTO leave_requests "
+                "(employee_id, leave_type, start_date, end_date, status, created_at) "
+                "VALUES (13, 'VACATION', '2027-07-01', '2027-07-02', 'PENDING', CURRENT_TIMESTAMP) RETURNING id"
+            )
+        ).scalar_one()
+        assert next_leave_id == 32
+        next_attachment_id = connection.execute(
+            text(
+                "INSERT INTO attachments (leave_id, original_filename, stored_filename, uploaded_at) "
+                "VALUES (32, 'next.pdf', 'stored-42.pdf', CURRENT_TIMESTAMP) RETURNING id"
+            )
+        ).scalar_one()
+        assert next_attachment_id == 42
+    assert source_path.read_bytes() == before
+
+
+def test_failed_import_rolls_back_target_and_preserves_source(tmp_path, postgres_engine):
+    source_path = tmp_path / "invalid-snapshot.db"
+    create_snapshot(source_path, invalid_account_link=True)
+    before = source_path.read_bytes()
+
+    with pytest.raises(IntegrityError):
+        import_snapshot(source_path, postgres_engine)
+
+    with postgres_engine.connect() as connection:
+        for table_name in ("employees", "accounts", "leave_requests", "attachments"):
+            assert connection.execute(text(f"SELECT count(*) FROM {table_name}")).scalar_one() == 0
+    assert source_path.read_bytes() == before
+
+
+def test_fictional_seeder_creates_unlinked_accounts_without_passwords(tmp_path, monkeypatch):
+    from seed_demo import PEOPLE, seed
+
+    database_path = tmp_path / "demo.db"
+    monkeypatch.setenv("HR_DATABASE_URL", f"sqlite:///{database_path}")
+    command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
+    seed(database_path, tmp_path / "uploads")
+    with sqlite3.connect(database_path) as db:
+        assert db.execute("SELECT count(*) FROM accounts WHERE identity_uid IS NULL").fetchone()[0] == len(PEOPLE)
+        assert "password_hash" not in {row[1] for row in db.execute("PRAGMA table_info(accounts)")}
+
+
+def test_database_password_file_handles_special_characters_without_conflicting_url(tmp_path, monkeypatch):
+    from app.config import configured_database_url
+
+    secret_file = tmp_path / "database-password"
+    secret_file.write_text("test:password@with/special%characters\n")
+    monkeypatch.delenv("HR_DATABASE_URL", raising=False)
+    monkeypatch.setenv("HR_DATABASE_PASSWORD_FILE", str(secret_file))
+    monkeypatch.setenv("HR_DATABASE_HOST", "db")
+    url = make_url(configured_database_url())
+    assert url.password == "test:password@with/special%characters"
+    assert url.username == "hr_app"
+    monkeypatch.setenv("HR_DATABASE_URL", "sqlite:///unused.db")
+    with pytest.raises(RuntimeError, match="not both"):
+        configured_database_url()

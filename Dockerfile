@@ -29,7 +29,6 @@ FROM base AS runtime
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    HR_DATABASE_URL=sqlite:////app/instance/hr_leave.db \
     HR_UPLOAD_DIR=/app/uploads
 
 WORKDIR /app
@@ -42,6 +41,10 @@ RUN addgroup -g 10001 app \
 # Bring installed dependencies and application source into the runtime image.
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
+COPY alembic.ini ./alembic.ini
+COPY migrations/ ./migrations/
+COPY scripts/migrate_sqlite_to_postgres.py ./scripts/migrate_sqlite_to_postgres.py
+COPY create-account.py ./create-account.py
 
 # Run the application with the restricted account created above.
 USER 10001:10001

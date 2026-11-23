@@ -3,6 +3,12 @@
 !Dockerfile
 !.dockerignore
 !requirements.txt
+!alembic.ini
+!migrations/
+!migrations/**
+!create-account.py
+!scripts/
+!scripts/migrate_sqlite_to_postgres.py
 !app/
 !app/**
 

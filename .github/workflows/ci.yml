@@ -22,9 +22,21 @@ jobs:
     name: Application tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+        env:
+          POSTGRES_USER: hr_test
+          POSTGRES_PASSWORD: disposable-test-password
+          POSTGRES_DB: hr_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U hr_test -d hr_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       HR_DATABASE_URL: sqlite:////tmp/hr-ci-tests.db
       HR_UPLOAD_DIR: /tmp/hr-ci-uploads
+      TEST_POSTGRES_URL: postgresql+psycopg://hr_test:disposable-test-password@127.0.0.1:5432/hr_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -34,6 +46,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - run: node --test tests/test_portal.cjs
 
   security:
     name: Source and dependency security gate
@@ -96,6 +109,7 @@ jobs:
           name: audited-requirements
           path: resolved/
       - name: Build using the audited versions
+        id: build_image
         run: |
           cp resolved/requirements-resolved.txt requirements.txt
           docker build --pull --platform linux/amd64 \
@@ -109,9 +123,30 @@ jobs:
       - name: Scan image (including vulnerabilities without fixes)
         run: |
           mkdir -p reports
+          status=0
           trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-            --format json --output reports/trivy.json hr-leave-manager:ci
+            --format json --output reports/trivy.json hr-leave-manager:ci || status=1
+          config=$(env -i PATH="$PATH" HOME="$HOME" HR_DOMAIN=hr-test.invalid \
+            HR_DB_OWNER_SECRET_FILE=/dev/null HR_DB_APP_SECRET_FILE=/dev/null \
+            HR_KEYCLOAK_DB_SECRET_FILE=/dev/null HR_KEYCLOAK_ADMIN_SECRET_FILE=/dev/null \
+            HR_KEYCLOAK_API_CLIENT_SECRET_FILE=/dev/null HR_LOCAL_CA_CERT_FILE=/dev/null \
+            HR_APP_IMAGE=hr-leave-manager:ci \
+            docker compose --env-file /dev/null -f compose.yaml config --format json)
+          for service in db identity-db keycloak caddy; do
+            image=$(jq -er --arg service "$service" '.services[$service].image' <<< "$config")
+            if [[ ! $image =~ @sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Image for %s is not pinned by digest: %s\n' "$service" "$image" >&2
+              status=1
+              continue
+            fi
+            if ! docker pull "$image"; then status=1; continue; fi
+            case "$service" in db) report=postgres ;; *) report=$service ;; esac
+            trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+              --format json --output "reports/trivy-$report.json" "$image" || status=1
+          done
+          exit "$status"
       - name: Verify health, permissions and persistent volumes
+        if: ${{ !cancelled() && steps.build_image.outcome == 'success' }}
         run: bash scripts/ci-smoke.sh hr-leave-manager:ci
       - name: Keep image scan report even on failure
         if: ${{ always() }}

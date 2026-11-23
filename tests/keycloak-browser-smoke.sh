@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+project="browser-smoke-$(date +%s)-$$-$(openssl rand -hex 4)"
+scratch=$(mktemp -d "$root/tests/browser-smoke.XXXXXXXX")
+export COMPOSE_PROJECT_NAME="$project"
+export COMPOSE_FILE="$root/compose.yaml:$root/tests/keycloak-browser.compose.yaml"
+export HR_DOMAIN=hr-test.invalid HR_APP_IMAGE="$project:local"
+export HR_DB_OWNER_SECRET_FILE="$scratch/owner" HR_DB_APP_SECRET_FILE="$scratch/app"
+export HR_KEYCLOAK_DB_SECRET_FILE="$scratch/keycloak-db"
+export HR_KEYCLOAK_ADMIN_SECRET_FILE="$scratch/keycloak-admin"
+export HR_KEYCLOAK_API_CLIENT_SECRET_FILE="$scratch/keycloak-api"
+export BROWSER_USER_PASSWORD_FILE="$scratch/user"
+export HR_LOCAL_CA_CERT_FILE="$scratch/root.crt"
+export HR_CADDY_IP=127.0.0.1
+compose=(docker compose)
+stage=initialization
+cleanup() {
+  status=$?
+  trap - EXIT
+  if (( status != 0 )); then printf 'Browser smoke failed during %s (exit %s).\n' "$stage" "$status" >&2; fi
+  "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || printf 'Could not remove project %s; clean it up manually.\n' "$project" >&2
+  docker image rm "$HR_APP_IMAGE" >/dev/null 2>&1 || true
+  docker image rm "${project}-verifier:latest" >/dev/null 2>&1 || true
+  rm -f "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE" "$HR_LOCAL_CA_CERT_FILE"
+  rmdir "$scratch" 2>/dev/null || true
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+umask 077
+for file in "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE"; do
+  openssl rand -hex 32 > "$file"
+done
+printf 'Aa1!%s\n' "$(openssl rand -hex 24)" > "$BROWSER_USER_PASSWORD_FILE"
+chmod 644 "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE"
+
+stage='Caddy and isolated CA'
+"${compose[@]}" up -d --no-deps caddy
+for attempt in {1..60}; do
+  if "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$HR_LOCAL_CA_CERT_FILE" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+test -s "$HR_LOCAL_CA_CERT_FILE"
+chmod 644 "$HR_LOCAL_CA_CERT_FILE"
+export HR_CADDY_IP=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${project}_frontend\").IPAddress}}" "$("${compose[@]}" ps -q caddy)")
+test -n "$HR_CADDY_IP"
+
+stage='database and app image build'
+"${compose[@]}" up -d --wait db identity-db
+"${compose[@]}" build app
+stage='owner migrations'
+"${compose[@]}" run --rm --no-deps -v "$HR_DB_OWNER_SECRET_FILE:/run/secrets/migration_password:ro" \
+  -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password app alembic upgrade head
+stage='Keycloak provisioning'
+"${compose[@]}" up -d keycloak
+sh ./scripts/configure-keycloak-client.sh
+"${compose[@]}" exec -T keycloak /bin/sh -eu -c '
+  kcadm=/opt/keycloak/bin/kcadm.sh
+  "$kcadm" update realms/hr -s accessTokenLifespan=45 >/dev/null 2>&1
+  "$kcadm" create users -r hr -s username=browser-fictional -s enabled=true -s email=browser@example.test -s emailVerified=true -s firstName=Browser -s lastName=Fictional >/dev/null 2>&1
+  password=$(tr -d "\r\n" < /run/secrets/browser_user_password)
+  "$kcadm" set-password -r hr --username browser-fictional --new-password "$password" >/dev/null 2>&1
+'
+subject=$("${compose[@]}" exec -T keycloak /opt/keycloak/bin/kcadm.sh get users -r hr -q username=browser-fictional -q exact=true --fields id | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+[[ "$subject" =~ ^[0-9a-fA-F-]{36}$ ]]
+"${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U hr_owner -d hr -v subject="$subject" <<'SQL'
+INSERT INTO employees (first_name, last_name, email) VALUES ('Browser', 'Fictional', 'browser@example.test');
+INSERT INTO accounts (email, identity_issuer, identity_uid, role, employee_id, is_active)
+SELECT 'browser@example.test', 'https://hr-test.invalid/identity/realms/hr', :'subject', 'EMPLOYEE', id, true FROM employees WHERE email='browser@example.test';
+SQL
+stage='application startup'
+"${compose[@]}" up -d --no-deps app
+for service in caddy db identity-db keycloak app; do
+  if [[ -n $(docker port "$("${compose[@]}" ps -q "$service")") ]]; then
+    printf 'Unexpected published port on %s\n' "$service" >&2; exit 1
+  fi
+done
+stage='live Keycloak token and revocation verification'
+"${compose[@]}" build verifier
+"${compose[@]}" run --rm --no-deps verifier
+stage='Chromium end-to-end test'
+"${compose[@]}" run --rm --no-deps browser
+stage=complete
+printf 'Isolated Keycloak browser smoke passed.\n'

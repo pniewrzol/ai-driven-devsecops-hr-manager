@@ -5,16 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>HR Leave Manager — Portal HR</title>
   <link rel="stylesheet" href="/portal/static/style.css">
-  <script defer src="/portal/static/app.js"></script>
+  <script type="module" src="/portal/static/app.js"></script>
 </head>
 <body>
   <div id="loginScreen" class="authscreen">
     <form id="loginForm" class="authcard">
       <div class="brandicon">H</div><h1>HR Leave Manager</h1>
-      <p>Zaloguj się na konto testowe (SEC-R2/R3).</p>
-      <label>Adres e-mail<input name="email" type="email" autocomplete="username" required></label>
-      <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit" class="primary">Zaloguj się</button>
+      <p>Zaloguj się za pośrednictwem dostawcy tożsamości Keycloak.</p>
+      <button id="loginSubmit" type="submit" class="primary" disabled>Zaloguj się</button>
       <p id="loginError" class="loginerror" role="alert"></p>
     </form>
   </div>
@@ -26,7 +24,7 @@
       <button class="nav" data-section="requests">▤ <span>Moje wnioski</span></button>
       <button class="nav" data-section="new">＋ <span>Nowy wniosek</span></button>
       <button class="nav" data-section="approvals" id="approvalNav" hidden>✓ <span>Do zatwierdzenia</span></button>
-      <div class="sidefoot">Wersja demonstracyjna · DEV<br><span>Sesje HttpOnly / CSRF / RBAC</span></div>
+      <div class="sidefoot">Wersja demonstracyjna · DEV<br><span>Keycloak / Bearer / RBAC</span></div>
     </aside>
     <main class="main">
       <header class="topbar"><div class="eyebrow">PORTAL PRACOWNIKA / FAZA 2 SEC</div><div class="topright"><span id="accountBadge"></span><label for="employeeSelect">Widok</label><select id="employeeSelect" aria-label="Wybierz dostępnego pracownika"><option value="">Pracownik</option></select><button class="quiet" id="addEmployee" hidden>+ Dodaj</button><button class="quiet" id="logoutButton">Wyloguj</button></div></header>

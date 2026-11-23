@@ -1,0 +1,199 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const origin = 'https://hr-test.invalid';
+const password = fs.readFileSync('/run/secrets/browser_user_password', 'utf8').trim();
+function makePdf() {
+  const content = 'BT /F1 18 Tf 72 720 Td (Fictional document) Tj ET\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}endstream`,
+  ];
+  let result = '%PDF-1.4\n';
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(Buffer.byteLength(result));
+    result += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(result);
+  result += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) result += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  result += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(result);
+}
+const pdf = makePdf();
+let stage = 'starting Chromium';
+let browser;
+let page;
+const responses = [];
+
+async function main() {
+  browser = await chromium.launch({ channel: 'chromium', headless: true });
+  const context = await browser.newContext();
+  const visitedUrls = [];
+  context.on('page', target => target.on('framenavigated', frame => visitedUrls.push(frame.url())));
+  await context.addInitScript(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      if (blob.type === 'application/pdf') window.__browserSmokePdf = blob;
+      return createObjectURL(blob);
+    };
+  });
+  page = await context.newPage();
+  const requests = [];
+  const tokenResults = [];
+  context.on('request', request => requests.push(request));
+  context.on('response', response => {
+    responses.push(response);
+    if (response.status() === 200 && new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token')) tokenResults.push(response.json());
+  });
+
+  stage = 'TLS verification';
+  if (process.env.BROWSER_CA_PROBE) {
+    let rejected = false;
+    try { await page.goto(`${origin}/portal`, { timeout: 15000 }); }
+    catch (error) {
+      rejected = /ERR_CERT_AUTHORITY_INVALID/.test(error.message);
+      if (!rejected) console.error(`TLS probe error: ${(error.message.match(/ERR_[A-Z_]+/) || ['unknown'])[0]}`);
+    }
+    assert(rejected, 'Chromium must reject the untrusted test CA');
+    console.log('Chromium rejected the untrusted test CA.');
+    return;
+  }
+  let ready = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      const response = await page.goto(`${origin}/health`, { timeout: 5000 });
+      if (response.status() === 200) { ready = true; break; }
+    } catch (error) {
+      if (/ERR_CERT_/.test(error.message)) throw new Error('Trusted CA failed TLS verification');
+    }
+    await page.waitForTimeout(1000);
+  }
+  assert(ready, 'Application did not become ready');
+
+  stage = 'portal and PKCE redirect';
+  await page.goto(`${origin}/portal`);
+  await page.locator('#loginSubmit').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => !document.querySelector('#loginSubmit').disabled);
+  assert.equal(await page.locator('input[type=password]').count(), 0, 'Portal must not collect passwords');
+  await page.locator('#loginSubmit').click();
+  await page.locator('#username').waitFor();
+  const authRequest = requests.find(request => new URL(request.url()).pathname.endsWith('/protocol/openid-connect/auth'));
+  assert(authRequest, 'Missing authorization request');
+  const auth = new URL(authRequest.url());
+  assert.equal(auth.origin, origin);
+  assert.equal(auth.searchParams.get('response_type'), 'code');
+  assert.equal(auth.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(auth.searchParams.get('code_challenge') || '', /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(auth.searchParams.get('redirect_uri'), `${origin}/portal`);
+  assert.equal(auth.searchParams.get('client_id'), 'hr-portal');
+  assert(auth.searchParams.get('state'));
+  assert.equal(new URL(page.url()).pathname.startsWith('/identity/'), true);
+  await page.locator('#username').fill('browser-fictional');
+  await page.locator('#password').fill(password);
+  await page.locator('#kc-login').click();
+
+  stage = 'authenticated portal and API';
+  await page.locator('#appShell').waitFor({ state: 'visible', timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector('#employeeSelect').options.length > 0);
+  assert.match(await page.locator('#accountBadge').innerText(), /browser@example\.test \(EMPLOYEE\)/);
+  const me = responses.find(response => new URL(response.url()).pathname === '/auth/me');
+  assert(me && me.status() === 200 && /^Bearer /.test(me.request().headers().authorization || ''), 'Authenticated /auth/me failed');
+  const unauth = await page.evaluate(async () => (await fetch('/auth/me')).status);
+  assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
+
+  stage = 'sick leave and PDF upload';
+  await page.locator('[data-section=new]').click();
+  await page.locator('#leaveForm [name=leave_type]').selectOption('SICK');
+  await page.locator('#leaveForm [name=start_date]').fill('2030-01-02');
+  await page.locator('#leaveForm [name=end_date]').fill('2030-01-03');
+  await page.locator('#newSickPdfFile').setInputFiles({ name: 'fictional.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await page.locator('#leaveForm button[type=submit]').click();
+  await page.locator('#feedback').getByText('Zapisano zwolnienie i PDF.').waitFor({ timeout: 30000 });
+  assert(responses.some(response => response.request().method() === 'POST' && /\/leaves\/\d+\/attachments$/.test(new URL(response.url()).pathname) && response.status() === 201 && /^Bearer /.test(response.request().headers().authorization || '')), 'Authenticated PDF upload failed');
+
+  stage = 'authenticated PDF viewing';
+  await page.locator('[data-section=requests]').click();
+  const popupPromise = page.waitForEvent('popup');
+  const pdfResponsePromise = page.waitForResponse(response => /\/attachments\/\d+$/.test(new URL(response.url()).pathname) && response.request().method() === 'GET');
+  await page.locator('#allRequests').getByRole('button', { name: 'Pokaż PDF' }).click();
+  const popup = await popupPromise;
+  const pdfResponse = await pdfResponsePromise;
+  assert.equal(pdfResponse.status(), 200);
+  assert(/^Bearer /.test(pdfResponse.request().headers().authorization || ''));
+  assert.match(pdfResponse.headers()['content-type'], /^application\/pdf/);
+  stage = 'PDF popup navigation';
+  try { await popup.waitForURL(/^blob:/); }
+  catch (error) {
+    console.error(`PDF popup closed: ${popup.isClosed()}; PDF blob captured: ${await page.evaluate(() => Boolean(window.__browserSmokePdf))}`);
+    console.error(`PDF popup URL scheme: ${new URL(popup.url()).protocol}`);
+    console.error(`PDF content length header: ${pdfResponse.headers()['content-length'] || 'absent'}`);
+    const feedback = await page.locator('#feedback').textContent();
+    if (feedback.includes('Nieprawidłowy dokument PDF')) console.error('Portal rejected the downloaded PDF as invalid.');
+    throw error;
+  }
+  stage = 'PDF blob content';
+  const downloadedPdf = Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await window.__browserSmokePdf.arrayBuffer()))));
+  assert(downloadedPdf.equals(pdf), `Displayed PDF differs from uploaded fixture (received ${downloadedPdf.length} bytes, expected ${pdf.length})`);
+  await popup.close();
+
+  stage = 'token refresh';
+  await page.waitForTimeout(20000);
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token') && new URLSearchParams(response.request().postData() || '').get('grant_type') === 'refresh_token');
+  const employees = page.waitForResponse(response => new URL(response.url()).pathname === '/employees' && response.request().method() === 'GET');
+  await page.locator('#employeeSelect').dispatchEvent('change');
+  assert.equal((await refreshed).status(), 200, 'Refresh token exchange failed');
+  const employeesResponse = await employees;
+  assert.equal(employeesResponse.status(), 200, 'API request after refresh failed');
+  assert(/^Bearer /.test(employeesResponse.request().headers().authorization || ''));
+
+  stage = 'logout and confirmation';
+  await page.locator('#logoutButton').click();
+  await page.locator('#kc-logout').waitFor({ timeout: 30000 });
+  await page.locator('#kc-logout').click();
+  await page.locator('#loginSubmit').waitFor({ state: 'visible', timeout: 30000 });
+  assert.equal(await page.locator('#appShell').isVisible(), false);
+
+  stage = 'request security checks';
+  let credentialSubmission = false;
+  const tokenPayloads = await Promise.all(tokenResults);
+  const tokens = tokenPayloads.flatMap(data => [data.access_token, data.refresh_token, data.id_token].filter(value => typeof value === 'string' && value.length > 0));
+  assert(tokens.length >= 3, 'Expected issued tokens for URL leak checks');
+  for (const rawUrl of [...visitedUrls, ...requests.map(request => request.url())]) {
+    const url = new URL(rawUrl);
+    assert(!/(^|\.)(google|googleapis|gstatic|googleusercontent|google-analytics|googleadservices|doubleclick)\./i.test(url.hostname), 'Unexpected Google request');
+    const parameters = new URLSearchParams(`${url.search.slice(1)}&${url.hash.slice(1)}`);
+    for (const name of ['access_token', 'refresh_token', 'id_token', 'id_token_hint']) assert(!parameters.has(name), 'Token appeared in a URL');
+    assert(!rawUrl.includes(password) && !rawUrl.includes(encodeURIComponent(password)), 'Password appeared in a URL');
+    for (const token of tokens) assert(!rawUrl.includes(token) && !rawUrl.includes(encodeURIComponent(token)), 'Token appeared in a URL');
+  }
+  for (const request of requests) {
+    const url = new URL(request.url());
+    if (new URLSearchParams(request.postData() || '').get('password') === password) {
+      credentialSubmission = true;
+      assert.equal(url.origin, origin);
+      assert(url.pathname.startsWith('/identity/'), 'Credentials sent outside Keycloak');
+    }
+  }
+  assert(credentialSubmission, 'Keycloak credential submission was not observed');
+  console.log('Chromium passed TLS, PKCE login, API auth, PDF upload/viewing, refresh, logout, and URL/network checks.');
+}
+
+main().catch(async error => {
+  console.error(`Browser smoke failed during ${stage}: ${error.name}`);
+  if (page && !process.env.BROWSER_CA_PROBE) {
+    for (const response of responses) {
+      const path = new URL(response.url()).pathname;
+      const route = path === '/auth/me' ? 'auth/me' : path.endsWith('/protocol/openid-connect/token') ? 'token endpoint' : null;
+      if (route) console.error(`HTTP ${response.status()} ${route}`);
+    }
+    const message = await page.locator('#loginError, #input-error, .alert-error').first().textContent({ timeout: 1000 }).catch(() => '');
+    if (message.includes('No active HR account is linked to this identity')) console.error('No active HR account is linked to this identity.');
+  }
+  process.exitCode = 1;
+}).finally(async () => { if (browser) await browser.close(); });

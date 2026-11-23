@@ -1,0 +1,19 @@
+{$HR_DOMAIN} {
+    @keycloak_admin path /identity/admin* /identity/realms/master*
+    @operator_network remote_ip private_ranges
+
+    handle @keycloak_admin {
+        handle @operator_network {
+            reverse_proxy keycloak:8080
+        }
+        respond "Keycloak administration is restricted to private operator access" 403
+    }
+
+    handle /identity/* {
+        reverse_proxy keycloak:8080
+    }
+
+    handle {
+        reverse_proxy app:8080
+    }
+}

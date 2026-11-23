@@ -1,6 +1,3 @@
-from io import BytesIO
-from app.models import Employee
-
 def leave(client,employee_id,kind='VACATION',start='2027-06-01',end='2027-06-03'):
     return client.post('/leaves',json={'employee_id':employee_id,'leave_type':kind,'start_date':start,'end_date':end})
 
@@ -55,14 +52,21 @@ def test_path_traversal_tombstone(setup,login):
     c,_=setup;login(c,'admin@example.test')
     assert c.get('/attachments/raw?filename=../../etc/passwd').status_code==404
 
-def test_csrf_logout_and_session(setup,login):
+def test_logout_is_handled_by_identity_provider(setup,login):
     c,_=setup;login(c,'alice@example.test')
-    c.headers.pop('X-CSRF-Token')
-    assert c.post('/leaves',json={}).status_code==403
-    assert c.post('/auth/logout').status_code==403
-    login(c,'alice@example.test')
-    assert c.post('/auth/logout').status_code==204
+    assert c.post('/auth/logout').status_code==404
+    c.headers.pop('Authorization')
     assert c.get('/auth/me').status_code==401
+
+def test_legacy_cookie_and_query_token_do_not_authorize(setup):
+    c,_=setup
+    c.cookies.set('hr_session','legacy-session')
+    assert c.get('/employees').status_code==401
+    assert c.get('/employees?token=uid:alice@example.test').status_code==401
+
+def test_local_password_login_is_disabled(setup):
+    c,_=setup
+    assert c.post('/auth/login',json={'email':'alice@example.test','password':'anything'}).status_code==410
 
 def test_overlap_and_valid_dates(setup,login):
     c,ids=setup;login(c,'alice@example.test')
@@ -79,7 +83,8 @@ def test_admin_create_and_assign(setup,login):
 
 def test_security_headers(setup,login):
     c,_=setup;login(c,'alice@example.test')
-    assert c.get('/auth/me').headers['cache-control']=='no-store'
+    assert c.get('/auth/me').headers['cache-control']=='private, no-store'
+    assert c.get('/employees').headers['cache-control']=='private, no-store'
 
 def test_pdf_reject_active_content(setup,login):
     c,ids=setup;login(c,'alice@example.test')
@@ -111,4 +116,5 @@ def test_pdf_disposition_and_no_sniff(setup,login,pdf):
     assert r.status_code==201
     f=c.get(f"/attachments/{r.json()['id']}")
     assert f.status_code==200 and f.headers['x-content-type-options']=='nosniff'
+    assert f.headers['cache-control']=='private, no-store'
     assert f.content==pdf

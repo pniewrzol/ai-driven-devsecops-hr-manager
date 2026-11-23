@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from ..auth import require_user, require_csrf
+from ..auth import require_user
 from ..access import is_admin, require_admin
 from ..database import get_db
 from ..models import Employee, Account
@@ -11,7 +11,7 @@ from ..schemas import EmployeeIn, EmployeeOut
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
 @router.post("", response_model=EmployeeOut, status_code=201)
-def create_employee(data: EmployeeIn, db: Session = Depends(get_db), account: Account = Depends(require_csrf)):
+def create_employee(data: EmployeeIn, db: Session = Depends(get_db), account: Account = Depends(require_user)):
     require_admin(account)
     employee = Employee(**data.model_dump())
     db.add(employee)

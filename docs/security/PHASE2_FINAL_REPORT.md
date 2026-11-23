@@ -41,7 +41,7 @@ Przeglądarka → sesja Cookie HttpOnly → FastAPI (Origin + CSRF dla mutacji) 
 
 ## Dowody
 
-Próba lokalna: 15 testów pytest zakończonych `PASS`; smoki na kopii dostarczonej SQLite: login pracownika i managerów, liczby dostępnych pracowników i wniosków, odczyt demo PDF. Wynik testów zapisany w `TEST_RESULTS_SEC_R2_R3.txt`.
+Próba lokalna: 15 testów pytest zakończonych `PASS`; smoki na kopii dostarczonej SQLite: login pracownika i managerów, liczby dostępnych pracowników i wniosków, odczyt demo PDF. Wynik był zapisany w historycznym raporcie testów.
 
 Skany **przed naprawą** są w `evidence/baseline`: Semgrep OSS 0, Bandit 0, pip-audit 0 (nie dowodzą braku luk). **Skany po naprawie zostały wykonane na laptopie** i ich pliki znajdują się w `docs/security/evidence/after/`: Semgrep OSS — 0 znalezisk i 0 błędów (17 przeskanowanych plików), Bandit — 0 znalezisk i 0 błędów (523 LOC), pip-audit — 0 zgłoszonych podatności w 16 rozwiązanych zależnościach. Są to wyniki użytych reguł i wersji, nie dowód pełnego bezpieczeństwa.
 

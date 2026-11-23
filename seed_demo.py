@@ -1,20 +1,15 @@
 """Idempotent fictional data seeder. Never deletes existing employees or leaves.
 Usage: python seed_demo.py --db instance/hr_leave.db
-Use only on local, isolated demo data. Shared fixed passwords are NOT for production.
+Use only on local, isolated demo data; accounts remain unlinked until reviewed.
 """
 import argparse
-import shutil
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
-from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session
-from app.database import Base
 from app.models import Account, Employee, LeaveRequest, Attachment
 from uuid import uuid4
-from app.auth import hash_password
-
-DEMO_PASSWORD = 'Demo-HR-2026!ChangeMe'
 PEOPLE = [
     ('manager.it@example.test', 'Marta', 'Zielińska', 'MANAGER', None),
     ('manager.hr@example.test', 'Piotr', 'Wiśniewski', 'MANAGER', None),
@@ -58,10 +53,8 @@ def seed(db_path: Path, uploads: Path) -> None:
             source.backup(target)
         print('Kopia bezpieczeństwa:', backup)
     engine = create_engine('sqlite:///' + str(db_path))
-    Base.metadata.create_all(engine)
-    if 'manager_account_id' not in {c['name'] for c in inspect(engine).get_columns('employees')}:
-        with engine.begin() as connection:
-            connection.execute(text('ALTER TABLE employees ADD COLUMN manager_account_id INTEGER REFERENCES accounts(id)'))
+    if 'identity_uid' not in {c['name'] for c in inspect(engine).get_columns('accounts')}:
+        raise RuntimeError('Run Alembic migrations before seeding')
     with Session(engine) as db:
         by_email = {}
         for email,first,last,role,manager_email in PEOPLE:
@@ -71,7 +64,7 @@ def seed(db_path: Path, uploads: Path) -> None:
                 db.add(employee); db.flush()
             account = db.scalar(select(Account).where(Account.email == email))
             if not account:
-                account = Account(email=email, role=role, password_hash=hash_password(DEMO_PASSWORD), employee_id=employee.id)
+                account = Account(email=email, role=role, employee_id=employee.id)
                 db.add(account); db.flush()
             by_email[email] = (employee, account)
         for email,first,last,role,manager_email in PEOPLE:
@@ -104,10 +97,9 @@ def seed(db_path: Path, uploads: Path) -> None:
                     db.add(Attachment(leave_id=sick.id, original_filename='fikcyjne-zwolnienie.pdf', stored_filename=name))
         db.commit()
         print('Pracownicy:', db.query(Employee).count(), 'Konta:', db.query(Account).count(), 'Wnioski:', db.query(LeaveRequest).count())
-    print('KONTA DEMO (wyłącznie lokalny lab):')
+    print('KONTA DEMO (niepowiązane z tożsamością):')
     for email,_,_,role,_ in PEOPLE:
-        print(f'  {email:34} {role:8} hasło: {DEMO_PASSWORD}')
-    print('Istniejący admin zachowany; hasło admina nie jest zmieniane.')
+        print(f'  {email:34} {role:8}')
     engine.dispose()
 
 if __name__=='__main__':
