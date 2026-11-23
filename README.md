@@ -70,7 +70,7 @@ If `.env` already exists, keep it and compare it with [.env.example](.env.exampl
 sh scripts/local-compose-up.sh
 ```
 
-The script creates random local secrets if they are missing, starts Caddy, copies its local CA certificate, builds the app image, starts both databases and Keycloak, configures the Keycloak API client, and starts the app. Existing secret files are kept. The first run can take several minutes.
+The script creates random local secrets if they are missing, starts Caddy, copies its local CA certificate, builds the app image, starts both databases and Keycloak, configures the Keycloak API client, and recreates the app container so it mounts the current certificate. It checks that the app can open the certificate. Existing secret files and persistent data are kept. The first run can take several minutes.
 
 The realm is imported when Keycloak initializes a new database. Changing the realm template later does not automatically replace configuration in an existing Keycloak database. The setup script also uses the bootstrap administrator to configure the API client; retain access to an operator administrator and plan that credential's removal or rotation before using the system beyond a local demo.
 

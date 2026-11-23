@@ -15,6 +15,12 @@ chmod 644 deploy/local-ca/root.crt
 docker compose build app
 docker compose up -d db identity-db keycloak
 sh ./scripts/configure-keycloak-client.sh
-docker compose up -d app caddy
+# Copying the CA can replace the host file behind an existing bind mount.
+# Recreate the app so it always mounts the current certificate.
+docker compose up -d --force-recreate app
+if ! docker compose exec -T app sh -c 'byte=$(head -c 1 /run/certs/local-root.crt) && [ -n "$byte" ]'; then
+    printf 'The app cannot read its mounted identity CA certificate. Check HR_LOCAL_CA_CERT_FILE and restart the app.\n' >&2
+    exit 1
+fi
 
 printf 'Services started. Trust deploy/local-ca/root.crt in your local browser/OS to use https://%s.\n' "$(sed -n 's/^HR_DOMAIN=//p' .env | tail -n 1)"
