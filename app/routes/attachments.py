@@ -90,7 +90,7 @@ def download_attachment(attachment_id: int, db: Session = Depends(get_db), accou
 
 @router.delete("/attachments/{attachment_id}", status_code=204)
 def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
-                      account: Account = Depends(require_csrf)):
+                      account: Account = Depends(require_user)):
     """Remove an erroneously uploaded PDF while its SICK leave is still pending.
 
     Authorization is evaluated against the *leave*, not just the file id.
