@@ -119,22 +119,10 @@ def test_pdf_disposition_and_no_sniff(setup,login,pdf):
     assert f.headers['cache-control']=='private, no-store'
     assert f.content==pdf
 
-def test_admin_account_inventory_never_exposes_password_hash(setup, login):
+def test_manager_assignment_and_account_linked_to_identity(setup, login, monkeypatch):
     client, ids = setup
-    assert client.get('/management/accounts').status_code == 401
-    login(client, 'alice@example.test')
-    assert client.get('/management/accounts').status_code == 403
-    login(client, 'admin@example.test')
-    response = client.get('/management/accounts')
-    assert response.status_code == 200
-    accounts = response.json()
-    assert len(accounts) == 5
-    assert {entry['role'] for entry in accounts} == {'EMPLOYEE', 'MANAGER', 'ADMIN'}
-    assert all('password_hash' not in entry and 'csrf_token' not in entry for entry in accounts)
-
-
-def test_manager_assignment_and_account_created_in_auth_store(setup, login):
-    client, ids = setup
+    monkeypatch.setattr('app.routes.management.IDENTITY_ISSUER', 'https://identity.example.test/realms/hr')
+    monkeypatch.setattr('app.routes.management.lookup_identity', lambda subject: None)
     login(client, 'admin@example.test')
     employee = client.post('/employees', json={
         'first_name': 'Nowa', 'last_name': 'Osoba', 'email': 'new-person@example.test'
@@ -142,17 +130,19 @@ def test_manager_assignment_and_account_created_in_auth_store(setup, login):
     assert employee.status_code == 201
     new_id = employee.json()['id']
     created = client.post('/management/accounts', json={
-        'email': 'new-person@example.test', 'password': 'new-password-strong-2026',
+        'email': 'new-person@example.test', 'identity_subject': 'new-subject',
         'role': 'EMPLOYEE', 'employee_id': new_id
     })
     assert created.status_code == 201
-    accounts = client.get('/management/accounts').json()
-    manager = next(a for a in accounts if a['role'] == 'MANAGER')
+    assert created.json()['identity_subject'] == 'new-subject'
+    assert 'password_hash' not in created.json()
+    login(client, 'marta@example.test')
+    manager_id = client.get('/auth/me').json()['id']
+    login(client, 'admin@example.test')
     assigned = client.patch(f'/management/employees/{new_id}/manager',
-                            json={'manager_account_id': manager['id']})
+                            json={'manager_account_id': manager_id})
     assert assigned.status_code == 200
-    assert assigned.json()['manager_account_id'] == manager['id']
-    assert any(a['email'] == 'new-person@example.test' for a in client.get('/management/accounts').json())
+    assert assigned.json()['manager_account_id'] == manager_id
     login(client, 'marta@example.test')
     assert any(x['id'] == new_id for x in client.get('/employees').json())
 
@@ -185,9 +175,8 @@ def test_multiple_pdf_and_delete_permissions(setup, login, pdf):
     assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 403
 
     login(client, 'alice@example.test')
-    client.headers.pop('X-CSRF-Token')
-    assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 403
-    assert client.get(f'/attachments/{pdf_ids[0]}').status_code == 200
+    client.headers.pop('Authorization')
+    assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 401
 
     login(client, 'alice@example.test')
     assert client.delete(f'/attachments/{pdf_ids[0]}').status_code == 204

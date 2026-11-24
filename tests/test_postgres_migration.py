@@ -138,8 +138,9 @@ def test_migration_adds_identity_link_to_legacy_sqlite_without_losing_records(tm
         assert migrated.execute("SELECT identity_issuer, identity_uid FROM accounts").fetchall() == [(None, None)]
 
 
-def test_keycloak_identity_migration_requires_confirmed_legacy_link_reset(tmp_path):
+def test_keycloak_identity_migration_requires_confirmed_legacy_link_reset(tmp_path, monkeypatch):
     database_path = tmp_path / "linked-legacy.db"
+    monkeypatch.setenv("HR_DATABASE_URL", f"sqlite:///{database_path}")
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", f"sqlite:///{database_path}")
     command.upgrade(config, "20261121_01")
