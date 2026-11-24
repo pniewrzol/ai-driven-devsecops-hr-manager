@@ -37,6 +37,9 @@ done
 printf 'Aa1!%s\n' "$(openssl rand -hex 24)" > "$BROWSER_USER_PASSWORD_FILE"
 chmod 644 "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE"
 
+stage='deployment image builds'
+"${compose[@]}" build app db keycloak caddy
+
 stage='Caddy and isolated CA'
 "${compose[@]}" up -d --no-deps caddy
 for attempt in {1..60}; do
@@ -48,9 +51,8 @@ chmod 644 "$HR_LOCAL_CA_CERT_FILE"
 export HR_CADDY_IP=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${project}_frontend\").IPAddress}}" "$("${compose[@]}" ps -q caddy)")
 test -n "$HR_CADDY_IP"
 
-stage='database and app image build'
+stage='database startup'
 "${compose[@]}" up -d --wait db identity-db
-"${compose[@]}" build app
 stage='owner migrations'
 "${compose[@]}" run --rm --no-deps -v "$HR_DB_OWNER_SECRET_FILE:/run/secrets/migration_password:ro" \
   -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password app alembic upgrade head

@@ -1,6 +1,13 @@
+x-postgres: &postgres
+  image: hr-postgres:local
+  pull_policy: never
+  build:
+    context: .
+    dockerfile: deploy/postgres.Dockerfile
+
 services:
   db:
-    image: postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+    <<: *postgres
     environment:
       POSTGRES_DB: hr
       POSTGRES_USER: hr_owner
@@ -19,7 +26,7 @@ services:
       retries: 20
     restart: unless-stopped
   identity-db:
-    image: postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+    <<: *postgres
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
@@ -34,7 +41,11 @@ services:
       retries: 20
     restart: unless-stopped
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.2@sha256:9d1f1b2b7261ff53c66cb1092dfcdc34a5fb77e81f9e6a6e75b8b6a795de8067
+    image: hr-keycloak:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/keycloak.Dockerfile
     entrypoint: ["/bin/sh", "/opt/keycloak/bin/local-entrypoint.sh"]
     command: ["start", "--import-realm"]
     environment:
@@ -95,7 +106,11 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
   caddy:
-    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    image: hr-caddy:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/caddy.Dockerfile
     environment:
       HR_DOMAIN: ${HR_DOMAIN:?Set HR_DOMAIN}
     ports:

@@ -22,17 +22,6 @@ jobs:
     name: Application tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
-        env:
-          POSTGRES_USER: hr_test
-          POSTGRES_PASSWORD: disposable-test-password
-          POSTGRES_DB: hr_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U hr_test -d hr_test"
-          --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       HR_DATABASE_URL: sqlite:////tmp/hr-ci-tests.db
       HR_UPLOAD_DIR: /tmp/hr-ci-uploads
@@ -41,6 +30,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Start disposable PostgreSQL for integration tests
+        run: |
+          docker build -f deploy/postgres.Dockerfile -t hr-postgres:test .
+          docker run -d --name hr-test-db -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=hr_test -e POSTGRES_PASSWORD=disposable-test-password \
+            -e POSTGRES_DB=hr_test hr-postgres:test
+          timeout 100 bash -c 'until docker exec hr-test-db pg_isready -h 127.0.0.1 -U hr_test -d hr_test; do sleep 2; done'
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
@@ -99,7 +95,7 @@ jobs:
     name: Build, scan and smoke-test image
     needs: [tests, security]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -116,6 +112,9 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t hr-leave-manager:ci .
+      - name: Build deployment images from pinned bases
+        run: |
+          docker compose --env-file .env.example build --pull db keycloak caddy
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.76.2
@@ -124,24 +123,22 @@ jobs:
         run: |
           mkdir -p reports
           status=0
-          trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+          trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
             --format json --output reports/trivy.json hr-leave-manager:ci || status=1
-          config=$(env -i PATH="$PATH" HOME="$HOME" HR_DOMAIN=hr-test.invalid \
-            HR_DB_OWNER_SECRET_FILE=/dev/null HR_DB_APP_SECRET_FILE=/dev/null \
-            HR_KEYCLOAK_DB_SECRET_FILE=/dev/null HR_KEYCLOAK_ADMIN_SECRET_FILE=/dev/null \
-            HR_KEYCLOAK_API_CLIENT_SECRET_FILE=/dev/null HR_LOCAL_CA_CERT_FILE=/dev/null \
-            HR_APP_IMAGE=hr-leave-manager:ci \
-            docker compose --env-file /dev/null -f compose.yaml config --format json)
+          config=$(docker compose --env-file .env.example config --format json)
           for service in db identity-db keycloak caddy; do
             image=$(jq -er --arg service "$service" '.services[$service].image' <<< "$config")
-            if [[ ! $image =~ @sha256:[0-9a-f]{64}$ ]]; then
-              printf 'Image for %s is not pinned by digest: %s\n' "$service" "$image" >&2
-              status=1
-              continue
-            fi
-            if ! docker pull "$image"; then status=1; continue; fi
+            recipe=$(jq -er --arg service "$service" '.services[$service].build.dockerfile' <<< "$config")
+            # Every external stage in these deployment recipes must have a digest.
+            while read -r stage; do
+              if [[ ! $stage =~ @sha256:[0-9a-f]{64}([[:space:]]|$) ]]; then
+                echo "Unpinned base image in $recipe" >&2
+                exit 1
+              fi
+            done < <(grep -Ei '^[[:space:]]*FROM[[:space:]]' "$recipe")
+            docker image inspect --format '{{.Id}}' "$image"
             case "$service" in db) report=postgres ;; *) report=$service ;; esac
-            trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+            trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
               --format json --output "reports/trivy-$report.json" "$image" || status=1
           done
           exit "$status"

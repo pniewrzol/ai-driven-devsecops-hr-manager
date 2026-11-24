@@ -4,7 +4,9 @@ A small HR portal for a university demo using **fictional data only**. It runs l
 
 > **Existing data:** The steps below are for a new local installation. If you already have HR data, do not delete volumes or run the identity migration until you have stopped writes and backed up the HR database, PDFs, and matching application configuration. The migration clears old identity links; users must be linked again after review. See [Existing HR data](#existing-hr-data-and-rollback).
 >
-> **Current status:** This is not a production-ready deployment. The Compose persistence and restore smoke test and portal JavaScript tests have passed, but the full Python suite, real-browser flow, and current image security scans still need verification. See the [operations guide](docs/ops/PHASE3_OPS.md) for cutover, backups, and maintenance.
+> **Verification (2026-11-24).** This deployment is for local demos. Local Trivy scans found zero HIGH or CRITICAL vulnerabilities in the four deployment images on Linux amd64 and arm64. CI repeats the scan on each build. See the [image scan results](docs/security/image-scan-remediation.md) and the [operations guide](docs/ops/PHASE3_OPS.md).
+>
+> **Keycloak upgrade:** The current Compose configuration uses Keycloak 26.8.2. Before starting it with an existing Keycloak database, back up that database and the matching previous image and configuration, and test restoration. An upgrade can migrate the database; reverting the image alone may not work. See the [image scan remediation notes](docs/security/image-scan-remediation.md).
 
 ## How it works
 

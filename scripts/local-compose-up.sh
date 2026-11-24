@@ -7,12 +7,12 @@ if [ ! -f .env ]; then
 fi
 
 sh ./scripts/create-local-secrets.sh
+docker compose build app db keycloak caddy
 docker compose up -d caddy
 docker compose exec -T caddy caddy trust --config /etc/caddy/Caddyfile --adapter caddyfile
 mkdir -p deploy/local-ca
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt deploy/local-ca/root.crt
 chmod 644 deploy/local-ca/root.crt
-docker compose build app
 docker compose up -d db identity-db keycloak
 sh ./scripts/configure-keycloak-client.sh
 # Copying the CA can replace the host file behind an existing bind mount.
