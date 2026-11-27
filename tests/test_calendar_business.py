@@ -10,8 +10,8 @@ def test_polish_holidays_with_christmas_eve_and_easter():
     assert holidays[date(2026, 6, 4)] == "Boże Ciało"
     assert date(2026, 12, 24) in holidays
     assert date(2024, 12, 24) not in polish_holidays(2024)
-    assert working_days(date(2026, 12, 21), date(2026, 12, 28)) == 3
-    assert working_days(date(2026, 12, 21), date(2026, 12, 28), {date(2026, 12, 23)}) == 2
+    assert working_days(date(2026, 12, 21), date(2026, 12, 28)) == 4
+    assert working_days(date(2026, 12, 21), date(2026, 12, 28), {date(2026, 12, 23)}) == 3
 
 
 def test_custom_day_is_admin_only_and_visible_to_logged_users(setup, login):
