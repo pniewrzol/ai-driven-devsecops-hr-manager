@@ -62,3 +62,26 @@ class Account(Base):
     role: Mapped[str] = mapped_column(String(20), default="EMPLOYEE", nullable=False)
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+
+class ExtraDayOff(Base):
+    """Organizacyjny dzień wolny poza świętami ustawowymi."""
+    __tablename__ = "extra_days_off"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, unique=True, nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class LeaveEntitlement(Base):
+    """Roczny limit pracownika dla podstawowego typu VACATION."""
+    __tablename__ = "leave_entitlements"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "year", name="uq_leave_entitlement_employee_year"),
+        CheckConstraint("days >= 0 AND days <= 366", name="ck_leave_entitlement_days"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), nullable=False)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    days: Mapped[int] = mapped_column(Integer, nullable=False)
