@@ -22,6 +22,7 @@
       <div class="navtitle">PANEL</div>
       <button class="nav active" data-section="dashboard">⌂ <span>Pulpit</span></button>
       <button class="nav" data-section="requests">▤ <span>Moje wnioski</span></button>
+      <button class="nav" data-section="calendarView">▦ <span>Kalendarz</span></button>
       <button class="nav" data-section="new">＋ <span>Nowy wniosek</span></button>
       <button class="nav" data-section="approvals" id="approvalNav" hidden>✓ <span>Do zatwierdzenia</span></button>
       <div class="sidefoot">Wersja demonstracyjna · DEV<br><span>Keycloak / Bearer / RBAC</span></div>
@@ -36,8 +37,41 @@
           <div class="stats"><article class="stat"><span>Wszystkie wnioski</span><strong id="countTotal">0</strong><small>Łączna liczba</small></article><article class="stat"><span>Oczekujące</span><strong id="countPending">0</strong><small>Do rozpatrzenia</small></article><article class="stat"><span>Zaakceptowane</span><strong id="countApproved">0</strong><small>Zatwierdzone</small></article></div>
           <div class="panel"><div class="panelhead"><div><h2>Ostatnie wnioski</h2><p>Historia Twoich zgłoszeń</p></div><button class="linkbtn" data-goto="requests">Zobacz wszystkie →</button></div><div id="recentRequests"></div></div>
         </section>
-        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Moje wnioski</h1><p>Sprawdź daty, statusy i dodane dokumenty.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div><div class="panel"><div id="allRequests"></div></div></section>
-        <section id="approvals" class="section"><div class="headline"><div><div class="eyebrow">ZESPÓŁ</div><h1>Wnioski do zatwierdzenia</h1><p>Wyłącznie pracownicy przypisani do Twojego zespołu.</p></div></div><div class="panel" id="approvalRequests"></div></section>
+        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Wnioski urlopowe</h1><p>Filtruj, sortuj i przeglądaj wyniki po 20, 50 lub 100 pozycji.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div>
+          <div class="panel">
+            <form id="leaveSearchForm" class="filter-form" aria-label="Filtrowanie wniosków">
+              <label class="team-only">Pracownik<input name="name" placeholder="Imię lub nazwisko"></label>
+              <label>Status<select name="status"><option value="">Wszystkie</option><option value="PENDING">Oczekujące</option><option value="APPROVED">Zaakceptowane</option><option value="REJECTED">Odrzucone</option></select></label>
+              <label>Rodzaj<select name="leave_type"><option value="">Wszystkie</option><option value="VACATION">Urlop wypoczynkowy</option><option value="SICK">Zwolnienie lekarskie</option><option value="OTHER">Inne</option></select></label>
+              <label>Od<input type="date" name="date_from"></label>
+              <label>Do<input type="date" name="date_to"></label>
+              <label>Sortuj według<select name="sort_by"><option value="start_date">Daty rozpoczęcia</option><option value="end_date">Daty zakończenia</option><option value="created_at">Daty złożenia</option><option value="status">Statusu</option><option value="employee">Nazwiska</option><option value="id">Numeru</option></select></label>
+              <label>Kolejność<select name="direction"><option value="desc">Malejąco</option><option value="asc">Rosnąco</option></select></label>
+              <label>Na stronę<select name="page_size"><option>20</option><option>50</option><option>100</option></select></label>
+              <div class="filter-actions"><button class="primary" type="submit">Filtruj</button><button type="reset" class="secondary">Wyczyść</button></div>
+            </form>
+            <div id="allRequests" class="scrollable-results"></div>
+            <div id="leavePagination" class="pagination" aria-live="polite"></div>
+          </div>
+        </section>
+        <section id="approvals" class="section"><div class="headline"><div><div class="eyebrow">ZESPÓŁ</div><h1>Wnioski do zatwierdzenia</h1><p>Wyłącznie pracownicy przypisani do Twojego zespołu.</p></div></div><div class="panel"><form id="approvalSearchForm" class="filter-form"><label>Pracownik<input name="name" placeholder="Imię lub nazwisko"></label><label>Od<input name="date_from" type="date"></label><label>Do<input name="date_to" type="date"></label><label>Sortuj<select name="sort_by"><option value="start_date">Daty rozpoczęcia</option><option value="employee">Nazwiska</option><option value="created_at">Daty złożenia</option></select></label><label>Kolejność<select name="direction"><option value="desc">Malejąco</option><option value="asc">Rosnąco</option></select></label><button class="secondary" type="submit">Filtruj</button><button class="secondary" type="reset">Wyczyść</button></form><div id="approvalRequests" class="scrollable-results"></div><div id="approvalPagination" class="pagination"></div></div></section>
+        <section id="calendarView" class="section">
+          <div class="headline"><div><div class="eyebrow">KALENDARZ</div><h1>Kalendarz nieobecności</h1><p>Święta, nieobecności i dni robocze — domyślny grafik pon.–pt.</p></div></div>
+          <div class="panel">
+            <div class="calendar-controls"><button type="button" class="secondary" id="calendarPrev" aria-label="Poprzedni miesiąc">‹</button><h2 id="calendarLabel" aria-live="polite"></h2><button type="button" class="secondary" id="calendarNext" aria-label="Następny miesiąc">›</button></div>
+            <div class="calendar-legend"><span>🟢 Zaakceptowany</span><span>🟡 Oczekujący</span><span>🔴 Dzień wolny</span></div>
+            <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Dni miesiąca"></div>
+            <div id="calendarDayDetails" class="calendar-details" aria-live="polite"></div>
+            <div id="calendarBalance" class="calendar-balance"></div>
+          </div>
+          <div class="panel calendar-admin" id="calendarAdmin" hidden>
+            <h2>Administracja dniami wolnymi i limitami</h2>
+            <p>Dodaj dodatkowy dzień wolny dla całej organizacji albo zmień roczny limit wybranego pracownika.</p>
+            <form id="dayOffForm" class="filter-form"><label>Data<input type="date" name="day" required></label><label>Nazwa dnia wolnego<input name="description" minlength="3" maxlength="200" required></label><button class="secondary" type="submit">Dodaj dzień wolny</button></form>
+            <div id="dayOffList"></div>
+            <form id="entitlementForm" class="filter-form"><label>Rok<input name="year" type="number" min="2000" max="2100" required></label><label>Limit dni<input name="days" type="number" min="0" max="366" required></label><button class="secondary" type="submit">Ustaw limit wybranego pracownika</button></form>
+          </div>
+        </section>
         <section id="new" class="section"><div class="headline"><div><div class="eyebrow">NOWE ZGŁOSZENIE</div><h1>Złóż wniosek</h1><p>Prześlij wniosek. Załącznik PDF jest dostępny tylko dla zwolnienia lekarskiego.</p></div></div><div class="panel formpanel"><form id="leaveForm"><div class="formgrid"><label>Rodzaj nieobecności<select name="leave_type" required><option value="VACATION">Urlop wypoczynkowy</option><option value="SICK">Zwolnienie lekarskie</option><option value="OTHER">Inne</option></select></label><label>Data od<input type="date" name="start_date" required></label><label>Data do<input type="date" name="end_date" required></label><label class="wide" id="newSickPdf" hidden>Załącz PDF zwolnienia (opcjonalnie, maks. 5 MiB)<input id="newSickPdfFile" type="file" accept=".pdf,application/pdf"></label><label class="wide">Powód / uwagi (opcjonalnie)<textarea name="reason" rows="4" maxlength="2000" placeholder="Dodatkowe informacje..."></textarea></label></div><div class="formactions"><button class="primary" type="submit">Wyślij wniosek</button></div></form><div id="uploadAfter" hidden class="afterupload"><h3>Dodaj załącznik do wniosku <span id="createdLeaveId"></span></h3><p>Wybierz fikcyjny dokument PDF dotyczący zwolnienia lekarskiego. Nie przesyłaj danych medycznych rzeczywistych osób.</p><form id="uploadForm"><input type="file" id="uploadFile" accept=".pdf,application/pdf" required><button class="secondary" type="submit">Prześlij PDF</button></form><button class="linkbtn" data-goto="requests">Przejdź do moich wniosków →</button></div></div></section>
       </div>
     </main>
