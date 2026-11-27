@@ -140,6 +140,7 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 .calendar-day.is-holiday{background:#e8f3fc;border-color:#96badb}
 .calendar-day.is-pending{box-shadow:inset 4px 0 #df9a22}
 .calendar-day.is-approved{box-shadow:inset 4px 0 #2ba86e}
+.calendar-day.is-rejected{box-shadow:inset 4px 0 #c83745}
 .calendar-day:hover{border-color:#2878c9;cursor:pointer}
 .calendar-day:focus-visible{outline:2px solid #297acb;outline-offset:1px}
 .calendar-tag{font-size:10px;overflow-wrap:anywhere;line-height:1.35}
