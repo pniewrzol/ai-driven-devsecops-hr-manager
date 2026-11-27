@@ -137,9 +137,9 @@ test('callback loads account and refreshes access token before every protected c
   assert.equal(p.elements.get('appShell').hidden, false);
   const calls = p.requests.filter(r => r.path !== '/auth/config');
   assert.ok(calls.length >= 3);
-  assert.ok(calls.every(r => /^Bearer token-\\d+$/.test(r.options.headers.get('authorization'))));
+  assert.ok(calls.every(r => /^Bearer token-\d+$/.test(r.options.headers.get('authorization'))));
   await p.hooks.api('/leaves', {method: 'POST', body: '{}'});
-  assert.match(p.requests.at(-1).options.headers.get('authorization'), /^Bearer token-\\d+$/);
+  assert.match(p.requests.at(-1).options.headers.get('authorization'), /^Bearer token-\d+$/);
   assert.equal(p.auth.lastValidity, 30);
   assert.equal(p.requests.at(-1).options.cache, 'no-store');
   assert.equal(p.requests.at(-1).options.redirect, 'error');
