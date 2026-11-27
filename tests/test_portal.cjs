@@ -70,6 +70,7 @@ function portal(settings = {}) {
     else if (path === '/auth/me') { status = flags.denyAccount ? 403 : 200; data = flags.denyAccount ? {detail: 'Not linked'} : {id: 1, email: 'alice@example.test', role: 'EMPLOYEE', employee_id: 1}; }
     else if (path === '/employees') data = [{id: 1, first_name: 'Alice', last_name: 'Example'}];
     else if (path === '/leaves') data = options.method === 'POST' ? {id: 42, leave_type: 'SICK'} : [];
+    else if (path === '/leaves/search') data = {items: [], total: 0, page: 1, pages: 0, page_size: 20};
     else if (path === '/leaves/42/attachments' && flags.waitUpload) { await flags.waitUpload; status = 500; }
     else if (path === '/attachments/7') { status = flags.denyPdf ? 403 : 200; data = {detail: 'Forbidden'}; }
     if (path === flags.unauthorized) { status = 401; data = {detail: 'Expired'}; }
@@ -87,6 +88,7 @@ function portal(settings = {}) {
   }
   const context = vm.createContext({
     document, window, URL: URLMock, Headers, Blob, FormData: FormDataMock, Keycloak,
+    createLeaveUI: () => ({setScope() {}, async loadLeavePage() {}, async loadApprovalPage() {}, async loadCalendar() {}}),
   });
   Object.defineProperty(context, 'fetch', {get: () => window.fetch});
   const source = fs.readFileSync('app/web/app.js', 'utf8').replace(/^import[\s\S]*?;\s*/gm, '');
@@ -134,9 +136,10 @@ test('callback loads account and refreshes access token before every protected c
   await login(p);
   assert.equal(p.elements.get('appShell').hidden, false);
   const calls = p.requests.filter(r => r.path !== '/auth/config');
-  assert.deepEqual(calls.map(r => r.options.headers.get('authorization')), ['Bearer token-1', 'Bearer token-2', 'Bearer token-3']);
+  assert.equal(calls.length, 5);
+  assert.deepEqual(calls.map(r => r.options.headers.get('authorization')), ['Bearer token-1', 'Bearer token-2', 'Bearer token-3', 'Bearer token-4', 'Bearer token-5']);
   await p.hooks.api('/leaves', {method: 'POST', body: '{}'});
-  assert.equal(p.requests.at(-1).options.headers.get('authorization'), 'Bearer token-4');
+  assert.equal(p.requests.at(-1).options.headers.get('authorization'), 'Bearer token-6');
   assert.equal(p.auth.lastValidity, 30);
   assert.equal(p.requests.at(-1).options.cache, 'no-store');
   assert.equal(p.requests.at(-1).options.redirect, 'error');
