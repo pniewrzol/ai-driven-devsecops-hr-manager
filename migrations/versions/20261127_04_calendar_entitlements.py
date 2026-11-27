@@ -29,5 +29,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_table("leave_entitlements")
-    op.drop_table("extra_days_off")
+    raise RuntimeError("Cannot safely roll back leave balances; restore the protected pre-cutover backup")
