@@ -30,4 +30,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # Non-destructive rollback by default: retain vacation entitlements and holiday data.
-    raise RuntimeError("Archive annual entitlements and days-off data before schema rollback")
+    raise RuntimeError("Archive annual entitlements and days-off data, then restore the protected pre-cutover backup if rollback is required")
