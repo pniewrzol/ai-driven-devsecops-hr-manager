@@ -90,7 +90,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
 function filterParams(formId, page, defaults={}) {
  const params=new URLSearchParams({page:String(page),page_size:'20',...defaults});
  for(const [key,value] of new FormData($(formId)).entries()){
-   if(String(value).trim())params.set(key,String(value).trim());
+   if(key!=='scope'&&String(value).trim())params.set(key,String(value).trim());
  }
  return params;
 }
@@ -114,7 +114,8 @@ async function loadTableLists(){
  if(!account)return;
  const generation=++tableGeneration;
  const employeeId=currentEmployee?String(currentEmployee):'';
- const params=filterParams('requestFilters',requestPage,employeeId?{employee_id:employeeId}:{});
+ const scope=$('requestFilters').elements.scope.value;
+ const params=filterParams('requestFilters',requestPage,scope!=='all'&&employeeId?{employee_id:employeeId}:{});
  const data=await api('/leaves/search?'+params);
  if(generation!==tableGeneration)return;
  leaves=await withAttachments(data.items);
@@ -123,11 +124,12 @@ async function loadTableLists(){
  pager('requestsPager',data,async next=>{requestPage=next;try{await loadTableLists();}catch(e){notice(e.message,true);}});
  const recentParams=new URLSearchParams({page:'1',page_size:'5',sort_by:'id',sort_dir:'desc'});
  if(employeeId)recentParams.set('employee_id',employeeId);
+ const statsScope=employeeId?{employee_id:employeeId}:{};
  const [recent,total,pending,approved]=await Promise.all([
    api('/leaves/search?'+recentParams),
-   api('/leaves/search?'+new URLSearchParams({page_size:'1',employee_id:employeeId})),
-   api('/leaves/search?'+new URLSearchParams({page_size:'1',employee_id:employeeId,status:'PENDING'})),
-   api('/leaves/search?'+new URLSearchParams({page_size:'1',employee_id:employeeId,status:'APPROVED'}))
+   api('/leaves/search?'+new URLSearchParams({page_size:'1',...statsScope})),
+   api('/leaves/search?'+new URLSearchParams({page_size:'1',...statsScope,status:'PENDING'})),
+   api('/leaves/search?'+new URLSearchParams({page_size:'1',...statsScope,status:'APPROVED'}))
  ]);
  if(generation!==tableGeneration)return;
  $('countTotal').textContent=total.total;
@@ -197,6 +199,7 @@ async function loadCalendar(){
    });
    root.append(tile);
  }
+ $('calendarDetails').replaceChildren();
  if(data.pages>1)htmlDay($('calendarDetails'),`Uwaga: miesiąc zawiera ${data.total} wniosków. Kalendarz pokazuje pierwszych 100; lista wniosków umożliwia przeglądanie wszystkich stron.`,'');
  const balance=$('balanceInfo');balance.replaceChildren();
  if(currentEmployee){
