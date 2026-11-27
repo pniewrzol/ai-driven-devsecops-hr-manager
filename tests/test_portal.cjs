@@ -88,7 +88,7 @@ function portal(settings = {}) {
     async clearToken() { if (flags.failClear) throw Error('clear failed'); this.authenticated = false; delete this.token; delete this.refreshToken; delete this.idToken; }
   }
   const context = vm.createContext({
-    document, window, URL: URLMock, Headers, Blob, FormData: FormDataMock, Keycloak,
+    document, window, URL: URLMock, URLSearchParams, Headers, Blob, FormData: FormDataMock, Keycloak,
   });
   Object.defineProperty(context, 'fetch', {get: () => window.fetch});
   const source = fs.readFileSync('app/web/app.js', 'utf8').replace(/^import[\s\S]*?;\s*/gm, '');
