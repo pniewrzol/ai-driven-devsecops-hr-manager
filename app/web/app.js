@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
+let requestPage=1,approvalPage=1,calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),tableGeneration=0;
 const documentUrls=new Set();
 function notice(s,error=false){if(!account)return;const el=$('feedback');el.hidden=false;el.textContent=s;el.classList.toggle('error',error);}
 function clearPortal(message=''){
@@ -68,7 +69,7 @@ async function openPdf(attachmentId){
   window.setTimeout(()=>{if(documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);},60_000);
  }catch(error){if(objectUrl&&documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);popup?.close();if(generation===sessionGeneration)notice(error.message,true);}
 }
-function section(id){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===id));$('feedback').hidden=true;}
+function section(id){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===id));$('feedback').hidden=true;if(id==='calendarView'&&account)loadCalendar().catch(e=>notice(e.message,true));}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.section)));
 document.querySelectorAll('[data-goto]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.goto)));
 const dateText=v=>new Date(`${v}T12:00:00`).toLocaleDateString('pl-PL');
@@ -85,15 +86,157 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[])actions.append(button('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
-async function refresh(){employees=await api('/employees');const sel=$('employeeSelect');const prior=currentEmployee;sel.replaceChildren();for(const employee of employees){const option=document.createElement('option');option.value=employee.id;option.textContent=employeeName(employee.id);sel.append(option);} currentEmployee=employees.some(e=>String(e.id)===prior)?prior:String(account.employee_id||employees[0]?.id||'');sel.value=currentEmployee;sel.disabled=account.role==='EMPLOYEE';
+
+function filterParams(formId, page, defaults={}) {
+ const params=new URLSearchParams({page:String(page),page_size:'20',...defaults});
+ for(const [key,value] of new FormData($(formId)).entries()){
+   if(String(value).trim())params.set(key,String(value).trim());
+ }
+ return params;
+}
+function pager(id, info, changePage){
+ const root=$(id);root.replaceChildren();
+ const text=document.createElement('span');
+ text.textContent=`Wyniki: ${info.total} · strona ${info.page} z ${Math.max(1,info.pages)}`;
+ const prev=button('← Poprzednia',()=>changePage(info.page-1));
+ prev.disabled=info.page<=1;
+ const next=button('Następna →',()=>changePage(info.page+1));
+ next.disabled=info.page>=info.pages;
+ root.append(text,prev,next);
+}
+async function withAttachments(items){
+ return Promise.all(items.map(async item=>({
+   ...item,attachments:item.leave_type==='SICK'?
+       await api(`/leaves/${item.id}/attachments`):[]
+ })));
+}
+async function loadTableLists(){
+ if(!account)return;
+ const generation=++tableGeneration;
+ const employeeId=currentEmployee?String(currentEmployee):'';
+ const params=filterParams('requestFilters',requestPage,employeeId?{employee_id:employeeId}:{});
+ const data=await api('/leaves/search?'+params);
+ if(generation!==tableGeneration)return;
+ leaves=await withAttachments(data.items);
+ if(generation!==tableGeneration)return;
+ render('allRequests',leaves);
+ pager('requestsPager',data,async next=>{requestPage=next;try{await loadTableLists();}catch(e){notice(e.message,true);}});
+ const recentParams=new URLSearchParams({page:'1',page_size:'5',sort_by:'id',sort_dir:'desc'});
+ if(employeeId)recentParams.set('employee_id',employeeId);
+ const [recent,total,pending,approved]=await Promise.all([
+   api('/leaves/search?'+recentParams),
+   api('/leaves/search?'+new URLSearchParams({page_size:'1',employee_id:employeeId})),
+   api('/leaves/search?'+new URLSearchParams({page_size:'1',employee_id:employeeId,status:'PENDING'})),
+   api('/leaves/search?'+new URLSearchParams({page_size:'1',employee_id:employeeId,status:'APPROVED'}))
+ ]);
+ if(generation!==tableGeneration)return;
+ $('countTotal').textContent=total.total;
+ $('countPending').textContent=pending.total;
+ $('countApproved').textContent=approved.total;
+ render('recentRequests',await withAttachments(recent.items));
+ if(account.role!=='EMPLOYEE'){
+   const approvalParams=filterParams('approvalFilters',approvalPage,{approvals_only:'true'});
+   const filtered=await api('/leaves/search?'+approvalParams);
+   if(generation!==tableGeneration)return;
+   render('approvalRequests',filtered.items,true);
+   pager('approvalsPager',filtered,async next=>{approvalPage=next;try{await loadTableLists();}catch(e){notice(e.message,true);}});
+ }
+}
+async function refresh(){
+ employees=await api('/employees');
+ const sel=$('employeeSelect'),previous=currentEmployee;sel.replaceChildren();
+ for(const e of employees){const option=document.createElement('option');option.value=e.id;option.textContent=employeeName(e.id);sel.append(option);}
+ currentEmployee=employees.some(e=>String(e.id)===previous)?previous:String(account.employee_id||employees[0]?.id||'');
+ sel.value=currentEmployee;sel.disabled=account.role==='EMPLOYEE';
  const canSubmit=account.role==='ADMIN'||Number(currentEmployee)===account.employee_id;
  $('leaveForm').querySelector('button[type=submit]').disabled=!canSubmit;
- leaves=currentEmployee?await api(`/leaves?employee_id=${currentEmployee}`):[];
- leaves=await Promise.all(leaves.map(async x=>({...x,attachments:await api(`/leaves/${x.id}/attachments`)})));
- $('countTotal').textContent=leaves.length;$('countPending').textContent=leaves.filter(x=>x.status==='PENDING').length;$('countApproved').textContent=leaves.filter(x=>x.status==='APPROVED').length;
- render('recentRequests',leaves.slice(-5).reverse());render('allRequests',leaves.slice().reverse());
- if(account.role!=='EMPLOYEE'){const all=await api('/leaves');const allowed=all.filter(x=>x.status==='PENDING' && (account.role==='ADMIN'||x.employee_id!==account.employee_id));render('approvalRequests',allowed,true);}
+ $('calendarAdmin').hidden=account.role!=='ADMIN';
+ const quotaSelect=$('quotaEmployee');quotaSelect.replaceChildren();
+ for(const e of employees){const option=document.createElement('option');option.value=e.id;option.textContent=employeeName(e.id);quotaSelect.append(option);}
+ $('setQuotaForm').elements.year.value=calendarMonth.getFullYear();
+ await loadTableLists();
+ if($('calendarView').classList.contains('active'))await loadCalendar();
 }
+function htmlDay(root,text,className){
+ const el=document.createElement('span');
+ el.className=className;el.textContent=text;root.append(el);return el;
+}
+async function loadCalendar(){
+ if(!account)return;
+ const year=calendarMonth.getFullYear(), month=calendarMonth.getMonth();
+ const from=`${year}-${String(month+1).padStart(2,'0')}-01`;
+ const last=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+ const to=`${year}-${String(month+1).padStart(2,'0')}-${String(last).padStart(2,'0')}`;
+ $('calendarMonthLabel').textContent=calendarMonth.toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+ const days=await api(`/calendar/days-off?year=${year}`);
+ const params=new URLSearchParams({date_from:from,date_to:to,page_size:'100',sort_by:'start_date',sort_dir:'asc'});
+ const data=await api('/leaves/search?'+params);
+ const holidayMap=new Map(days.map(d=>[d.day,d]));
+ const root=$('calendarGrid');root.replaceChildren();
+ ['Pon','Wt','Śr','Czw','Pt','Sob','Ndz'].forEach(d=>htmlDay(root,d,'calendar-weekday'));
+ const firstDay=(new Date(Date.UTC(year,month,1)).getUTCDay()+6)%7;
+ for(let pad=0;pad<firstDay;pad++)htmlDay(root,'','calendar-empty');
+ for(let d=1;d<=last;d++){
+   const day=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+   const relevant=data.items.filter(x=>x.start_date<=day&&x.end_date>=day);
+   const holiday=holidayMap.get(day);
+   const tile=document.createElement('button');tile.type='button';tile.className='calendar-day';
+   if(holiday)tile.classList.add('is-holiday');
+   if(relevant.some(x=>x.status==='APPROVED'))tile.classList.add('is-approved');
+   else if(relevant.some(x=>x.status==='PENDING'))tile.classList.add('is-pending');
+   const number=document.createElement('strong');number.textContent=d;tile.append(number);
+   if(holiday)htmlDay(tile,holiday.name,'calendar-tag');
+   if(relevant.length)htmlDay(tile,`${relevant.length} wniosków`,'calendar-tag');
+   tile.setAttribute('aria-label',`${day}, ${holiday?.name||'dzień roboczy'}, ${relevant.length} wniosków`);
+   tile.addEventListener('click',()=>{
+     const detail=$('calendarDetails');detail.replaceChildren();
+     const title=document.createElement('strong');title.textContent=`Dzień: ${dateText(day)}`;detail.append(title);
+     if(holiday)htmlDay(detail,`Wolne: ${holiday.name}`,'');
+     if(!relevant.length)htmlDay(detail,'Brak nieobecności','');
+     for(const leave of relevant)htmlDay(detail,`${employeeName(leave.employee_id)} — ${names[leave.leave_type]} (${states[leave.status]})`,'');
+   });
+   root.append(tile);
+ }
+ if(data.pages>1)htmlDay($('calendarDetails'),`Uwaga: miesiąc zawiera ${data.total} wniosków. Kalendarz pokazuje pierwszych 100; lista wniosków umożliwia przeglądanie wszystkich stron.`,'');
+ const balance=$('balanceInfo');balance.replaceChildren();
+ if(currentEmployee){
+   const b=await api(`/calendar/entitlement?employee_id=${currentEmployee}&year=${year}`);
+   balance.textContent=`Urlop ${year} — limit: ${b.limit} dni · wykorzystane: ${b.used} · oczekujące: ${b.reserved} · dostępne: ${b.available} dni.`;
+ }
+ if(account.role==='ADMIN'){
+   const list=$('customDaysList');list.replaceChildren();
+   for(const holiday of days.filter(x=>x.kind==='EXTRA')){
+     const item=document.createElement('div');item.className='dayoff-item';
+     htmlDay(item,`${dateText(holiday.day)} — ${holiday.name}`,'');
+     item.append(button('Usuń',async()=>{
+       if(!confirm('Usunąć dodatkowy dzień wolny?'))return;
+       try{await api('/calendar/days-off/'+holiday.id,{method:'DELETE'});await loadCalendar();}catch(e){notice(e.message,true);}
+     }));
+     list.append(item);
+   }
+ }
+}
+$('calendarPrev').addEventListener('click',()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);loadCalendar().catch(e=>notice(e.message,true));});
+$('calendarNext').addEventListener('click',()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);loadCalendar().catch(e=>notice(e.message,true));});
+for(const [id,kind] of [['requestFilters','requests'],['approvalFilters','approvals']]){
+ const form=$(id);
+ form.addEventListener('submit',async e=>{e.preventDefault();if(kind==='requests')requestPage=1;else approvalPage=1;try{await loadTableLists();}catch(err){notice(err.message,true);}});
+ form.addEventListener('reset',()=>{if(kind==='requests')requestPage=1;else approvalPage=1;window.setTimeout(()=>loadTableLists().catch(e=>notice(e.message,true)),0);});
+}
+$('addDayOffForm').addEventListener('submit',async e=>{
+ e.preventDefault();try{
+   await api('/calendar/days-off',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
+   e.target.reset();await loadCalendar();notice('Dodano dodatkowy dzień wolny.');
+ }catch(err){notice(err.message,true);}
+});
+$('setQuotaForm').addEventListener('submit',async e=>{
+ e.preventDefault();const values=Object.fromEntries(new FormData(e.target));
+ try{
+   await api('/calendar/entitlement',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:Number(values.employee_id),year:Number(values.year),days:Number(values.days)})});
+   await loadCalendar();notice('Zapisano limit urlopowy.');
+ }catch(err){notice(err.message,true);}
+});
+
 async function decide(leave,status){try{await api(`/leaves/${leave.id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});await refresh();notice(`Zmieniono status wniosku #${leave.id}.`);}catch(e){notice(e.message,true);}}
 $('employeeSelect').addEventListener('change',async e=>{currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
 $('addEmployee').addEventListener('click',()=>$('employeeDialog').showModal());$('cancelEmployee').addEventListener('click',()=>$('employeeDialog').close());
