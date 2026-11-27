@@ -27,7 +27,7 @@ function portal(settings = {}) {
       this.value = '';
       this.files = [];
       this.open = false;
-      this.classList = {toggle() {}};
+      this.classList = {toggle() {}, contains() {return false;}};
       this.elements = {leave_type: {value: 'VACATION', addEventListener() {}}, scope:{value:'selected'}, year:{value:''}};
     }
     addEventListener(type, fn) { this.listeners[type] = fn; }
