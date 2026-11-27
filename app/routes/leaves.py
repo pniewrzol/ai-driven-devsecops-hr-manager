@@ -71,6 +71,7 @@ def search_leaves(
     date_from: date | None = None,
     date_to: date | None = None,
     q: str | None = Query(default=None, max_length=100),
+    approvals_only: bool = False,
     sort_by: str = Query(default="start_date", pattern="^(start_date|end_date|created_at|id|status|employee)$"),
     sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
     page: int = Query(default=1, ge=1),
@@ -82,6 +83,12 @@ def search_leaves(
     if date_from is not None and date_to is not None and date_to < date_from:
         raise HTTPException(422, "Data końcowa nie może być wcześniejsza od początkowej")
     query = permitted_leaves(db, account, employee_id)
+    if approvals_only:
+        if account.role == "EMPLOYEE":
+            raise HTTPException(403, "Tylko manager lub administrator")
+        if account.role == "MANAGER":
+            query = query.where(LeaveRequest.employee_id != account.employee_id)
+        query = query.where(LeaveRequest.status == "PENDING")
     if status:
         query = query.where(LeaveRequest.status == status)
     if leave_type:
