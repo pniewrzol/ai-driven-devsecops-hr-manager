@@ -2,14 +2,14 @@ from datetime import date
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, or_, and_, func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from ..auth import require_user
 from ..access import ensure_employee_access, ensure_leave_access, require_manager_of, is_admin
 from ..database import get_db
 from ..models import Employee, LeaveRequest, Account
 from ..leave_balances import check_available, usage
 from ..leave_calendar import working_days
-from ..schemas import LeaveIn, LeaveOut, StatusPatch
+from ..schemas import LeaveIn, LeaveOut, StatusPatch, AttachmentOut
 
 router = APIRouter(prefix="/leaves", tags=["Leave requests"])
 
@@ -58,6 +58,7 @@ def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db), a
 @router.get("/search")
 def search_leaves(
     employee_id: int | None = None,
+    approval_only: bool = False,
     status: Literal["PENDING", "APPROVED", "REJECTED"] | None = None,
     leave_type: Literal["VACATION", "SICK", "OTHER"] | None = None,
     date_from: date | None = None,
@@ -83,6 +84,11 @@ def search_leaves(
                             Employee.manager_account_id == account.id))
         else:
             q = q.where(Employee.id == account.employee_id)
+    if approval_only:
+        if account.role not in ("MANAGER", "ADMIN"):
+            raise HTTPException(403, "Tylko manager lub administrator może przeglądać kolejkę zatwierdzeń.")
+        if account.role == "MANAGER":
+            q = q.where(Employee.id != account.employee_id)
     if status:
         q = q.where(LeaveRequest.status == status)
     if leave_type:
@@ -110,9 +116,12 @@ def search_leaves(
     }
     column = order_columns[sort_by]
     ordered = column.asc() if direction == "asc" else column.desc()
-    items = db.scalars(q.order_by(ordered, LeaveRequest.id.desc())
+    items = db.scalars(q.options(selectinload(LeaveRequest.attachments)).order_by(ordered, LeaveRequest.id.desc())
                        .offset((page - 1) * page_size).limit(page_size)).all()
-    return {"items": [LeaveOut.model_validate(x).model_dump(mode="json") for x in items],
+    return {"items": [{**LeaveOut.model_validate(x).model_dump(mode="json"),
+                       "attachments": [AttachmentOut.model_validate(a).model_dump(mode="json")
+                                       for a in x.attachments] if x.leave_type == "SICK" else []}
+                      for x in items],
             "total": total, "page": page, "page_size": page_size,
             "pages": (total + page_size - 1) // page_size}
 
