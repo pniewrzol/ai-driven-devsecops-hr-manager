@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from .config import UPLOAD_DIR
-from .routes import employees, leaves, attachments, auth, management
+from .routes import employees, leaves, attachments, auth, management, calendar
 
 
 @asynccontextmanager
@@ -24,6 +24,7 @@ app.include_router(auth.router)
 app.include_router(management.router)
 app.include_router(employees.router)
 app.include_router(leaves.router)
+app.include_router(calendar.router)
 app.include_router(attachments.router)
 
 
