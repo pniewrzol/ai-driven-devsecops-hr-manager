@@ -76,6 +76,16 @@ export function createLeaveUI(deps) {
      ?String(getAccount().employee_id)
      :prior||'';
    scope.value=available.includes(defaultValue)?defaultValue:available[0]||'';
+   const entitlementEmployee=el('entitlementEmployee');
+   const previous=entitlementEmployee.value;
+   entitlementEmployee.replaceChildren();
+   const placeholder=node('option','Wybierz pracownika');placeholder.value='';
+   entitlementEmployee.append(placeholder);
+   for(const emp of getEmployees()){
+     const option=node('option',emp.first_name+' '+emp.last_name);
+     option.value=String(emp.id);entitlementEmployee.append(option);
+   }
+   entitlementEmployee.value=getEmployees().some(e=>String(e.id)===previous)?previous:'';
  }
  function monthBounds(){
    const first=String(monthYear)+'-'+String(monthNumber).padStart(2,'0')+'-01';
@@ -142,10 +152,8 @@ export function createLeaveUI(deps) {
      });
      grid.append(button);
    }
+   for(const old of grid.parentNode.querySelectorAll('.calendar-limited'))old.remove();
    if(listing.pages>1)grid.after(node('p','Wyświetlono oznaczenia pierwszych 100 wniosków. Użyj filtrów dla pełnej listy.','calendar-limited'));
-   // Remove stale notes from previous month.
-   const oldNotes=Array.from(el('calendarGrid').parentNode.querySelectorAll('.calendar-limited'));
-   oldNotes.slice(0,-1).forEach(item=>item.remove());
    const info=el('calendarBalance');info.replaceChildren();
    if(meta.balance){
      const x=meta.balance;
@@ -204,7 +212,7 @@ export function createLeaveUI(deps) {
  el('entitlementForm').elements.year.value=String(new Date().getFullYear());
  el('entitlementForm').addEventListener('submit',async e=>{
    e.preventDefault();
-   const employeeId=scopeEmployee()||Number(getCurrentEmployee());
+   const employeeId=Number(new FormData(e.target).get('employee_id'));
    if(!employeeId){notice('Wybierz pracownika dla limitu.',true);return;}
    const form=new FormData(e.target);
    try{
