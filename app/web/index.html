@@ -22,6 +22,7 @@
       <div class="navtitle">PANEL</div>
       <button class="nav active" data-section="dashboard">⌂ <span>Pulpit</span></button>
       <button class="nav" data-section="requests">▤ <span>Moje wnioski</span></button>
+      <button class="nav" data-section="calendarView">▦ <span>Kalendarz</span></button>
       <button class="nav" data-section="new">＋ <span>Nowy wniosek</span></button>
       <button class="nav" data-section="approvals" id="approvalNav" hidden>✓ <span>Do zatwierdzenia</span></button>
       <div class="sidefoot">Wersja demonstracyjna · DEV<br><span>Keycloak / Bearer / RBAC</span></div>
@@ -36,8 +37,46 @@
           <div class="stats"><article class="stat"><span>Wszystkie wnioski</span><strong id="countTotal">0</strong><small>Łączna liczba</small></article><article class="stat"><span>Oczekujące</span><strong id="countPending">0</strong><small>Do rozpatrzenia</small></article><article class="stat"><span>Zaakceptowane</span><strong id="countApproved">0</strong><small>Zatwierdzone</small></article></div>
           <div class="panel"><div class="panelhead"><div><h2>Ostatnie wnioski</h2><p>Historia Twoich zgłoszeń</p></div><button class="linkbtn" data-goto="requests">Zobacz wszystkie →</button></div><div id="recentRequests"></div></div>
         </section>
-        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Moje wnioski</h1><p>Sprawdź daty, statusy i dodane dokumenty.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div><div class="panel"><div id="allRequests"></div></div></section>
-        <section id="approvals" class="section"><div class="headline"><div><div class="eyebrow">ZESPÓŁ</div><h1>Wnioski do zatwierdzenia</h1><p>Wyłącznie pracownicy przypisani do Twojego zespołu.</p></div></div><div class="panel" id="approvalRequests"></div></section>
+        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Moje wnioski</h1><p>Sprawdź daty, statusy i dodane dokumenty.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div><div class="panel">
+          <form id="requestFilters" class="list-filters">
+            <label>Szukaj pracownika<input name="q" placeholder="Imię lub nazwisko"></label>
+            <label>Status<select name="status"><option value="">Wszystkie</option><option value="PENDING">Oczekujące</option><option value="APPROVED">Zaakceptowane</option><option value="REJECTED">Odrzucone</option></select></label>
+            <label>Rodzaj<select name="leave_type"><option value="">Wszystkie</option><option value="VACATION">Urlop</option><option value="SICK">Zwolnienie</option><option value="OTHER">Inne</option></select></label>
+            <label>Sortowanie<select name="sort_by"><option value="start_date">Data rozpoczęcia</option><option value="end_date">Data zakończenia</option><option value="created_at">Data złożenia</option><option value="status">Status</option><option value="employee">Pracownik</option><option value="id">Numer wniosku</option></select></label>
+            <label>Kierunek<select name="sort_dir"><option value="desc">Malejąco</option><option value="asc">Rosnąco</option></select></label>
+            <label>Od<input type="date" name="date_from"></label>
+            <label>Do<input type="date" name="date_to"></label>
+            <button type="submit" class="secondary">Filtruj</button>
+            <button type="reset" class="secondary">Wyczyść</button>
+          </form>
+          <div class="table-scroll" id="allRequests"></div><div class="pager" id="requestsPager"></div>
+        </div></section>
+        <section id="approvals" class="section"><div class="headline"><div><div class="eyebrow">ZESPÓŁ</div><h1>Wnioski do zatwierdzenia</h1><p>Wyłącznie pracownicy przypisani do Twojego zespołu.</p></div></div><div class="panel">
+          <form id="approvalFilters" class="list-filters">
+            <label>Szukaj pracownika<input name="q" placeholder="Imię lub nazwisko"></label>
+            <label>Rodzaj<select name="leave_type"><option value="">Wszystkie</option><option value="VACATION">Urlop</option><option value="SICK">Zwolnienie</option><option value="OTHER">Inne</option></select></label>
+            <label>Sortowanie<select name="sort_by"><option value="start_date">Data rozpoczęcia</option><option value="created_at">Data złożenia</option><option value="employee">Pracownik</option><option value="id">Numer wniosku</option></select></label>
+            <label>Kierunek<select name="sort_dir"><option value="asc">Rosnąco</option><option value="desc">Malejąco</option></select></label>
+            <button class="secondary" type="submit">Filtruj</button><button class="secondary" type="reset">Wyczyść</button>
+          </form>
+          <div class="table-scroll" id="approvalRequests"></div><div class="pager" id="approvalsPager"></div>
+        </div></section>
+        <section id="calendarView" class="section">
+          <div class="headline"><div><div class="eyebrow">KALENDARZ</div><h1>Kalendarz nieobecności</h1><p>Nieobecności, święta i dodatkowe dni wolne.</p></div></div>
+          <div class="panel">
+            <div class="calendar-toolbar"><button type="button" class="secondary" id="calendarPrev">‹ Poprzedni</button><strong id="calendarMonthLabel"></strong><button type="button" class="secondary" id="calendarNext">Następny ›</button></div>
+            <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Kalendarz nieobecności"></div>
+            <p class="calendar-legend">🟢 Zaakceptowany · 🟠 Oczekujący · 🔴 Odrzucony · 🔵 Dzień wolny</p>
+            <div id="calendarDetails" class="calendar-details" aria-live="polite"></div>
+            <div id="balanceInfo" class="balance-info" aria-live="polite"></div>
+          </div>
+          <div id="calendarAdmin" class="panel" hidden style="margin-top:16px">
+            <h2>Administracja dniami wolnymi i limitami</h2>
+            <form id="addDayOffForm" class="list-filters"><label>Nowy dzień wolny<input type="date" name="day" required></label><label>Nazwa<input name="name" maxlength="160" minlength="3" required placeholder="Dzień wolny za święto"></label><button class="primary" type="submit">Dodaj dzień wolny</button></form>
+            <form id="setQuotaForm" class="list-filters"><label>Pracownik<select name="employee_id" id="quotaEmployee" required></select></label><label>Rok<input name="year" type="number" min="2000" max="2100" required></label><label>Limit dni<input name="days" type="number" min="0" max="366" required></label><button class="primary" type="submit">Ustaw limit</button></form>
+            <div id="customDaysList"></div>
+          </div>
+        </section>
         <section id="new" class="section"><div class="headline"><div><div class="eyebrow">NOWE ZGŁOSZENIE</div><h1>Złóż wniosek</h1><p>Prześlij wniosek. Załącznik PDF jest dostępny tylko dla zwolnienia lekarskiego.</p></div></div><div class="panel formpanel"><form id="leaveForm"><div class="formgrid"><label>Rodzaj nieobecności<select name="leave_type" required><option value="VACATION">Urlop wypoczynkowy</option><option value="SICK">Zwolnienie lekarskie</option><option value="OTHER">Inne</option></select></label><label>Data od<input type="date" name="start_date" required></label><label>Data do<input type="date" name="end_date" required></label><label class="wide" id="newSickPdf" hidden>Załącz PDF zwolnienia (opcjonalnie, maks. 5 MiB)<input id="newSickPdfFile" type="file" accept=".pdf,application/pdf"></label><label class="wide">Powód / uwagi (opcjonalnie)<textarea name="reason" rows="4" maxlength="2000" placeholder="Dodatkowe informacje..."></textarea></label></div><div class="formactions"><button class="primary" type="submit">Wyślij wniosek</button></div></form><div id="uploadAfter" hidden class="afterupload"><h3>Dodaj załącznik do wniosku <span id="createdLeaveId"></span></h3><p>Wybierz fikcyjny dokument PDF dotyczący zwolnienia lekarskiego. Nie przesyłaj danych medycznych rzeczywistych osób.</p><form id="uploadForm"><input type="file" id="uploadFile" accept=".pdf,application/pdf" required><button class="secondary" type="submit">Prześlij PDF</button></form><button class="linkbtn" data-goto="requests">Przejdź do moich wniosków →</button></div></div></section>
       </div>
     </main>
