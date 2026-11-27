@@ -186,6 +186,7 @@ async function loadCalendar(){
    if(holiday)tile.classList.add('is-holiday');
    if(relevant.some(x=>x.status==='APPROVED'))tile.classList.add('is-approved');
    else if(relevant.some(x=>x.status==='PENDING'))tile.classList.add('is-pending');
+   else if(relevant.some(x=>x.status==='REJECTED'))tile.classList.add('is-rejected');
    const number=document.createElement('strong');number.textContent=d;tile.append(number);
    if(holiday)htmlDay(tile,holiday.name,'calendar-tag');
    if(relevant.length)htmlDay(tile,`${relevant.length} wniosków`,'calendar-tag');
