@@ -39,7 +39,7 @@
         </section>
         <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Moje wnioski</h1><p>Sprawdź daty, statusy i dodane dokumenty.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div><div class="panel">
           <form id="requestFilters" class="list-filters">
-            <label>Szukaj pracownika<input name="q" placeholder="Imię lub nazwisko"></label>
+            <label>Zakres<select name="scope"><option value="selected">Wybrany pracownik</option><option value="all">Wszyscy uprawnieni</option></select></label><label>Szukaj pracownika<input name="q" placeholder="Imię lub nazwisko"></label>
             <label>Status<select name="status"><option value="">Wszystkie</option><option value="PENDING">Oczekujące</option><option value="APPROVED">Zaakceptowane</option><option value="REJECTED">Odrzucone</option></select></label>
             <label>Rodzaj<select name="leave_type"><option value="">Wszystkie</option><option value="VACATION">Urlop</option><option value="SICK">Zwolnienie</option><option value="OTHER">Inne</option></select></label>
             <label>Sortowanie<select name="sort_by"><option value="start_date">Data rozpoczęcia</option><option value="end_date">Data zakończenia</option><option value="created_at">Data złożenia</option><option value="status">Status</option><option value="employee">Pracownik</option><option value="id">Numer wniosku</option></select></label>
