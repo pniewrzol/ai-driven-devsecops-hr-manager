@@ -28,7 +28,7 @@ Obecny projekt korzysta z **dwóch baz PostgreSQL**: osobnej do danych HR i osob
 
 Po zmianie kodu lub obrazu uruchamiamy pipeline z `.github/workflows/ci.yml`. Zawiera testy, Semgrep, pip-audit, budowanie obrazów, Trivy i testy uruchomieniowe. Raporty z konkretnego uruchomienia można pobrać z GitHub Actions.
 
-Dodatkowo projekt ma skrypt testu logowania w przeglądarce `tests/keycloak-browser-smoke.sh`. Nie jest on obecnie wywoływany w głównym workflow.
+Dodatkowo test logowania w Chromium i Keycloak (`tests/keycloak-browser-smoke.sh`) działa w **osobnym workflow** `.github/workflows/browser-e2e.yml` uruchamianym dla PR. Ostatni potwierdzony wynik dokumentujemy w [planie testów](../acceptance-test-plan.md).
 
 **Ograniczenie:** brak zgłoszeń Trivy nie oznacza, że aplikacja jest odporna na błędy uprawnień, niewłaściwe działanie API lub złośliwe pliki PDF. Dlatego sprawdzamy także kod, role i konkretne scenariusze ataków.
 

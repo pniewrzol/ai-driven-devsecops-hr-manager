@@ -36,7 +36,6 @@ const translations={
  'Invalid credentials':'Nieprawidłowy adres e-mail lub hasło.',
  'Authentication required':'Zaloguj się, aby kontynuować.',
  'Session missing or expired':'Sesja wygasła. Zaloguj się ponownie.',
- 'CSRF verification failed':'Nieprawidłowy token sesji. Odśwież stronę.',
  'Invalid request origin':'Niedozwolone pochodzenie żądania.',
  'Administrator permission required':'Operacja dostępna tylko administratorowi.',
  'Manager permission required':'Operacja dostępna tylko właściwemu managerowi.',
@@ -221,7 +220,7 @@ async function refresh(){
 async function decide(leave,status){try{await api(`/leaves/${leave.id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});await refresh();notice(`Zmieniono status wniosku #${leave.id}.`);}catch(e){notice(e.message,true);}}
 $('employeeSelect').addEventListener('change',async e=>{currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
 $('addEmployee').addEventListener('click',()=>$('employeeDialog').showModal());$('cancelEmployee').addEventListener('click',()=>$('employeeDialog').close());
-$('employeeForm').addEventListener('submit',async e=>{e.preventDefault();try{const employee=await api('/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});$('employeeDialog').close();e.target.reset();currentEmployee=String(employee.id);await refresh();notice('Dodano pracownika. Konto logowania utwórz przez API administratora.');}catch(err){notice(err.message,true);}});
+$('employeeForm').addEventListener('submit',async e=>{e.preventDefault();try{const employee=await api('/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});$('employeeDialog').close();e.target.reset();currentEmployee=String(employee.id);await refresh();notice('Dodano pracownika. Aby nadać mu dostęp, utwórz użytkownika w Keycloak i powiąż konto w panelu Administracja.');}catch(err){notice(err.message,true);}});
 const dateForm=$('leaveForm'),dateFrom=dateForm.elements.start_date,dateTo=dateForm.elements.end_date;
 function validateDates(){
  const wrong=Boolean(dateFrom.value&&dateTo.value&&dateTo.value<dateFrom.value);

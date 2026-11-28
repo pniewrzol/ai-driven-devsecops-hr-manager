@@ -51,7 +51,9 @@ W GitHub Actions automatycznie wykonujemy:
 4. Skanowanie Trivy i test kontenerowy.
 5. Publikację obrazu do GHCR po odpowiednim pushu do `main`.
 
-Przed kolejnymi testami potwierdziliśmy pełny zielony przebieg GitHub Actions dla PR #22 (workflow run [46154651871](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46154651871)): testy aplikacji, kontrole źródeł i zależności oraz obrazów i kontenerów zakończyły się sukcesem. W PR-ach #19–#22 uporządkowaliśmy dokumentację, przywróciliśmy diagram README, zmniejszyliśmy liczbę odczytów dni wolnych oraz poprawiliśmy blokowanie równoczesnych decyzji. To wynik **tego konkretnego PR**, nie potwierdzenie późniejszej ręcznej akceptacji ani działania w chmurze. Wyniki nowej serii testów i aktualnego SHA zostaną dopisane dopiero po zakończeniu weryfikacji.
+W GitHub Actions potwierdziliśmy zielony przebieg dla `main` na commicie `11bb65c78f3c76ff0419d481fbd95a903e1125d4`: [workflow 46159334130](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46159334130). Pytest: **124 zaliczone, 1 pominięty** (opcjonalny test żywego Keycloak); Node: **22 zaliczone, 0 błędów**. Zaliczone zostały Semgrep, pip-audit, budowanie obrazów, skan Trivy, kontenerowy smoke-test oraz publikacja obrazu do GHCR. Osobny test Keycloak/Chromium także zakończył się sukcesem ([workflow 46158531616](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46158531616)).
+
+PR #19–25 obejmowały m.in. porządkowanie dokumentacji i nazw, diagram README, optymalizację salda, poprawkę równoczesnych decyzji oraz automatyczne E2E. Wyniki dotyczą wskazanych commitów i **nie zastępują testów manualnych ani wdrożenia w chmurze**. Bieżące zestawienie dowodów: [plan testów](acceptance-test-plan.md).
 
 Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
 
@@ -67,7 +69,7 @@ Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lo
 
 ## 6. Co zostało do zrobienia
 
-Przed końcowym podpisaniem sprawozdania wykonamy [testy funkcjonalne i bezpieczeństwa](acceptance-test-plan.md): automatyczne (w tym odrębny Keycloak/Chromium) oraz manualne dla ról EMPLOYEE, MANAGER i ADMIN. **Nie wpisujemy wyniku PASS dla testów jeszcze niewykonanych.** Po sprawdzeniu dowodów i ewentualnych poprawkach uzupełnimy ostateczny stan testów.
+Testy automatyczne, w tym odrębny Keycloak/Chromium, zostały wykonane na wskazanych powyżej commitach. **Do wykonania pozostały testy manualne** dla ról EMPLOYEE, MANAGER i ADMIN według [planu testów](acceptance-test-plan.md). Nie przypisujemy im wyników PASS bez sprawdzenia na lokalnej instalacji.
 
 **Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](ops/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
 
@@ -76,6 +78,21 @@ Pozostałe ograniczenia:
 - Kalendarz opiera się na uproszczonym grafiku, więc nie nadaje się do realnych rozliczeń kadrowych.
 - Nie ma pełnego dziennika audytowego wszystkich zmian.
 - Przed użyciem prawdziwych danych potrzebne byłyby dalsze zabezpieczenia, polityka retencji i testy.
+
+## Słownik najważniejszych pojęć
+
+| Pojęcie | Co oznacza w tym projekcie |
+| --- | --- |
+| **API** | Zestaw adresów i funkcji, przez które portal wymienia dane z serwerem |
+| **RBAC** | Sprawdzanie, co wolno zrobić pracownikowi, managerowi i administratorowi |
+| **IDOR** | Błąd pozwalający zobaczyć cudzy wniosek lub PDF przez zmianę identyfikatora |
+| **OIDC / PKCE** | Mechanizmy bezpiecznego logowania portalu przez Keycloak |
+| **Realm** | Oddzielna przestrzeń użytkowników w Keycloak, np. `hr` |
+| **Issuer** | Adres wystawcy tokenu; aplikacja sprawdza jego zgodność |
+| **Reverse proxy** | Caddy przyjmuje HTTPS i przekazuje żądania do odpowiedniej usługi |
+| **CI/CD** | Automatyczne uruchamianie testów, kontroli bezpieczeństwa i budowania |
+| **SAST** | Skanowanie kodu źródłowego pod kątem potencjalnych błędów bezpieczeństwa |
+| **Smoke-test** | Krótki test, czy najważniejsze funkcje uruchomionego systemu działają |
 
 ## 7. Podsumowanie
 

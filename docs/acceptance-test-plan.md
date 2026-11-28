@@ -1,23 +1,25 @@
 # Plan testów funkcjonalnych i bezpieczeństwa — HR Leave Manager
 
-**Stan:** plan do wykonania. Wynik ręczny ma status **NIE WYKONANO**, dopóki nie zostanie udokumentowany. Używamy tylko fikcyjnych danych i osobnego środowiska do testów destrukcyjnych. Nie resetujemy istniejących baz ani wolumenów.
+**Stan (28.11.2026):** automatyczne testy A01–A05 potwierdzono w GitHub Actions dla commita `11bb65c78f3c76ff0419d481fbd95a903e1125d4`. Wyniki testów na późniejszych commitach wymagają oddzielnego przebiegu. Testy manualne mają status **NIE WYKONANO**, dopóki nie zostaną udokumentowane. Używamy tylko fikcyjnych danych i osobnego środowiska do testów destrukcyjnych. Nie resetujemy istniejących baz ani wolumenów.
 
 ## Środowiska
 
 - **CI / automatyczne** — osobne PostgreSQL, pytest, Node, Semgrep, pip-audit, Trivy i kontenerowy smoke-test, z wynikami przypiętymi do SHA commita.
-- **Test E2E** — izolowany projekt Compose przygotowany przez `tests/keycloak-browser-smoke.sh`; script **sam tworzy i usuwa tylko swój losowo nazwany projekt i jego testowe wolumeny**. Nigdy nie uruchamiać go na produkcyjnym Compose ani nie przekazywać mu katalogu z realnymi danymi.
+- **Test E2E** — izolowany projekt Compose przygotowany przez `tests/keycloak-browser-smoke.sh`; skrypt **sam tworzy i usuwa tylko swój losowo nazwany projekt i jego testowe wolumeny**. Nigdy nie uruchamiać go na produkcyjnym Compose ani nie przekazywać mu katalogu z realnymi danymi.
 - **Manualne** — istniejące środowisko lokalne `https://hr.localhost/portal`, tylko fikcyjne konta; przed testami zmieniającymi dane przygotować backup albo osobną instalację.
 
-## Automatyczne — plan i dowody
+## Automatyczne — potwierdzone wyniki
+
+**Dowody:** [główne CI `main`](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46159334130) oraz [Keycloak i Chromium w PR #25](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46158531616). Na wskazanym commicie pytest zakończył się wynikiem **124 PASS, 1 SKIP**, a Node — **22 PASS, 0 FAIL**. Pominięty test integracji z Keycloak jest uruchamiany osobno w izolowanym E2E; nie liczymy SKIP jako PASS. Zaliczone testy nie stanowią gwarancji całkowitego bezpieczeństwa.
 
 | ID | Zakres | Polecenie / zadanie | Oczekiwany wynik | Wynik |
 | --- | --- | --- | --- | --- |
-| A01 | Funkcjonalne API i RBAC | `python -m pytest -q` na izolowanym środowisku testowym | Wszystkie testy PASS; PostgreSQL dostępny dla testów integracyjnych | DO POTWIERDZENIA |
-| A02 | Interfejs JS | `node --test tests/test_portal.cjs tests/theme.test.cjs tests/ui_validation.test.cjs tests/test_admin_ui.cjs` | Wszystkie PASS | DO POTWIERDZENIA |
-| A03 | SAST i zależności | GitHub Actions: Semgrep, pip-audit | Brak błędów blokujących | DO POTWIERDZENIA |
-| A04 | Obrazy i kontenery | GitHub Actions: Trivy i `scripts/ci-smoke.sh` | PASS, raporty i smoke na jednorazowych danych | DO POTWIERDZENIA |
-| A05 | OIDC/Keycloak/Chromium | `bash tests/keycloak-browser-smoke.sh` w odizolowanym środowisku Docker | Przepływ PKCE, test TLS, API, logowanie i cofnięcie dostępu PASS | DO POTWIERDZENIA |
-| A06 | Dokumentacja | Kontrola linków i zgodności poleceń | Brak błędnych odnośników, brak nieaktualnych poleceń w instrukcjach bieżących | DO POTWIERDZENIA |
+| A01 | Funkcjonalne API i RBAC | `python -m pytest -q` w CI z PostgreSQL | 124 PASS, 1 SKIP (opcjonalny live Keycloak) | **PASS z 1 SKIP** |
+| A02 | Interfejs JS | `node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs` | 22 PASS, 0 FAIL | **PASS** |
+| A03 | SAST i zależności | GitHub Actions: Semgrep, pip-audit | Zadanie security gate zakończone sukcesem | **PASS** |
+| A04 | Obrazy i kontenery | GitHub Actions: Trivy i `scripts/ci-smoke.sh` | Budowanie, skany i smoke na jednorazowych danych zakończone sukcesem | **PASS** |
+| A05 | OIDC/Keycloak/Chromium | `bash tests/keycloak-browser-smoke.sh` w odizolowanym środowisku Docker | Przepływ PKCE, TLS, logowanie i cofnięcie dostępu | **PASS** |
+| A06 | Dokumentacja | `tests/test_docs_integrity.py` | Linki względne, nazwy plików i znaczniki kodu Markdown | **PASS** (kontrola poleceń operacyjnych nadal manualna) |
 
 **Rejestr dowodów:** data, pełny SHA, URL przebiegu Actions, liczba testów (PASS/FAIL/SKIP), raporty skanerów, wyniki E2E. `SKIP` nie jest równoznaczne z `PASS`.
 
@@ -44,7 +46,7 @@ Zrzuty ekranu powinny pokazywać efekt testu, ale nie powinny zawierać haseł, 
 
 ## Kryterium zakończenia
 
-- Zielony pełny przebieg CI na badanym SHA; bez nieoczekiwanych SKIP.
+- Zielony pełny przebieg CI na badanym SHA; udokumentowane SKIP i osobna walidacja niewykonanych w głównym CI testów.
 - Osobny, ukończony test Keycloak/Chromium i podane wyniki.
 - Wszystkie scenariusze M01–M14 wykonane; ewentualne błędy zarejestrowane i poprawione albo świadomie zaakceptowane.
 - Dopiero wtedy uzupełniamy końcowe wyniki w `docs/devsecops-report.md`.

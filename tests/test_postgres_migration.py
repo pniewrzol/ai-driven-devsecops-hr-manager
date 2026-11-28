@@ -319,7 +319,13 @@ def test_failed_import_rolls_back_target_and_preserves_source(tmp_path, postgres
 
 
 def test_fictional_seeder_creates_unlinked_accounts_without_passwords(tmp_path, monkeypatch):
-    from seed_demo import PEOPLE, seed
+    # Weryfikujemy historyczny generator SQLite jako artefakt Fazy 1/2.
+    # Nie przywracamy go do katalogu głównego ani obrazu uruchomieniowego.
+    from runpy import run_path
+
+    archive = Path(__file__).resolve().parents[1] / "phases/legacy-tools/seed-demo-sqlite.py.txt"
+    legacy = run_path(str(archive))
+    PEOPLE, seed = legacy["PEOPLE"], legacy["seed"]
 
     database_path = tmp_path / "demo.db"
     monkeypatch.setenv("HR_DATABASE_URL", f"sqlite:///{database_path}")
