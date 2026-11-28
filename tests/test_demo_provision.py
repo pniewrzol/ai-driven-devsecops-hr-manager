@@ -67,3 +67,9 @@ def test_demo_provisioner_syntax():
     for script in ("scripts/provision-demo.py", "scripts/seed_hr_postgres_demo.py", "scripts/demo_people.py"):
         path = root / script
         compile(path.read_text(encoding="utf-8"), str(path), "exec")
+
+
+def test_seeder_can_be_imported_as_package_module():
+    import importlib
+    module = importlib.import_module("scripts.seed_hr_postgres_demo")
+    assert len(module.PEOPLE) == 19
