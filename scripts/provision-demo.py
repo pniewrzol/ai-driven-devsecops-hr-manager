@@ -16,7 +16,7 @@ import subprocess
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request, ProxyHandler, HTTPSHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 SECRET_DIR = ROOT / "deploy" / "secrets"
@@ -74,7 +74,7 @@ def request(base: str, ctx, path: str, method="GET", body=None, token=None, form
             headers["Content-Type"] = "application/json"
     req = Request(base + path, data=data, method=method, headers=headers)
     try:
-        with urlopen(req, context=ctx, timeout=15) as result:
+        with build_opener(ProxyHandler({}), HTTPSHandler(context=ctx)).open(req, timeout=15) as result:
             raw = result.read()
             return result.status, json.loads(raw) if raw else None, result.headers.get("Location")
     except HTTPError as exc:
