@@ -106,7 +106,7 @@ docker compose logs --tail=80 app
 
 Metadane `/health` i Swagger opisują bieżącą wersję DevSecOps. `/health` jest testem działania procesu, a nie pełną kontrolą gotowości bazy i Keycloak.
 
-W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Skrypt testu logowania w przeglądarce jest także dostępny, ale nie jest częścią głównego workflow.
+W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny skrypt testu logowania i przepływu Keycloak w Chromium nie jest częścią głównego workflow. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/TESTY_AKCEPTACYJNE.md).
 
 Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawnienia do danych, kontrolę dostępu do PDF, limit 5 MiB na plik i zablokowanie historycznej trasy Path Traversal. Weryfikacja PDF jest podstawowa — nie zastępuje antywirusa ani pełnej analizy dokumentów.
 
@@ -118,5 +118,8 @@ Najlepiej zacząć od [sprawozdania końcowego](docs/SPRAWOZDANIE_DEVSECOPS.md) 
 - [Faza 2 — raport bezpieczeństwa](docs/security/PHASE2_FINAL_REPORT.md)
 - [Faza 3 — uruchomienie, backup i odzyskiwanie](docs/ops/PHASE3_OPS.md)
 - [Historia poprawek i dokumenty archiwalne](docs/README.md)
+- [Aktualny model zagrożeń STRIDE](docs/security/THREAT_MODEL_KEYCLOAK.md)
+- [Testy funkcjonalne i bezpieczeństwa](docs/TESTY_AKCEPTACYJNE.md)
+- [Proxmox VM i Cloudflare Tunnel — propozycja, nie wdrożenie](docs/ops/DEPLOYMENT_OPTION_PROXMOX_CLOUDFLARE.md)
 
 **Chmura:** wymaganie uczelniane pozostaje niezrealizowane. Nie mamy potwierdzenia wdrożenia na GCE ani innym środowisku chmurowym. Nie przedstawiamy publikacji obrazu do GHCR jako wdrożenia aplikacji.

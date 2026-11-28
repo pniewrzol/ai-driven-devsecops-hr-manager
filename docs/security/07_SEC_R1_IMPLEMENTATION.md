@@ -2,8 +2,6 @@
 
 > **Dokument archiwalny.** Opisuje wcześniejsze sesje i CSRF. Obecnie do logowania służy Keycloak, a aplikacja HR sprawdza tokeny i role. Nie stosować niżej opisanych ustawień sesji jako instrukcji obecnej aplikacji.
 
-> Archiwalny opis SEC-R1; nie jest instrukcją dla obecnej wersji. Zobacz główny README.
-
 
 ## Zakres
 - Nowe tabele `accounts` i `login_sessions`, bez usuwania istniejących rekordów.
