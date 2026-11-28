@@ -1,5 +1,8 @@
 # Phase 3 — Separate Authentication PostgreSQL and HR SQLite
 
+> **Dokument archiwalny.** Opisuje wcześniejszy podział na SQLite HR i PostgreSQL Auth, sprzed migracji do Keycloak. Podane polecenia są nieaktualne i nie powinny być wykonywane na bieżących bazach. Aktualny opis w języku polskim: [README](../../README.md) i [instrukcja obsługi](PHASE3_OPS.md).
+
+
 ## Decision based on instructor feedback
 
 > move username and password to a separate database  
