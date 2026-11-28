@@ -1,54 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" role="img" aria-labelledby="title desc">
-  <title id="title">Faza 3: architektura GCE, Docker Compose, SQLite HR i PostgreSQL Auth</title>
-  <desc id="desc">Przeglądarka przez HTTPS 443 komunikuje się z Caddy na jednej VM GCE. Caddy na localhost 8080 kieruje ruch do FastAPI. FastAPI korzysta z osobnych wolumenów SQLite HR, PostgreSQL Auth i plików PDF. GitHub Actions publikuje obrazy do GHCR, a backup obejmuje trzy wolumeny.</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#5c728c"/></marker>
-  </defs>
-  <rect width="1280" height="620" rx="18" fill="#f5f8fc"/>
-  <text x="48" y="50" font-family="sans-serif" font-size="28" fill="#1b3048" font-weight="700">HR Leave Manager — Faza 3 OPS</text>
-  <text x="48" y="81" font-family="sans-serif" font-size="16" fill="#53677f">Jedna VM GCE · Docker Compose · odseparowane bazy i trwałe wolumeny</text>
-  <rect x="335" y="120" width="905" height="395" rx="18" fill="#e9eff7" stroke="#7f9bb9" stroke-width="2" stroke-dasharray="8 6"/>
-  <text x="364" y="150" font-family="sans-serif" font-size="17" fill="#334b67" font-weight="700">GCE VM — sieć i zasoby hosta</text>
-  <rect x="36" y="186" width="245" height="76" rx="12" fill="#fff" stroke="#95a8bf" stroke-width="2"/>
-  <text x="158" y="214" text-anchor="middle" font-size="19" fill="#173652" font-family="sans-serif" font-weight="700">Przeglądarka</text>
-  <text x="158" y="239" text-anchor="middle" font-size="14" fill="#53677f" font-family="sans-serif">Użytkownik laboratorium</text>
-  <rect x="374" y="185" width="230" height="78" rx="12" fill="#fff" stroke="#397bbf" stroke-width="2"/>
-  <text x="489" y="215" text-anchor="middle" font-size="18" fill="#173652" font-family="sans-serif" font-weight="700">Caddy / HTTPS</text>
-  <text x="489" y="240" text-anchor="middle" font-size="14" fill="#53677f" font-family="sans-serif">443 → localhost:8080</text>
-  <rect x="648" y="184" width="228" height="80" rx="12" fill="#d7eafe" stroke="#246cae" stroke-width="2"/>
-  <text x="762" y="214" text-anchor="middle" font-size="19" fill="#173652" font-family="sans-serif" font-weight="700">FastAPI / Uvicorn</text>
-  <text x="762" y="238" text-anchor="middle" font-size="14" fill="#53677f" font-family="sans-serif">UID 10001 · non-root</text>
-  <rect x="916" y="178" width="284" height="258" rx="13" fill="#fff" stroke="#7a99ba" stroke-width="2"/>
-  <text x="1057" y="205" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#213953">Trwałe magazyny danych</text>
-  <rect x="934" y="220" width="249" height="54" rx="8" fill="#e1f6e8" stroke="#59a273"/>
-  <text x="1058" y="241" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="16" fill="#25553b">SQLite HR</text>
-  <text x="1058" y="259" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#25553b">hr-instance · plik .db</text>
-  <rect x="934" y="292" width="249" height="56" rx="8" fill="#e8e5fc" stroke="#8c79c9"/>
-  <text x="1058" y="313" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="16" fill="#46376f">PostgreSQL Auth</text>
-  <text x="1058" y="332" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#46376f">osobny kontener · port 5432 tylko bridge</text>
-  <rect x="934" y="365" width="249" height="54" rx="8" fill="#fff4dd" stroke="#d3a344"/>
-  <text x="1058" y="385" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="16" fill="#795820">PDF attachments</text>
-  <text x="1058" y="403" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#795820">hr-uploads · pliki, bez portu publicznego</text>
-  <path d="M281 225 H370" stroke="#5c728c" stroke-width="2.5" marker-end="url(#arrow)"/>
-  <text x="325" y="211" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#5c728c">HTTPS</text>
-  <path d="M604 225 H644" stroke="#5c728c" stroke-width="2.5" marker-end="url(#arrow)"/>
-  <path d="M876 222 H910" stroke="#5c728c" stroke-width="2.5" marker-end="url(#arrow)"/>
-  <text x="893" y="212" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#5c728c">DB/FS</text>
-  <rect x="375" y="338" width="476" height="80" rx="11" fill="#f8fbff" stroke="#9db1c9" stroke-width="1.5"/>
-  <text x="613" y="367" text-anchor="middle" font-family="sans-serif" font-size="17" font-weight="700" fill="#233c55">Docker Compose — prywatna sieć bridge</text>
-  <text x="613" y="393" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#607992">Bez publikowania PostgreSQL na hoście</text>
-  <path d="M762 265 V332" stroke="#7f9bb9" stroke-dasharray="5 5" stroke-width="2"/>
-  <rect x="38" y="445" width="244" height="81" rx="12" fill="#fff" stroke="#95a8bf" stroke-width="2"/>
-  <text x="160" y="474" text-anchor="middle" font-size="18" font-family="sans-serif" font-weight="700" fill="#173652">GitHub Actions</text>
-  <text x="160" y="498" text-anchor="middle" font-size="14" font-family="sans-serif" fill="#53677f">pytest · Semgrep · Trivy</text>
-  <rect x="367" y="543" width="250" height="52" rx="10" fill="#fff" stroke="#95a8bf" stroke-width="2"/>
-  <text x="492" y="564" text-anchor="middle" font-size="17" font-family="sans-serif" font-weight="700" fill="#173652">GHCR</text>
-  <text x="492" y="583" text-anchor="middle" font-size="13" font-family="sans-serif" fill="#53677f">Obraz po przejściu CI</text>
-  <rect x="933" y="533" width="266" height="61" rx="10" fill="#fff" stroke="#95a8bf" stroke-width="2"/>
-  <text x="1066" y="556" text-anchor="middle" font-size="16" font-family="sans-serif" font-weight="700" fill="#173652">Backup poza VM</text>
-  <text x="1066" y="576" text-anchor="middle" font-size="13" font-family="sans-serif" fill="#53677f">Postgres + SQLite + PDF</text>
-  <path d="M280 502 L365 563" stroke="#5c728c" stroke-width="2" marker-end="url(#arrow)"/>
-  <path d="M620 569 L762 569 V516" stroke="#5c728c" stroke-dasharray="6 5" stroke-width="2" marker-end="url(#arrow)"/>
-  <path d="M1060 436 V526" stroke="#5c728c" stroke-dasharray="6 5" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="814" y="579" text-anchor="middle" font-size="12" font-family="sans-serif" fill="#53677f">Pull po digest</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="680" viewBox="0 0 1040 680" role="img" aria-labelledby="title desc">
+<title id="title">HR Leave Manager — aktualna architektura lokalna</title>
+<desc id="desc">Użytkownik łączy się przez HTTPS z Caddy. Caddy przekazuje żądania do FastAPI lub Keycloak. FastAPI korzysta z PostgreSQL HR i wolumenu PDF, a Keycloak z osobnej bazy PostgreSQL. Projekt ma testy GitHub Actions; wdrożenie chmurowe nie zostało wykonane.</desc>
+<rect width="1040" height="680" fill="#f8fafc"/>
+<text x="520" y="46" font-family="sans-serif" font-size="26" font-weight="700" fill="#20354b" text-anchor="middle">HR Leave Manager — architektura lokalna</text>
+<text x="520" y="73" font-family="sans-serif" font-size="15" fill="#52657a" text-anchor="middle">Docker Compose · Keycloak · dwie bazy PostgreSQL · dane demonstracyjne</text>
+<rect x="36" y="102" width="968" height="466" rx="18" fill="#edf4fb" stroke="#90abc4" stroke-width="2"/>
+<text x="60" y="135" font-family="sans-serif" font-size="17" font-weight="700" fill="#244666">Środowisko testowe na komputerze</text>
+<g font-family="sans-serif" text-anchor="middle">
+<rect x="386" y="155" width="268" height="58" rx="12" fill="#ffffff" stroke="#6483a6" stroke-width="2"/>
+<text x="520" y="177" font-size="18" font-weight="600" fill="#233e59">Przeglądarka użytkownika</text>
+<text x="520" y="198" font-size="14" fill="#52657a">HTTPS / hr.localhost</text>
+<rect x="386" y="243" width="268" height="66" rx="12" fill="#dbeafe" stroke="#356aa0" stroke-width="2"/>
+<text x="520" y="270" font-size="20" font-weight="600" fill="#23496c">Caddy</text>
+<text x="520" y="292" font-size="14" fill="#52657a">Reverse proxy i lokalne HTTPS</text>
+<rect x="132" y="347" width="305" height="66" rx="12" fill="#e1f3e7" stroke="#3a8b61" stroke-width="2"/>
+<text x="285" y="374" font-size="19" font-weight="600" fill="#225c3c">FastAPI — portal HR</text>
+<text x="285" y="396" font-size="14" fill="#3c6853">API, role i wnioski; UID 10001</text>
+<rect x="603" y="347" width="305" height="66" rx="12" fill="#fef0d3" stroke="#bd893e" stroke-width="2"/>
+<text x="755" y="374" font-size="19" font-weight="600" fill="#7b521c">Keycloak</text>
+<text x="755" y="396" font-size="14" fill="#806942">Logowanie, tokeny OIDC</text>
+<rect x="80" y="460" width="285" height="77" rx="12" fill="#ffffff" stroke="#3a8b61" stroke-width="2"/>
+<text x="222" y="487" font-size="18" font-weight="600" fill="#225c3c">PostgreSQL HR</text>
+<text x="222" y="508" font-size="13" fill="#52657a">Pracownicy, role, wnioski</text>
+<text x="222" y="526" font-size="12" fill="#52657a">Prywatna sieć database</text>
+<rect x="385" y="460" width="244" height="77" rx="12" fill="#ffffff" stroke="#3a8b61" stroke-width="2"/>
+<text x="507" y="487" font-size="18" font-weight="600" fill="#225c3c">Wolumen PDF</text>
+<text x="507" y="508" font-size="13" fill="#52657a">Załączniki do wniosków</text>
+<text x="507" y="526" font-size="12" fill="#52657a">uploads</text>
+<rect x="670" y="460" width="285" height="77" rx="12" fill="#ffffff" stroke="#bd893e" stroke-width="2"/>
+<text x="812" y="487" font-size="18" font-weight="600" fill="#7b521c">PostgreSQL Keycloak</text>
+<text x="812" y="508" font-size="13" fill="#52657a">Użytkownicy i hasła</text>
+<text x="812" y="526" font-size="12" fill="#52657a">Prywatna sieć identity_database</text>
+</g>
+<g stroke="#6b849d" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M520 213V243"/>
+<path d="M520 309V325H285V347"/>
+<path d="M520 325H755V347"/>
+<path d="M285 413V438H222V460"/>
+<path d="M285 438H507V460"/>
+<path d="M755 413V460H812"/>
+</g>
+<g font-family="sans-serif" fill="#52657a" text-anchor="middle" font-size="13">
+<text x="410" y="329">Portal i API</text>
+<text x="666" y="329">Uwierzytelnianie</text>
+</g>
+<rect x="36" y="591" width="968" height="58" rx="12" fill="#ffffff" stroke="#90abc4"/>
+<text x="520" y="614" font-family="sans-serif" font-size="15" font-weight="600" fill="#20354b" text-anchor="middle">GitHub Actions: testy → Semgrep / pip-audit → obrazy Docker / Trivy → smoke test</text>
+<text x="520" y="637" font-family="sans-serif" font-size="13" fill="#52657a" text-anchor="middle">Chmura nie została jeszcze wdrożona. Diagram pokazuje lokalne środowisko, a nie sieć VPC.</text>
 </svg>
