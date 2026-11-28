@@ -62,7 +62,7 @@ test('HR account creation links Keycloak subject without sending passwords',asyn
  assert.equal(form.resetCalled,true);
 });
 test('manager assignment uses protected PATCH endpoint',async()=>{
- const h=harness(),form=h.elements.get('managerForm');
+ const h=harness();await h.admin.refresh();const form=h.elements.get('managerForm');
  form.dataset.employeeId='3';
  h.elements.get('managerSelect').value='2';
  await form.events.submit({preventDefault(){},target:form});
