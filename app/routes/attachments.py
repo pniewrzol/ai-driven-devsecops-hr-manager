@@ -1,16 +1,15 @@
 """PDF access restricted by ownership and leave type; no path input."""
-import os
 from pathlib import Path
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
-from ..auth import require_user, require_csrf
+from ..auth import require_user
 from ..access import ensure_leave_access, is_admin
 from ..config import UPLOAD_DIR
 from ..database import get_db
-from ..models import Attachment, LeaveRequest, Account
+from ..models import Attachment, Account
 from ..schemas import AttachmentOut
 
 router = APIRouter(tags=["Attachments"])
@@ -26,7 +25,7 @@ def validate_pdf(payload: bytes) -> bool:
     return True
 
 @router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201)
-async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), account: Account = Depends(require_csrf)):
+async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), account: Account = Depends(require_user)):
     leave = ensure_leave_access(db, account, leave_id)
     if not is_admin(account) and leave.employee_id != account.employee_id:
         raise HTTPException(403, "Cannot upload for another employee")
@@ -91,7 +90,7 @@ def download_attachment(attachment_id: int, db: Session = Depends(get_db), accou
 
 @router.delete("/attachments/{attachment_id}", status_code=204)
 def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
-                      account: Account = Depends(require_csrf)):
+                      account: Account = Depends(require_user)):
     """Remove an erroneously uploaded PDF while its SICK leave is still pending.
 
     Authorization is evaluated against the *leave*, not just the file id.

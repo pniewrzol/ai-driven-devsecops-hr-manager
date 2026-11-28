@@ -1,0 +1,65 @@
+services:
+  caddy:
+    ports: !reset []
+    volumes:
+      - ./tests/browser-smoke-Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      frontend:
+        ipv4_address: !reset null
+  keycloak:
+    secrets:
+      - browser_user_password
+  verifier:
+    build:
+      context: .
+      target: builder
+    profiles: [verifier]
+    working_dir: /test
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        python -m pip --python /opt/venv install -q 'pytest>=8,<9'
+        /opt/venv/bin/python -m pytest -q -p no:cacheprovider tests/test_keycloak_live.py
+    environment:
+      PYTHONPATH: /test
+      PYTHONDONTWRITEBYTECODE: "1"
+      HR_KEYCLOAK_LIVE_TEST: "true"
+      HR_KEYCLOAK_TEST_SERVER: https://${HR_DOMAIN}/identity
+      HR_KEYCLOAK_TEST_ADMIN_USER: ${HR_KEYCLOAK_ADMIN_USER:-kc-admin}
+      HR_KEYCLOAK_TEST_ADMIN_PASSWORD_FILE: /run/secrets/keycloak_bootstrap_admin_password
+      HR_IDENTITY_CA_CERT_FILE: /run/certs/local-root.crt
+    volumes:
+      - ./app:/test/app:ro
+      - ./tests:/test/tests:ro
+      - ${HR_LOCAL_CA_CERT_FILE}:/run/certs/local-root.crt:ro
+    secrets:
+      - keycloak_bootstrap_admin_password
+    networks: [frontend]
+  browser:
+    image: mcr.microsoft.com/playwright:v1.56.1-noble
+    profiles: [browser]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        apt-get update -qq
+        apt-get install -y -qq libnss3-tools >/dev/null
+        npm install --prefix /tmp/pw --no-audit --no-fund --silent playwright@1.56.1
+        mkdir -p /root/.pki/nssdb
+        certutil -N -d sql:/root/.pki/nssdb --empty-password
+        export NODE_PATH=/tmp/pw/node_modules
+        BROWSER_CA_PROBE=1 node /test/test_keycloak_browser.cjs
+        certutil -A -d sql:/root/.pki/nssdb -n browser-smoke-ca -t 'C,,' -i /run/certs/local-root.crt
+        node /test/test_keycloak_browser.cjs
+    volumes:
+      - ./tests/test_keycloak_browser.cjs:/test/test_keycloak_browser.cjs:ro
+      - ${HR_LOCAL_CA_CERT_FILE}:/run/certs/local-root.crt:ro
+    secrets:
+      - browser_user_password
+    networks: [frontend]
+networks:
+  frontend:
+    ipam:
+      config: !reset []
+secrets:
+  browser_user_password:
+    file: ${BROWSER_USER_PASSWORD_FILE:?Set BROWSER_USER_PASSWORD_FILE}

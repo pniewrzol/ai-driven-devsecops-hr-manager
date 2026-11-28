@@ -1,59 +1,154 @@
-# Academic demo: HR SQLite file in the app volume, Auth PostgreSQL in its own container.
-# Copy .env.example to .env before running. Keep that file out of Git.
-services:
-  hr-app:
-    build:
-      context: .
-    image: hr-leave-manager:split-auth
-    restart: unless-stopped
-    user: "10001:10001"
-    read_only: true
-    pids_limit: 256
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    ports:
-      - "127.0.0.1:8080:8080"
-    environment:
-      HR_DATABASE_URL: sqlite:////app/instance/hr_leave.db
-      HR_UPLOAD_DIR: /app/uploads
-      AUTH_DATABASE_URL: postgresql+psycopg://hr_auth:${POSTGRES_PASSWORD:?Copy .env.example to .env}@auth-db:5432/hr_auth
-      HR_COOKIE_SECURE: "${HR_COOKIE_SECURE:-false}"
-    volumes:
-      - hr-instance:/app/instance
-      - hr-uploads:/app/uploads
-    depends_on:
-      auth-db:
-        condition: service_healthy
-    networks:
-      - hr-backend
+x-postgres: &postgres
+  image: hr-postgres:local
+  pull_policy: never
+  build:
+    context: .
+    dockerfile: deploy/postgres.Dockerfile
 
-  auth-db:
-    image: postgres:17-alpine
-    restart: unless-stopped
+services:
+  db:
+    <<: *postgres
     environment:
-      POSTGRES_USER: hr_auth
-      POSTGRES_DB: hr_auth
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
+      POSTGRES_DB: hr
+      POSTGRES_USER: hr_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets:
+      - db_owner_password
+      - db_app_password
     volumes:
-      - auth-db-data:/var/lib/postgresql/data
+      - db_data:/var/lib/postgresql/data
+      - ./deploy/init-database.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    networks: [database]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hr_auth -d hr_auth"]
+      test: ["CMD-SHELL", "pg_isready -U hr_owner -d hr"]
       interval: 5s
       timeout: 3s
       retries: 20
-    # Do not publish 5432 to the host.
+    restart: unless-stopped
+  identity-db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD_FILE: /run/secrets/keycloak_db_password
+    secrets: [keycloak_db_password]
+    volumes: [keycloak_db_data:/var/lib/postgresql/data]
+    networks: [identity_database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  keycloak:
+    image: hr-keycloak:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/keycloak.Dockerfile
+    entrypoint: ["/bin/sh", "/opt/keycloak/bin/local-entrypoint.sh"]
+    command: ["start", "--import-realm"]
+    environment:
+      HR_DOMAIN: ${HR_DOMAIN:?Set HR_DOMAIN}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HOSTNAME: https://${HR_DOMAIN:?Set HR_DOMAIN}/identity
+      KC_HOSTNAME_STRICT: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /identity
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: ${HR_CADDY_IP:-172.30.0.2}
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${HR_KEYCLOAK_ADMIN_USER:-kc-admin}
+    secrets:
+      - keycloak_db_password
+      - keycloak_bootstrap_admin_password
+      - keycloak_api_client_secret
+    volumes:
+      - ./deploy/keycloak-entrypoint.sh:/opt/keycloak/bin/local-entrypoint.sh:ro
+      - ./deploy/keycloak/hr-realm.template.json:/opt/keycloak/data/import-template/hr-realm.template.json:ro
     networks:
-      - hr-backend
-
-volumes:
-  hr-instance:
-  hr-uploads:
-  auth-db-data:
-
+      frontend: {}
+      identity_database:
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    restart: unless-stopped
+  app:
+    image: ${HR_APP_IMAGE:-hr-leave-manager:local}
+    build: .
+    environment:
+      HR_DATABASE_HOST: db
+      HR_DATABASE_NAME: hr
+      HR_DATABASE_USER: hr_app
+      HR_DATABASE_PASSWORD_FILE: /run/secrets/db_app_password
+      HR_IDENTITY_ISSUER: https://${HR_DOMAIN:?Set HR_DOMAIN}/identity/realms/hr
+      HR_IDENTITY_CA_CERT_FILE: /run/certs/local-root.crt
+      HR_KEYCLOAK_API_CLIENT_ID: hr-api
+      HR_KEYCLOAK_API_CLIENT_SECRET_FILE: /run/secrets/keycloak_api_client_secret
+    secrets: [db_app_password, keycloak_api_client_secret]
+    volumes:
+      - uploads:/app/uploads
+      - type: bind
+        source: ${HR_LOCAL_CA_CERT_FILE:-./deploy/local-ca/root.crt}
+        target: /run/certs/local-root.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [frontend, database]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  caddy:
+    image: hr-caddy:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: deploy/caddy.Dockerfile
+    environment:
+      HR_DOMAIN: ${HR_DOMAIN:?Set HR_DOMAIN}
+    ports:
+      - "${HR_HTTP_BIND:-0.0.0.0}:${HR_HTTP_PORT:-80}:80"
+      - "${HR_HTTPS_BIND:-0.0.0.0}:${HR_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      frontend:
+        ipv4_address: ${HR_CADDY_IP:-172.30.0.2}
+        aliases:
+          - ${HR_DOMAIN:?Set HR_DOMAIN}
+    restart: unless-stopped
 networks:
-  hr-backend:
-    driver: bridge
+  frontend:
+    ipam:
+      config:
+        - subnet: ${HR_FRONTEND_SUBNET:-172.30.0.0/24}
+  database:
+    internal: true
+  identity_database:
+    internal: true
+volumes:
+  db_data:
+  keycloak_db_data:
+  uploads:
+  caddy_data:
+  caddy_config:
+secrets:
+  db_owner_password:
+    file: ${HR_DB_OWNER_SECRET_FILE:?Set HR_DB_OWNER_SECRET_FILE}
+  db_app_password:
+    file: ${HR_DB_APP_SECRET_FILE:?Set HR_DB_APP_SECRET_FILE}
+  keycloak_db_password:
+    file: ${HR_KEYCLOAK_DB_SECRET_FILE:?Set HR_KEYCLOAK_DB_SECRET_FILE}
+  keycloak_bootstrap_admin_password:
+    file: ${HR_KEYCLOAK_ADMIN_SECRET_FILE:?Set HR_KEYCLOAK_ADMIN_SECRET_FILE}
+  keycloak_api_client_secret:
+    file: ${HR_KEYCLOAK_API_CLIENT_SECRET_FILE:-./deploy/secrets/keycloak-api-client-secret}

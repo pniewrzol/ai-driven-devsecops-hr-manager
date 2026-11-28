@@ -33,9 +33,14 @@ uploads/*
 !.env.example
 *.pem
 *.key
+deploy/secrets/*
+deploy/local-ca/*
 
 # Editors/OS
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local planning workspace
+.junie/

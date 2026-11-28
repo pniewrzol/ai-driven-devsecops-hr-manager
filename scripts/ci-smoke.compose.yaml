@@ -1,0 +1,11 @@
+services:
+  caddy:
+    volumes:
+      - ./tests/browser-smoke-Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      frontend:
+        ipv4_address: !reset null
+networks:
+  frontend:
+    ipam:
+      config: !reset []

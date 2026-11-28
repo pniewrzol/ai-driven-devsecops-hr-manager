@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, or_, and_
 from sqlalchemy.orm import Session
-from ..auth import require_user, require_csrf
+from ..auth import require_user
 from ..access import ensure_employee_access, ensure_leave_access, require_manager_of, is_admin
 from ..database import get_db
 from ..models import Employee, LeaveRequest, Account
@@ -10,7 +10,7 @@ from ..schemas import LeaveIn, LeaveOut, StatusPatch
 router = APIRouter(prefix="/leaves", tags=["Leave requests"])
 
 @router.post("", response_model=LeaveOut, status_code=201)
-def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account = Depends(require_csrf)):
+def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account = Depends(require_user)):
     ensure_employee_access(db, account, data.employee_id)
     # A manager may submit for self but not impersonate a subordinate.
     if not is_admin(account) and account.employee_id != data.employee_id:
@@ -48,7 +48,7 @@ def get_leave(leave_id: int, db: Session = Depends(get_db), account: Account = D
     return ensure_leave_access(db, account, leave_id)
 
 @router.patch("/{leave_id}/status", response_model=LeaveOut)
-def update_status(leave_id: int, data: StatusPatch, db: Session = Depends(get_db), account: Account = Depends(require_csrf)):
+def update_status(leave_id: int, data: StatusPatch, db: Session = Depends(get_db), account: Account = Depends(require_user)):
     leave = ensure_leave_access(db, account, leave_id)
     require_manager_of(db, account, leave.employee_id)
     if leave.status != "PENDING":

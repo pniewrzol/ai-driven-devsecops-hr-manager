@@ -1,148 +1,273 @@
 #!/usr/bin/env bash
-# Verify the split-store image using disposable PostgreSQL + SQLite volumes.
+# Disposable projects, databases, files and credentials only.
 set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
 image=${1:?Usage: bash scripts/ci-smoke.sh IMAGE}
-prefix="hr-smoke-$(date +%s)-$$"
-container="$prefix-app"
-postgres="$prefix-postgres"
-network="$prefix-net"
-instance="$prefix-instance"
-uploads="$prefix-uploads"
-password="CiDisposableLabPassword2026"
-
+[[ $# == 1 ]]
+id=$(openssl rand -hex 12)
+source_project="hr-smoke-$id-source"
+restore_project="hr-smoke-$id-restore"
+scratch=$(mktemp -d "$root/scripts/ci-smoke.XXXXXXXX")
+umask 077
+stage=initialization
+safe=0
+project=$source_project
+caddy_ip=127.0.0.1
+docker_env=(env -i "PATH=$PATH" "HOME=$HOME")
+for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_TLS_VERIFY DOCKER_CERT_PATH; do
+  if [[ -n ${!name:-} ]]; then docker_env+=("$name=${!name}"); fi
+done
+docker_clean() { "${docker_env[@]}" docker "$@"; }
+compose() {
+  "${docker_env[@]}" \
+    HR_APP_IMAGE="$image" HR_DOMAIN=hr-test.invalid HR_CADDY_IP="$caddy_ip" \
+    HR_HTTP_BIND=127.0.0.1 HR_HTTPS_BIND=127.0.0.1 HR_HTTP_PORT=0 HR_HTTPS_PORT=0 \
+    HR_DB_OWNER_SECRET_FILE="$scratch/owner" HR_DB_APP_SECRET_FILE="$scratch/app" \
+    HR_KEYCLOAK_DB_SECRET_FILE="$scratch/keycloak-db" HR_KEYCLOAK_ADMIN_SECRET_FILE="$scratch/keycloak-admin" \
+    HR_KEYCLOAK_API_CLIENT_SECRET_FILE="$scratch/keycloak-api" HR_LOCAL_CA_CERT_FILE="$scratch/$project.crt" \
+    docker compose --env-file "$scratch/empty.env" --project-name "$project" \
+      -f "$root/compose.yaml" -f "$root/scripts/ci-smoke.compose.yaml" "$@"
+}
 cleanup() {
-  docker rm -f "$container" "$postgres" >/dev/null 2>&1 || true
-  docker volume rm "$instance" "$uploads" >/dev/null 2>&1 || true
-  docker network rm "$network" >/dev/null 2>&1 || true
+  status=$?
+  trap - EXIT
+  if (( status != 0 )); then printf 'Compose smoke failed during %s (exit %s).\n' "$stage" "$status" >&2; fi
+  if (( safe )); then
+    for project in "$source_project" "$restore_project"; do
+      if ! compose config --format json > "$scratch/$project.cleanup.json" || ! validate_config "$scratch/$project.cleanup.json"; then
+        printf 'Refusing cleanup of %s: Compose configuration no longer matches the disposable resources.\n' "$project" >&2
+        status=1
+        continue
+      fi
+      for volume in db_data keycloak_db_data uploads caddy_data caddy_config; do
+        if ! listed=$(docker_clean volume ls -q --filter "name=^${project}_${volume}$"); then
+          printf 'Refusing cleanup of %s: cannot list volumes.\n' "$project" >&2; status=1; continue 2
+        fi
+        if [[ $'\n'$listed$'\n' == *$'\n'"${project}_${volume}"$'\n'* ]]; then
+          if ! labels=$(docker_clean volume inspect "${project}_${volume}" --format '{{index .Labels "com.docker.compose.project"}}:{{index .Labels "com.docker.compose.volume"}}') || [[ $labels != "$project:$volume" ]]; then
+            printf 'Refusing cleanup of %s: cannot verify volume %s labels.\n' "$project" "$volume" >&2
+            status=1
+            continue 2
+          fi
+        fi
+      done
+      if ! compose down -v --remove-orphans; then
+        printf 'Cleanup failed for %s; remove its disposable resources manually.\n' "$project" >&2
+        status=1
+      fi
+    done
+  fi
+  rm -f "$scratch/owner" "$scratch/app" "$scratch/keycloak-db" "$scratch/keycloak-admin" "$scratch/keycloak-api" \
+    "$scratch/empty.env" "$scratch/$source_project.crt" "$scratch/$restore_project.crt" \
+    "$scratch/$source_project.json" "$scratch/$restore_project.json" "$scratch/$source_project.cleanup.json" "$scratch/$restore_project.cleanup.json" \
+    "$scratch/hr.dump" "$scratch/identity.dump" "$scratch/pdf.tar"
+  rmdir "$scratch" || { printf 'Could not remove %s\n' "$scratch" >&2; status=1; }
+  exit "$status"
 }
 trap cleanup EXIT
-
-docker network create "$network" >/dev/null
-docker volume create "$instance" >/dev/null
-docker volume create "$uploads" >/dev/null
-
-docker run -d --name "$postgres" --network "$network" \
-  --network-alias auth-db -e POSTGRES_USER=hr_auth \
-  -e POSTGRES_DB=hr_auth -e "POSTGRES_PASSWORD=$password" \
-  postgres:17-alpine >/dev/null
-
-for _ in {1..40}; do
-  if docker exec "$postgres" pg_isready -U hr_auth -d hr_auth >/dev/null 2>&1; then
-    break
-  fi
-  sleep 1
+trap 'exit 130' INT
+trap 'exit 143' TERM
+validate_config() {
+  python3 -I - "$1" "$project" "$root" "$scratch" <<'PY'
+import json, sys
+from pathlib import Path
+with open(sys.argv[1]) as f:
+    config = json.load(f)
+project, root, scratch = sys.argv[2:]
+expected = {'db_data', 'keycloak_db_data', 'uploads', 'caddy_data', 'caddy_config'}
+assert set(config['volumes']) == expected, 'Unexpected volumes'
+for name, volume in config['volumes'].items():
+    assert volume.get('name') == f'{project}_{name}' and not volume.get('external'), name
+    assert not volume.get('driver_opts') and not volume.get('driver'), name
+mounts = {
+    ('db', '/var/lib/postgresql/data'): 'db_data',
+    ('identity-db', '/var/lib/postgresql/data'): 'keycloak_db_data',
+    ('app', '/app/uploads'): 'uploads',
+    ('caddy', '/data'): 'caddy_data',
+    ('caddy', '/config'): 'caddy_config',
+}
+actual = {(service, mount['target']): mount.get('source')
+          for service, spec in config['services'].items()
+          for mount in spec.get('volumes', []) if mount['type'] == 'volume'}
+assert actual == mounts, f'Unexpected volume mounts: {actual}'
+for (service, target), name in mounts.items():
+    matches = [m for m in config['services'][service]['volumes'] if m['target'] == target]
+    assert len(matches) == 1 and matches[0]['type'] == 'volume' and matches[0]['source'] == name
+binds = {
+    ('db', '/docker-entrypoint-initdb.d/10-init.sql'): Path(root, 'deploy/init-database.sql'),
+    ('keycloak', '/opt/keycloak/bin/local-entrypoint.sh'): Path(root, 'deploy/keycloak-entrypoint.sh'),
+    ('keycloak', '/opt/keycloak/data/import-template/hr-realm.template.json'): Path(root, 'deploy/keycloak/hr-realm.template.json'),
+    ('app', '/run/certs/local-root.crt'): Path(scratch, f'{project}.crt'),
+    ('caddy', '/etc/caddy/Caddyfile'): Path(root, 'tests/browser-smoke-Caddyfile'),
+}
+actual_binds = {(service, mount['target']): Path(mount['source'])
+                for service, spec in config['services'].items()
+                for mount in spec.get('volumes', []) if mount['type'] == 'bind' and mount.get('read_only')}
+assert actual_binds == binds, f'Unexpected bind mounts: {actual_binds}'
+assert sum(len(spec.get('volumes', [])) for spec in config['services'].values()) == len(mounts) + len(binds)
+secrets = {'db_owner_password': 'owner', 'db_app_password': 'app', 'keycloak_db_password': 'keycloak-db',
+           'keycloak_bootstrap_admin_password': 'keycloak-admin', 'keycloak_api_client_secret': 'keycloak-api'}
+assert set(config['secrets']) == set(secrets)
+for name, filename in secrets.items():
+    assert config['secrets'][name].get('file') == str(Path(scratch, filename))
+PY
+}
+for name in owner app keycloak-db keycloak-admin keycloak-api; do
+  openssl rand -hex 32 > "$scratch/$name"
+  chmod 644 "$scratch/$name"
 done
-docker exec "$postgres" pg_isready -U hr_auth -d hr_auth
-
-start() {
-  docker run -d --name "$container" --network "$network" \
-    --publish 127.0.0.1::8080 \
-    --env "AUTH_DATABASE_URL=postgresql+psycopg://hr_auth:$password@auth-db:5432/hr_auth" \
-    --mount "type=volume,src=$instance,dst=/app/instance" \
-    --mount "type=volume,src=$uploads,dst=/app/uploads" \
-    --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-    --cap-drop ALL --security-opt no-new-privileges=true "$image" >/dev/null
-  local port
-  port=$(docker port "$container" 8080/tcp | head -n 1)
-  for _ in {1..40}; do
-    if curl --fail --silent "http://$port/health" >/dev/null; then
-      return 0
+chmod 755 "$scratch"
+: > "$scratch/empty.env"
+for project in "$source_project" "$restore_project"; do
+  : > "$scratch/$project.crt"
+  compose config --format json > "$scratch/$project.json"
+  validate_config "$scratch/$project.json"
+  for volume in db_data keycloak_db_data uploads caddy_data caddy_config; do
+    listed=$(docker_clean volume ls -q --filter "name=^${project}_${volume}$")
+    if [[ $'\n'$listed$'\n' == *$'\n'"${project}_${volume}"$'\n'* ]]; then
+      printf 'Refusing pre-existing volume %s_%s\n' "$project" "$volume" >&2; exit 1
     fi
+  done
+  for kind in container network volume; do
+    case $kind in
+      container) existing=$(docker_clean ps -aq --filter "label=com.docker.compose.project=$project") ;;
+      network) existing=$(docker_clean network ls -q --filter "label=com.docker.compose.project=$project") ;;
+      volume) existing=$(docker_clean volume ls -q --filter "label=com.docker.compose.project=$project") ;;
+    esac
+    [[ -z $existing ]] || { printf 'Refusing pre-existing %s resources for %s\n' "$kind" "$project" >&2; exit 1; }
+  done
+done
+safe=1
+
+start_caddy() {
+  caddy_ip=127.0.0.1
+  compose up -d --no-deps caddy
+  for attempt in {1..60}; do
+    if compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$scratch/$project.crt" >/dev/null 2>&1 && [[ -s $scratch/$project.crt ]]; then break; fi
     sleep 1
   done
-  docker logs "$container"
-  return 1
+  test -s "$scratch/$project.crt"
+  chmod 644 "$scratch/$project.crt"
+  caddy_ip=$(docker_clean inspect -f "{{(index .NetworkSettings.Networks \"${project}_frontend\").IPAddress}}" "$(compose ps -q caddy)")
+  [[ -n $caddy_ip ]]
+}
+wait_keycloak() {
+  compose exec -T keycloak /bin/sh -eu -c '
+    password=$(tr -d "\r\n" < /run/secrets/keycloak_bootstrap_admin_password)
+    for attempt in $(seq 1 90); do
+      if /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080/identity --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$password" >/dev/null 2>&1; then exit 0; fi
+      sleep 2
+    done
+    echo "Keycloak did not become ready" >&2; exit 1
+  '
+}
+check_data() {
+  [[ $(compose exec -T identity-db psql -X -v ON_ERROR_STOP=1 -U keycloak -d keycloak -tAc "SELECT u.id FROM user_entity u JOIN realm r ON r.id=u.realm_id WHERE u.username='ci-fictional' AND r.name='hr'") == "$subject" ]]
+  compose exec -T -e CI_SUBJECT="$subject" app python -c '
+import os
+from pathlib import Path
+from sqlalchemy import text
+from app.database import engine
+from app.keycloak_admin import lookup_identity
+with engine.connect() as conn:
+    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261121_03"
+    row = conn.execute(text("""SELECT a.identity_issuer, a.identity_uid, t.stored_filename
+        FROM accounts a JOIN employees e ON e.id=a.employee_id
+        JOIN leave_requests l ON l.employee_id=e.id JOIN attachments t ON t.leave_id=l.id
+        WHERE a.email = :email AND e.email = :email AND l.leave_type = :kind"""),
+        {"email": "ci@example.test", "kind": "SICK"}).one()
+    assert row == ("https://hr-test.invalid/identity/realms/hr", os.environ["CI_SUBJECT"], "ci-sentinel.pdf")
+    assert conn.execute(text("SELECT has_schema_privilege(\u0027hr_app\u0027, \u0027public\u0027, \u0027CREATE\u0027)")).scalar_one() is False
+assert Path("/app/uploads/ci-sentinel.pdf").read_bytes() == b"%PDF-fictional-ci\n"
+assert lookup_identity(os.environ["CI_SUBJECT"])["username"] == "ci-fictional"
+'
+}
+check_services() {
+  for service in db identity-db keycloak app; do
+    [[ -z $(docker_clean port "$(compose ps -q "$service")") ]] || { printf 'Unexpected published port: %s\n' "$service" >&2; return 1; }
+  done
+  local port
+  port=$(compose port caddy 443)
+  port=${port##*:}
+  curl --noproxy '*' --fail --silent --show-error --cacert "$scratch/$project.crt" \
+    --resolve "hr-test.invalid:$port:127.0.0.1" "https://hr-test.invalid:$port/health" >/dev/null
+  curl --noproxy '*' --fail --silent --show-error --cacert "$scratch/$project.crt" \
+    --resolve "hr-test.invalid:$port:127.0.0.1" "https://hr-test.invalid:$port/identity/realms/hr/.well-known/openid-configuration" >/dev/null
 }
 
-start
-docker exec "$container" python -c '
-import os, sqlite3
+project=$source_project
+stage='source startup and migration'
+start_caddy
+compose up -d --wait db identity-db
+compose run --rm --no-deps -v "$scratch/owner:/run/secrets/migration_password:ro" \
+  -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password app alembic upgrade head
+compose up -d --no-deps keycloak
+compose exec -T keycloak /bin/sh -eu < deploy/keycloak/configure-api-client.sh
+compose exec -T keycloak /opt/keycloak/bin/kcadm.sh create users -r hr -s username=ci-fictional -s enabled=true -s email=ci@example.test >/dev/null
+subject=$(compose exec -T identity-db psql -X -v ON_ERROR_STOP=1 -U keycloak -d keycloak -tAc "SELECT u.id FROM user_entity u JOIN realm r ON r.id=u.realm_id WHERE u.username='ci-fictional' AND r.name='hr'")
+subject_pattern='^[0-9a-fA-F-]{36}$'
+[[ $subject =~ $subject_pattern ]]
+compose exec -T db psql -X -v ON_ERROR_STOP=1 -U hr_owner -d hr -v subject="$subject" <<'SQL'
+INSERT INTO employees (first_name, last_name, email) VALUES ('CI', 'Fictional', 'ci@example.test');
+INSERT INTO accounts (email, identity_issuer, identity_uid, role, employee_id, is_active)
+SELECT email, 'https://hr-test.invalid/identity/realms/hr', :'subject', 'EMPLOYEE', id, true FROM employees WHERE email='ci@example.test';
+INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, status, created_at)
+SELECT id, 'SICK', '2026-01-01', '2026-01-02', 'PENDING', '2026-01-01' FROM employees WHERE email='ci@example.test';
+INSERT INTO attachments (leave_id, original_filename, stored_filename, uploaded_at)
+SELECT id, 'fictional.pdf', 'ci-sentinel.pdf', '2026-01-01' FROM leave_requests WHERE employee_id=(SELECT id FROM employees WHERE email='ci@example.test');
+SQL
+compose up -d --no-deps --wait app
+compose exec -T app python -c '
+import errno, os
 from pathlib import Path
-from sqlalchemy import inspect
-from app.database import engine, auth_engine, AuthSessionLocal
-from app.models import Account
-from app.auth import hash_password
 assert os.getuid() == 10001
-assert Path("/app/instance/hr_leave.db").is_file()
-assert "employees" in inspect(engine).get_table_names()
-assert "accounts" not in inspect(engine).get_table_names()
-assert "accounts" in inspect(auth_engine).get_table_names()
-assert "employees" not in inspect(auth_engine).get_table_names()
-with AuthSessionLocal() as db:
-    db.add(Account(email="smoke@example.test", role="ADMIN",
-        password_hash=hash_password("ci-disposable-strong-password")))
-    db.commit()
-with sqlite3.connect("/app/instance/hr_leave.db") as db:
-    db.execute("CREATE TABLE ci_persistence_probe (value TEXT NOT NULL)")
-    db.execute("INSERT INTO ci_persistence_probe VALUES (?)", ("persistent",))
-for folder in ("instance", "uploads"):
-    Path("/app", folder, "ci-sentinel").write_text("persistent")
+Path("/app/uploads/ci-sentinel.pdf").write_bytes(b"%PDF-fictional-ci\n")
 try:
     Path("/app/app/ci-must-not-write").write_text("unexpected")
-except (PermissionError, OSError):
-    pass
+except OSError as exc:
+    assert exc.errno in (errno.EROFS, errno.EACCES), exc
 else:
     raise AssertionError("Application source must not be writable")
 '
-docker rm -f "$container" >/dev/null
-start
-docker exec "$container" python -c '
-from pathlib import Path
-import sqlite3
-from sqlalchemy import select
-from app.database import AuthSessionLocal
-from app.models import Account
-from app.auth import verify_password
-with sqlite3.connect("/app/instance/hr_leave.db") as db:
-    assert db.execute("SELECT value FROM ci_persistence_probe").fetchone() == ("persistent",)
-with AuthSessionLocal() as db:
-    account = db.scalar(select(Account).where(Account.email == "smoke@example.test"))
-    assert account and verify_password("ci-disposable-strong-password", account.password_hash)
-for folder in ("instance", "uploads"):
-    assert Path("/app", folder, "ci-sentinel").read_text() == "persistent"
-'
-# Run the *destructive* dataset replacement only against disposable CI resources.
-# The real application must be stopped while SQLite is replaced.
-docker rm -f "$container" >/dev/null
-docker run --rm --network "$network" \
-  --env "AUTH_DATABASE_URL=postgresql+psycopg://hr_auth:$password@auth-db:5432/hr_auth" \
-  --mount "type=volume,src=$instance,dst=/app/instance" \
-  --mount "type=volume,src=$uploads,dst=/app/uploads" \
-  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-  --cap-drop ALL --security-opt no-new-privileges=true "$image" \
-  python -m scripts.reset_demo_dataset \
-    --confirm REPLACE_DEMO_DATA --postgres-backup-confirmed
+check_services
+check_data
 
-start
-docker exec "$container" python -c '
-import sqlite3
-from pathlib import Path
-from sqlalchemy import select, func
-from app.auth import verify_password
-from app.database import SessionLocal, AuthSessionLocal
-from app.models import Account, Employee, LeaveRequest, Attachment
-with SessionLocal() as db:
-    assert db.scalar(select(func.count()).select_from(Employee)) == 18
-    assert db.scalar(select(func.count()).select_from(LeaveRequest)) == 81
-    documents = db.scalars(select(Attachment)).all()
-    assert len(documents) == 30
-    for doc in documents:
-        assert (Path("/app/uploads") / doc.stored_filename).is_file()
-with AuthSessionLocal() as db:
-    assert db.scalar(select(func.count()).select_from(Account)) == 19
-    admin = db.scalar(select(Account).where(Account.email == "admin@example.test"))
-    assert admin is not None and verify_password("Demo-HR-2026!ChangeMe", admin.password_hash)
-with sqlite3.connect("/app/instance/hr_leave.db") as db:
-    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    assert db.execute("SELECT name FROM sqlite_master WHERE name = ?", ("accounts",)).fetchone() is None
-assert list(Path("/app/instance/demo-backups").glob("*/hr_leave.db"))
-'
-# Liveness stays available while readiness fails closed if PostgreSQL disappears.
-port=$(docker port "$container" 8080/tcp | head -n 1)
-curl --fail --silent "http://$port/ready" >/dev/null
-docker stop -t 2 "$postgres" >/dev/null
-status=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$port/ready")
-test "$status" = 503 || { echo "Expected /ready 503 on Auth DB outage, got $status"; exit 1; }
-curl --fail --silent "http://$port/health" >/dev/null
-echo 'Smoke PASS: split stores, persistence, fresh 18/19/81/30 demo dataset and backups.'
+stage='recreate source databases and services'
+compose stop app keycloak
+compose up -d --no-deps --force-recreate --wait db identity-db
+compose up -d --no-deps keycloak
+wait_keycloak
+compose up -d --no-deps --wait app
+check_services
+check_data
 
+stage='quiesced matched backup'
+compose stop app keycloak
+compose exec -T db pg_dump -U hr_owner -d hr -Fc > "$scratch/hr.dump"
+compose exec -T identity-db pg_dump -U keycloak -d keycloak -Fc > "$scratch/identity.dump"
+compose run -T --rm --no-deps app tar -cf - -C /app/uploads ci-sentinel.pdf > "$scratch/pdf.tar"
+test -s "$scratch/hr.dump" && test -s "$scratch/identity.dump" && test -s "$scratch/pdf.tar"
+
+stage='isolated restore'
+project=$restore_project
+start_caddy
+compose up -d --wait db identity-db
+compose exec -T db pg_restore --exit-on-error --clean --if-exists -U hr_owner -d hr < "$scratch/hr.dump"
+compose exec -T identity-db pg_restore --exit-on-error --clean --if-exists -U keycloak -d keycloak < "$scratch/identity.dump"
+compose run -T --rm --no-deps app tar -xf - -C /app/uploads < "$scratch/pdf.tar"
+compose up -d --no-deps keycloak
+wait_keycloak
+compose up -d --no-deps --wait app
+check_services
+check_data
+stage='secret-free logs'
+for project in "$source_project" "$restore_project"; do
+  logs=$(compose logs --no-color)
+  for name in owner app keycloak-db keycloak-admin keycloak-api; do
+    secret=$(<"$scratch/$name")
+    [[ $logs != *"$secret"* ]] || { echo 'Credentials leaked into container logs' >&2; exit 1; }
+  done
+done
+stage=complete
+echo 'Compose smoke passed: private ports, restricted runtime, both databases and linked PDF persistence and isolated matched restore.'

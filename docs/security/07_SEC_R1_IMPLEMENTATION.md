@@ -1,4 +1,6 @@
 # SEC-R1 — Uwierzytelnianie i CSRF (etap pośredni)
+> Archiwalny opis SEC-R1; nie jest instrukcją dla obecnej wersji. Zobacz główny README.
+
 
 ## Zakres
 - Nowe tabele `accounts` i `login_sessions`, bez usuwania istniejących rekordów.
@@ -17,7 +19,7 @@
 1. Kopia zapasowa `instance/hr_leave.db` oraz `uploads/` przed aktualizacją.
 2. Instalacja zależności z `requirements-dev.txt` w `.venv` (nie w `.venv-security`).
 3. `python create-account.py admin@example.test --role ADMIN`, bez hasła w argumentach polecenia.
-4. `./start-project.sh` i `http://127.0.0.1:8001/portal`.
+4. Historyczny skrypt startowy usunięto; aktualny sposób uruchomienia opisuje główny README.
 5. `python -m pytest -q tests/test_security_r1.py` — testy nowej funkcji.
 
 ## Uwaga o testach Fazy 1

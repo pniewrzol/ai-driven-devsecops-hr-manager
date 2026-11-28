@@ -29,7 +29,7 @@
 | pip-audit | 0 zgłoszonych CVE (16 zależności) | 0 zgłoszonych CVE (16 zależności) | Ocena badanych wersji zależności |
 | pytest | Bazowe testy podatności przechodziły, potwierdzając niebezpieczne zachowanie | **15 passed** | Testy nowej wersji weryfikują blokady i funkcjonalność |
 
-Źródła liczb: `Phases/phase2-audit-deliverable/docs/security/evidence/pytest-baseline.txt`, `TEST_RESULTS_SEC_R2_R3.txt`, `docs/security/evidence/baseline/`, `docs/security/evidence/after/`.
+Źródła liczb: `Phases/phase2-audit-deliverable/docs/security/evidence/pytest-baseline.txt`, `docs/security/evidence/baseline/`, `docs/security/evidence/after/`.
 
 **Nie należy liczyć „6 wykryć SAST”**: sześć ustaleń pochodzi z przeglądu kodu i testów. Brak zgłoszeń automatycznych nie oznacza braku podatności.
 
