@@ -48,7 +48,7 @@ jobs:
           node --check app/web/leave-ui.js
           node --check app/web/admin-ui.js
       - name: Run portal, theme, validation and administration tests
-        run: node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs
+        run: node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs tests/test_calendar_ui.cjs
 
   security:
     name: Source and dependency security gate
