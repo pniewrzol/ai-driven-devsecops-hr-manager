@@ -15,9 +15,10 @@ Generator tworzy użytkowników w realmie Keycloak `hr` i przypisuje ich UUID do
 
 Tylko w **nowym, odizolowanym środowisku testowym** z pustą bazą HR, pustym realm `hr` i pustym katalogiem PDF. Skrypt ma kontrolę wstępną i powinien odmówić działania na niepustych danych.
 
-Najpierw uruchamiamy infrastrukturę i wykonujemy migracje dla pustej bazy zgodnie z [instrukcją operatora](PHASE3_OPS.md). Potem:
+Najpierw uruchamiamy infrastrukturę i wykonujemy migracje dla pustej bazy zgodnie z [instrukcją operatora](PHASE3_OPS.md). Polecenia uruchamiamy **z katalogu głównego repozytorium**, po sprawdzeniu, że jest to osobny projekt testowy. Skrypt wymaga nazwy `hr-calendar-test`. Potem:
 
 ```bash
+export COMPOSE_PROJECT_NAME=hr-calendar-test
 python scripts/provision-demo.py --check
 ```
 
