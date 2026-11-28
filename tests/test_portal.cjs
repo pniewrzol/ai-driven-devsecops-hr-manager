@@ -16,6 +16,7 @@ function portal(settings = {}) {
   let auth;
   let tokenNumber = 0;
   const flags = {};
+  class ElementField { constructor(){this.value='';this.classList={toggle() {}};} addEventListener(){} setCustomValidity(){} setAttribute(){} removeAttribute(){} reportValidity(){} }
   class Element {
     constructor(id) {
       this.id = id;
@@ -27,13 +28,14 @@ function portal(settings = {}) {
       this.value = '';
       this.files = [];
       this.open = false;
-      this.classList = {toggle() {}};
-      this.elements = {leave_type: {value: 'VACATION', addEventListener() {}}};
+      this.classList = {toggle() {},add() {},remove() {}};
+      this.elements = {leave_type: {value: 'VACATION', addEventListener() {}},start_date:new ElementField(),end_date:new ElementField()};
     }
     addEventListener(type, fn) { this.listeners[type] = fn; }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     querySelector() { return new Element(); }
+    setCustomValidity() {} setAttribute() {} removeAttribute() {} reportValidity() {}
     reset() { this.resetCalled = true; }
     showModal() { this.open = true; }
     close() { this.open = false; }
@@ -41,6 +43,7 @@ function portal(settings = {}) {
     async trigger(type) { return this.listeners[type]({preventDefault() {}, target: this}); }
   }
   const document = {
+    documentElement: {dataset: {}, style: {}},
     getElementById(id) { if (!elements.has(id)) elements.set(id, new Element(id)); return elements.get(id); },
     createElement() { return new Element(); },
     createTextNode(value) { return value; },
@@ -54,6 +57,9 @@ function portal(settings = {}) {
     location: {origin: 'https://hr.example.test', assign(url) { if (flags.failNavigation) throw Error('navigation failed'); navigations.push(url); }},
     open() { const popup = {location: {replace(url) { popup.url = url; }}, close() { popup.closed = true; }}; popups.push(popup); return popup; },
     setTimeout(fn) { timers.push(fn); },
+    matchMedia() { return {matches: false, addEventListener() {}}; },
+    localStorage: {getItem() {return null;}, setItem() {}},
+    confirm() {return true;},
   };
   class FormDataMock {
     constructor(form) { this.form = form; }
@@ -89,6 +95,7 @@ function portal(settings = {}) {
   const context = vm.createContext({
     document, window, URL: URLMock, Headers, Blob, FormData: FormDataMock, Keycloak,
     createLeaveUI: () => ({setScope() {}, async loadLeavePage() {}, async loadApprovalPage() {}, async loadCalendar() {}}),
+    createAdminUI: () => ({async refresh() {}}),
   });
   Object.defineProperty(context, 'fetch', {get: () => window.fetch});
   const source = fs.readFileSync('app/web/app.js', 'utf8').replace(/^import[\s\S]*?;\s*/gm, '');
