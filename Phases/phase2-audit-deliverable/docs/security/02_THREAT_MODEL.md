@@ -1,6 +1,8 @@
 # Faza 2 — model zagrożeń (STRIDE)
 
-## Diagram przepływu danych — stan obecny
+**Archiwalny model STRIDE podatnego prototypu Fazy 1/2.** Nagłówek „stan obecny” w pierwotnym materiale odnosił się do ówczesnego prototypu, nie do aktualnego systemu Keycloak. Bieżący model: [STRIDE dla Keycloak i PostgreSQL](../../../../docs/security/THREAT_MODEL_KEYCLOAK.md).
+
+## Diagram przepływu danych — stan w chwili audytu
 
 ```mermaid
 flowchart TD
