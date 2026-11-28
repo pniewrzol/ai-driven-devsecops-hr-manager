@@ -34,6 +34,10 @@ test('Calendar colors distinguish approved vacation, sick leave, other and pendi
 test('Calendar mixed tile is shown when multiple active event types or statuses coexist', () => {
   const event = (leave_type, status) => ({leave_type, status});
   assert.equal(calendarEventClass([event('SICK','APPROVED'),event('VACATION','APPROVED')]), 'has-mixed');
+  assert.equal(calendarEventClass([event('VACATION','PENDING'),event('SICK','PENDING')]), 'has-mixed');
+  assert.equal(calendarEventClass([event('VACATION','PENDING'),event('OTHER','PENDING')]), 'has-mixed');
+  assert.equal(calendarEventClass([event('VACATION','PENDING'),event('VACATION','PENDING')]), 'has-pending');
+  assert.equal(calendarEventClass([event('SICK','APPROVED'),event('SICK','APPROVED')]), 'has-approved-sick');
   assert.equal(calendarEventClass([event('SICK','APPROVED'),event('SICK','PENDING')]), 'has-mixed');
   assert.equal(calendarEventClass([event('VACATION','APPROVED'),event('VACATION','APPROVED')]), 'has-approved-vacation');
   assert.equal(calendarEventClass([event('SICK','REJECTED'),event('VACATION','PENDING')]), 'has-pending');
