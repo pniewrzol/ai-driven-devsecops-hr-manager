@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
-from .leave_calendar import working_days_by_year
+from .leave_calendar import days_off, working_days_by_year
 from .models import LeaveEntitlement, LeaveRequest
 
 DEFAULT_DEMO_LIMIT = 26
@@ -24,8 +24,12 @@ def usage(db: Session, employee_id: int, year: int) -> dict:
         LeaveRequest.start_date <= last,
         LeaveRequest.end_date >= first,
     )).all()
+    # Pobieramy dni wolne raz na rok, a nie osobno dla każdego wniosku.
+    holidays = days_off(db, first, last) if leaves else {}
     for leave in leaves:
-        count = working_days_by_year(db, max(first, leave.start_date), min(last, leave.end_date)).get(year, 0)
+        count = working_days_by_year(
+            db, max(first, leave.start_date), min(last, leave.end_date), holidays=holidays
+        ).get(year, 0)
         if leave.status == "APPROVED":
             approved += count
         else:
