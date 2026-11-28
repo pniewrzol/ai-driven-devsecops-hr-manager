@@ -8,11 +8,10 @@
 !migrations/**
 !create-account.py
 !scripts/
-!scripts/migrate_sqlite_to_postgres.py
+!scripts/demo_people.py
+!scripts/seed_hr_postgres_demo.py
 !app/
 !app/**
-!scripts/
-!seed_demo.py
 
 **/__pycache__/
 **/*.py[cod]
