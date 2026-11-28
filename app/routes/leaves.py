@@ -21,9 +21,11 @@ def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account 
         raise HTTPException(403, "Cannot submit requests on behalf of another employee")
     if (data.end_date - data.start_date).days > 366:
         raise HTTPException(422, "Wniosek nie może obejmować więcej niż 367 dni kalendarzowych.")
-    # Serialize conflicting vacation reservations for a single employee on PostgreSQL.
-    if data.leave_type.value == "VACATION":
-        db.execute(select(Employee.id).where(Employee.id == data.employee_id).with_for_update()).first()
+    # Serialize every request type for this employee: remote work cannot race
+    # with a holiday or another type of absence.
+    db.execute(select(Employee.id).where(Employee.id == data.employee_id).with_for_update()).first()
+    if data.leave_type.value == "REMOTE_WORK" and not working_days(db, data.start_date, data.end_date):
+        raise HTTPException(422, "Praca zdalna musi obejmować przynajmniej jeden dzień roboczy.")
     conflict = db.scalar(select(LeaveRequest).where(
         LeaveRequest.employee_id == data.employee_id,
         LeaveRequest.status != "REJECTED",
@@ -60,7 +62,7 @@ def search_leaves(
     employee_id: int | None = None,
     approval_only: bool = False,
     status: Literal["PENDING", "APPROVED", "REJECTED", "FINAL"] | None = None,
-    leave_type: Literal["VACATION", "SICK", "OTHER"] | None = None,
+    leave_type: Literal["VACATION", "SICK", "OTHER", "REMOTE_WORK"] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
     name: str | None = Query(None, max_length=100),
