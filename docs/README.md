@@ -2,6 +2,13 @@
 
 Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-Driven DevSecOps. Część plików powstała podczas wcześniejszych faz, kiedy system miał inną architekturę. Zostawiliśmy je jako dowód wykonanej pracy, a nie aktualne instrukcje instalacji.
 
+## Standard nazw plików
+
+- Dokumenty i diagramy: **angielskie nazwy**, małe litery, wyrazy rozdzielone myślnikami (`kebab-case`), np. `keycloak-threat-model.md`.
+- Pliki indeksowe zachowują `README.md`; pliki wymagane przez Docker, Python, Alembic i GitHub Actions zachowują konwencje swoich narzędzi (`Dockerfile`, `test_*.py`, `*.yml`).
+- Polskie pozostają **treści dokumentów**, nazwy katalogów i plików są techniczne i angielskie.
+- Dawne nazwy i lokalizacje są nadal odtwarzalne z historii Git, ale bieżące linki prowadzą do nowych ścieżek.
+
 ## Aktualna wersja
 
 | Dokument | Zawartość |
@@ -32,4 +39,4 @@ Skrypty `scripts/migrate_auth_db.py` i `scripts/reset_demo_dataset.py` były prz
 
 ## Czego jeszcze brakuje
 
-Aplikacja działa lokalnie i ma CI/CD. Końcowe testy E2E i manualne są [zaplanowane](acceptance-test-plan.md), ale nie wolno uznawać ich za zaliczone bez dowodów. **Wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
+Aplikacja działa lokalnie i ma CI/CD. Izolowany test Keycloak/Chromium przeszedł w [GitHub Actions PR #24](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46157138433). Testy manualne pozostają [do wykonania](acceptance-test-plan.md); nie wolno uznawać ich za zaliczone bez dowodów. **Wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
