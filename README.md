@@ -35,39 +35,39 @@ Potrzebne są Docker z Compose, Git i OpenSSL. Polecenia wykonujemy w katalogu r
 
 ### 1. Przygotowanie
 
-\`\`\`bash
+```bash
 git switch main
 git pull --ff-only origin main
 cp -n .env.example .env
-\`\`\`
+```
 
-Jeżeli plik \`.env\` już istnieje, **nie nadpisujemy go**. Porównujemy go z \`.env.example\`. Dla lokalnego demo używamy domeny \`hr.localhost\` i nasłuchu na \`127.0.0.1\`.
+Jeżeli plik `.env` już istnieje, **nie nadpisujemy go**. Porównujemy go z `.env.example`. Dla lokalnego demo używamy domeny `hr.localhost` i nasłuchu na `127.0.0.1`.
 
 ### 2. Uruchomienie usług
 
-\`\`\`bash
+```bash
 sh scripts/local-compose-up.sh
 docker compose ps
-\`\`\`
+```
 
-Skrypt przygotowuje potrzebne lokalne sekrety, certyfikat Caddy i usługi. Przy pierwszym uruchomieniu trzeba zaufać **własnemu** certyfikatowi z \`deploy/local-ca/root.crt\`. Nie wyłączamy weryfikacji TLS.
+Skrypt przygotowuje potrzebne lokalne sekrety, certyfikat Caddy i usługi. Przy pierwszym uruchomieniu trzeba zaufać **własnemu** certyfikatowi z `deploy/local-ca/root.crt`. Nie wyłączamy weryfikacji TLS.
 
 ### 3. Tabele bazy — tylko nowa instalacja
 
 **Tego kroku nie wykonujemy automatycznie na działającej bazie.** Najpierw sprawdzamy obecną wersję migracji:
 
-\`\`\`bash
+```bash
 docker compose exec app python -m alembic current
-\`\`\`
+```
 
-Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](docs/ops/PHASE3_OPS.md), używając konta właściciela bazy i pliku sekretu. Obecna wersja schematu powinna być na rewizji \`20261127_04\`. Przed zmianami istniejących danych robimy kopię zapasową.
+Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](docs/ops/PHASE3_OPS.md), używając konta właściciela bazy i pliku sekretu. Obecna wersja schematu powinna być na rewizji `20261127_04`. Przed zmianami istniejących danych robimy kopię zapasową.
 
 ### 4. Logowanie
 
 - Portal: **https://hr.localhost/portal**
 - Panel administracyjny Keycloak: **https://hr.localhost/identity/admin/**
-- Administrator techniczny Keycloak działa w realmie \`master\`. Jego nazwa to domyślnie \`kc-admin\`, a hasło startowe znajduje się lokalnie w \`deploy/secrets/keycloak-bootstrap-admin-password\`. Nie publikujemy go w repozytorium.
-- Użytkownicy portalu są w realmie \`hr\` i muszą mieć konto powiązane z odpowiednim rekordem HR.
+- Administrator techniczny Keycloak działa w realmie `master`. Jego nazwa to domyślnie `kc-admin`, a hasło startowe znajduje się lokalnie w `deploy/secrets/keycloak-bootstrap-admin-password`. Nie publikujemy go w repozytorium.
+- Użytkownicy portalu są w realmie `hr` i muszą mieć konto powiązane z odpowiednim rekordem HR.
 
 Instrukcja zakładania i wiązania kont: [panel HR i Keycloak](docs/ops/RESTORED_UI_KEYCLOAK_PL.md). Dane demonstracyjne: [opis generatora](docs/ops/DEMO_KEYCLOAK_POSTGRES_PL.md).
 
@@ -75,7 +75,7 @@ Instrukcja zakładania i wiązania kont: [panel HR i Keycloak](docs/ops/RESTORED
 
 Najpierw sprawdzamy zmiany Git i stan bazy. Polecenia poniżej dotyczą istniejącej instalacji z poprawnie wykonanymi migracjami:
 
-\`\`\`bash
+```bash
 git status
 git pull --ff-only origin main
 export COMPOSE_PROJECT_NAME=hr-calendar-test
@@ -85,9 +85,9 @@ docker compose build app
 docker compose up -d --no-deps app
 docker compose ps
 docker compose logs --tail=80 app
-\`\`\`
+```
 
-\`COMPOSE_PROJECT_NAME=hr-calendar-test\` stosujemy tylko wtedy, gdy jest to nazwa **naszego** działającego projektu testowego. Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy \`docker compose down -v\` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
+`COMPOSE_PROJECT_NAME=hr-calendar-test` stosujemy tylko wtedy, gdy jest to nazwa **naszego** działającego projektu testowego. Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy `docker compose down -v` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
 
 ## Testy i bezpieczeństwo
 
