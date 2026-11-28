@@ -1,4 +1,4 @@
-"""Configuration for a LOCAL-ONLY, deliberately insecure classroom MVP."""
+"""Configuration for the local HR demo with Keycloak and PostgreSQL."""
 import os
 from pathlib import Path
 from sqlalchemy.engine import URL
