@@ -344,3 +344,65 @@ def test_database_password_file_handles_special_characters_without_conflicting_u
     monkeypatch.setenv("HR_DATABASE_URL", "sqlite:///unused.db")
     with pytest.raises(RuntimeError, match="not both"):
         configured_database_url()
+
+
+
+def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch):
+    """Dwa równoczesne żądania nie mogą zakończyć tego samego PENDING dwa razy."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+
+    from app.models import Account, Employee, LeaveRequest
+    from app.routes import leaves as leave_routes
+    from app.schemas import StatusPatch
+
+    with Session(postgres_engine) as db:
+        manager = Employee(first_name="Test", last_name="Manager", email="manager-race@example.test")
+        worker = Employee(first_name="Test", last_name="Worker", email="worker-race@example.test")
+        db.add_all((manager, worker))
+        db.flush()
+        account = Account(email=manager.email, role="MANAGER", employee_id=manager.id,
+                          identity_issuer="https://identity.example.test/realms/hr",
+                          identity_uid="manager-race")
+        db.add(account)
+        db.flush()
+        worker.manager_account_id = account.id
+        leave = LeaveRequest(employee_id=worker.id, leave_type="SICK",
+                             start_date=date(2027, 7, 1), end_date=date(2027, 7, 2),
+                             status="PENDING")
+        db.add(leave)
+        db.flush()
+        account_id, leave_id = account.id, leave.id
+        db.commit()
+
+    ready = Barrier(2, timeout=15)
+    original_require_manager = leave_routes.require_manager_of
+
+    def synchronize_after_initial_read(db, account, employee_id):
+        original_require_manager(db, account, employee_id)
+        # Oba wątki zdążyły już odczytać stare PENDING przed blokadą.
+        ready.wait()
+
+    monkeypatch.setattr(leave_routes, "require_manager_of", synchronize_after_initial_read)
+
+    def decide(status):
+        with Session(postgres_engine) as db:
+            actor = db.get(Account, account_id)
+            try:
+                leave_routes.update_status(leave_id, StatusPatch(status=status), db, actor)
+                return 200
+            except HTTPException as exc:
+                db.rollback()
+                return exc.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(decide, "APPROVED")
+        second = pool.submit(decide, "REJECTED")
+        results = sorted([first.result(timeout=20), second.result(timeout=20)])
+
+    assert results == [200, 409]
+    with Session(postgres_engine) as db:
+        assert db.get(LeaveRequest, leave_id).status in {"APPROVED", "REJECTED"}
