@@ -1,7 +1,7 @@
 # Keep builder and runtime on the same glibc-based Wolfi and Python versions.
 FROM cgr.dev/chainguard/wolfi-base@sha256:1f6b749929164c3d9e7cad0289254f39b2ba51e1dddaeb0fa57532ea03f2db31 AS base
 
-# Use maintained packages, including SQLite fixes unavailable in Debian stable.
+# Use maintained Python runtime and OS packages.
 RUN apk upgrade --no-cache \
     && apk add --no-cache python-3.12 'sqlite-libs>=3.54.1' ca-certificates-bundle
 
@@ -43,7 +43,6 @@ COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
 COPY alembic.ini ./alembic.ini
 COPY migrations/ ./migrations/
-COPY scripts/migrate_sqlite_to_postgres.py ./scripts/migrate_sqlite_to_postgres.py
 COPY scripts/demo_people.py ./scripts/demo_people.py
 COPY scripts/seed_hr_postgres_demo.py ./scripts/seed_hr_postgres_demo.py
 COPY create-account.py ./create-account.py
