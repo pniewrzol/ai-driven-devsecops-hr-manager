@@ -32,6 +32,73 @@ const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'In
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
 const documentUrls=new Set();
+const translations={
+ 'Invalid credentials':'Nieprawidłowy adres e-mail lub hasło.',
+ 'Authentication required':'Zaloguj się, aby kontynuować.',
+ 'Session missing or expired':'Sesja wygasła. Zaloguj się ponownie.',
+ 'CSRF verification failed':'Nieprawidłowy token sesji. Odśwież stronę.',
+ 'Invalid request origin':'Niedozwolone pochodzenie żądania.',
+ 'Administrator permission required':'Operacja dostępna tylko administratorowi.',
+ 'Manager permission required':'Operacja dostępna tylko właściwemu managerowi.',
+ 'Employee not found':'Nie znaleziono pracownika lub nie masz do niego dostępu.',
+ 'Leave request not found':'Nie znaleziono wniosku lub nie masz do niego dostępu.',
+ 'Attachment not found':'Nie znaleziono załącznika lub nie masz do niego dostępu.',
+ 'Account already exists':'Konto o tym adresie e-mail już istnieje.',
+ 'Employee already linked to account':'Ten pracownik ma już konto logowania.',
+ 'Employee record required':'Wybierz istniejącego pracownika dla tego konta.',
+ 'Manager account required':'Wybierz aktywne konto o roli manager.',
+ 'Status already final':'Decyzja została już zakończona i nie można jej zmienić.',
+ 'Overlapping leave dates':'Terminy wniosku nakładają się na istniejący wniosek.',
+ 'Employee email already exists':'Pracownik o tym adresie e-mail już istnieje.',
+ 'Only PDF files accepted':'Można przesyłać wyłącznie pliki PDF.',
+ 'PDF exceeds 5 MiB':'Plik PDF przekracza 5 MiB.',
+ 'Invalid or unsupported PDF content':'Nieprawidłowa lub niedozwolona zawartość PDF.',
+ 'Cannot submit requests on behalf of another employee':'Nie możesz składać wniosku za innego pracownika.',
+ 'Cannot upload for another employee':'Nie możesz dodawać załącznika dla innego pracownika.',
+ 'Cannot modify finalized leave':'Nie można modyfikować zakończonego wniosku.',
+ 'PDF attachments are allowed only for sick leaves':'Załączniki PDF są dozwolone tylko do zwolnień lekarskich.',
+ 'Cannot remove another employee\'s attachment':'Nie możesz usuwać załączników innego pracownika.',
+ 'Attachment file unavailable':'Plik załącznika jest niedostępny.',
+ 'Invalid role':'Nieprawidłowa rola konta.',
+ 'Endpoint removed':'Ten adres nie jest już dostępny.'
+};
+function translateError(message){if(translations[message])return translations[message];if(message.includes('end_date must be on or after start_date'))return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';if(message.startsWith('Value error,'))return 'Nieprawidłowe dane formularza.';return message;}
+const mutating=new Set(['POST','PUT','PATCH','DELETE']);
+// Browser-native constraint-validation messages follow the browser locale,
+// which may be English even when the portal uses Polish.
+function polishFieldValidation(field){
+  const getMessage=()=>{
+    if(field.validity.valueMissing)return 'To pole jest wymagane.';
+    if(field.validity.typeMismatch && field.type==='email')return 'Wpisz poprawny adres e-mail (np. anna@example.test).';
+    if(field.validity.tooShort)return `Wpisz co najmniej ${field.minLength} znaków.`;
+    if(field.validity.tooLong)return `Maksymalna długość to ${field.maxLength} znaków.`;
+    if(field.validity.patternMismatch)return 'Wpisana wartość ma nieprawidłowy format.';
+    if(field.validity.rangeUnderflow)return 'Wartość jest zbyt mała.';
+    if(field.validity.rangeOverflow)return 'Wartość jest zbyt duża.';
+    if(field.validity.stepMismatch)return 'Wpisz dozwoloną wartość.';
+    if(field.validity.badInput)return 'Wpisz poprawną wartość.';
+    return '';
+  };
+  field.addEventListener('invalid',()=>{
+    // Preserve a custom cross-field error (e.g. end date before start).
+    if(!field.validity.customError){
+      const message=getMessage();if(message)field.setCustomValidity(message);
+    }
+    field.classList.add('field-invalid');
+    field.setAttribute('aria-invalid','true');
+  });
+  const reset=()=>{
+    // Date-range validity is recalculated by validateDates after this handler.
+    field.setCustomValidity('');
+    field.classList.remove('field-invalid');
+    field.removeAttribute('aria-invalid');
+  };
+  field.addEventListener('input',reset);
+  field.addEventListener('change',reset);
+}
+document.querySelectorAll('input, select, textarea').forEach(polishFieldValidation);
+
+
 function notice(s,error=false){if(!account)return;const el=$('feedback');el.hidden=false;el.textContent=s;el.classList.toggle('error',error);}
 function clearPortal(message=''){
  sessionGeneration++;
@@ -68,7 +135,7 @@ async function authorizedFetch(url,options={}){
  const headers=new Headers(options.headers||{});headers.set('Authorization',`Bearer ${identityAuth.token}`);
  const response=await fetch(target.href,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(generation!==sessionGeneration)throw Error('Session ended');
- if(!response.ok){let data={};try{data=await response.json();}catch{}if(generation!==sessionGeneration)throw Error('Session ended');const message=typeof data.detail==='string'?data.detail:`Błąd HTTP ${response.status}`;if(response.status===401){await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');throw Error('Authentication expired');}if((response.status===403&&message==='No active HR account is linked to this identity')||(response.status===503&&message==='Identity verification is temporarily unavailable'))await signOutLocally(message);throw Error(message);}
+ if(!response.ok){let data={};try{data=await response.json();}catch{}if(generation!==sessionGeneration)throw Error('Session ended');const detail=Array.isArray(data.detail)?data.detail.map(x=>String(x.msg||'')).join('; '):data.detail;const message=translateError(typeof detail==='string'?detail:`Błąd HTTP ${response.status}`);if(response.status===401){await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');throw Error('Authentication expired');}if((response.status===403&&message==='No active HR account is linked to this identity')||(response.status===503&&message==='Identity verification is temporarily unavailable'))await signOutLocally(message);throw Error(message);}
  return response;
 }
 async function api(url,options={}){
@@ -110,7 +177,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
  for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):(account?.role==='EMPLOYEE'?`#${leave.id}`:`#${leave.id} · ${employeeName(leave.employee_id)}`));cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.append(button('Szczegóły',()=>detail(leave)));
  if(approvals){if(leave.status==='PENDING'){actions.append(button('Zatwierdź',()=>decide(leave,'APPROVED')));actions.append(button('Odrzuć',()=>decide(leave,'REJECTED')));}}
- else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[])actions.append(button('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
+ else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){actions.append(button('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Usuń PDF',async()=>{if(!window.confirm('Usunąć fikcyjny PDF '+a.original_filename+'?'))return;try{await api('/attachments/'+a.id,{method:'DELETE'});await refresh();notice('Usunięto PDF.');}catch(e){notice(e.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
 const adminUI=createAdminUI({api,notice,employeeName,getEmployees:()=>employees,onChange:()=>refresh()});
@@ -155,14 +222,49 @@ async function decide(leave,status){try{await api(`/leaves/${leave.id}/status`,{
 $('employeeSelect').addEventListener('change',async e=>{currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
 $('addEmployee').addEventListener('click',()=>$('employeeDialog').showModal());$('cancelEmployee').addEventListener('click',()=>$('employeeDialog').close());
 $('employeeForm').addEventListener('submit',async e=>{e.preventDefault();try{const employee=await api('/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});$('employeeDialog').close();e.target.reset();currentEmployee=String(employee.id);await refresh();notice('Dodano pracownika. Konto logowania utwórz przez API administratora.');}catch(err){notice(err.message,true);}});
+const dateForm=$('leaveForm'),dateFrom=dateForm.elements.start_date,dateTo=dateForm.elements.end_date;
+function validateDates(){
+ const wrong=Boolean(dateFrom.value&&dateTo.value&&dateTo.value<dateFrom.value);
+ const message='Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';
+ dateTo.setCustomValidity(wrong?message:'');
+ $('leaveDateError').hidden=!wrong;$('leaveDateError').textContent=wrong?message:'';
+ dateTo.classList.toggle('field-invalid',wrong);
+ if(wrong)dateTo.setAttribute('aria-invalid','true');else dateTo.removeAttribute('aria-invalid');
+ return !wrong;
+}
+[dateFrom,dateTo].forEach(field=>{field.addEventListener('input',validateDates);field.addEventListener('change',validateDates);});
 function updateSickPdfField(){const sick=$('leaveForm').elements.leave_type.value==='SICK';$('newSickPdf').hidden=!sick;if(!sick)$('newSickPdfFile').value='';}
 $('leaveForm').elements.leave_type.addEventListener('change',updateSickPdfField);
 updateSickPdfField();
 async function uploadPdf(leaveId,file){if(file.size>5*1024*1024)throw Error('PDF przekracza 5 MiB.');const body=new FormData();body.append('file',file);return api(`/leaves/${leaveId}/attachments`,{method:'POST',body});}
+async function uploadMany(leaveId,files){let count=0;const errors=[];for(const file of Array.from(files)){try{await uploadPdf(leaveId,file);count++;}catch(e){if(!account)throw e;errors.push(`${file.name}: ${e.message}`);}}return {count,errors};}
 $('cancelExistingPdf').addEventListener('click',()=>$('existingPdfDialog').close());
-$('existingPdfForm').addEventListener('submit',async e=>{e.preventDefault();const file=$('existingPdfFile').files[0];const leaveId=Number(e.target.dataset.leaveId);if(!file||!leaveId)return;try{await uploadPdf(leaveId,file);$('existingPdfDialog').close();e.target.reset();await refresh();notice(`Dodano PDF do istniejącego zwolnienia #${leaveId}.`);}catch(err){notice(err.message,true);$('existingPdfDialog').close();}});
-$('leaveForm').addEventListener('submit',async e=>{e.preventDefault();const generation=sessionGeneration,form=e.target;const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;const chosenFile=$('newSickPdfFile').files[0];payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}if(chosenFile&&chosenFile.size>5*1024*1024){notice('PDF przekracza 5 MiB.',true);return;}try{const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(generation!==sessionGeneration)return;latestLeaveId=result.id;const sick=result.leave_type==='SICK';let uploadError=null;if(sick&&chosenFile){try{await uploadPdf(result.id,chosenFile);}catch(err){uploadError=err;}}if(generation!==sessionGeneration)return;$('uploadAfter').hidden=!sick||(!uploadError&&Boolean(chosenFile));$('createdLeaveId').textContent=`#${result.id}`;form.reset();updateSickPdfField();await refresh();notice(uploadError?`Wniosek #${result.id} zapisano, ale nie udało się dodać PDF: ${uploadError.message}. Możesz spróbować ponownie poniżej.`:sick?(chosenFile?'Zapisano zwolnienie i PDF.':'Zapisano zwolnienie. PDF można dodać teraz lub później.'):'Wniosek został zapisany.',Boolean(uploadError));}catch(err){notice(err.message,true);}});
-$('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const file=$('uploadFile').files[0];if(!file){notice('Wybierz PDF.',true);return;}try{await uploadPdf(latestLeaveId,file);e.target.reset();await refresh();notice('Zapisano załącznik PDF.');}catch(err){notice(err.message,true);}});
+$('existingPdfForm').addEventListener('submit',async e=>{e.preventDefault();const files=Array.from($('existingPdfFile').files),leaveId=Number(e.target.dataset.leaveId);if(!files.length||!leaveId)return;try{const result=await uploadMany(leaveId,files);if(!account)return;$('existingPdfDialog').close();e.target.reset();await refresh();notice(result.errors.length?'Dodano '+result.count+' PDF. Błędy: '+result.errors.join('; '):'Dodano '+result.count+' PDF.',Boolean(result.errors.length));}catch(err){if(account)notice(err.message,true);}});
+$('leaveForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!validateDates()){dateTo.reportValidity();return;}
+ const generation=sessionGeneration,form=e.target;
+ const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;
+ const files=Array.from($('newSickPdfFile').files);
+ payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;
+ if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}
+ if(files.some(f=>f.size>5*1024*1024)){notice('Jeden z PDF-ów przekracza 5 MiB.',true);return;}
+ try{
+  const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(generation!==sessionGeneration)return;
+  latestLeaveId=result.id;
+  const sick=result.leave_type==='SICK';
+  let outcome={count:0,errors:[]};
+  if(sick&&files.length)outcome=await uploadMany(result.id,files);
+  if(generation!==sessionGeneration)return;
+  $('uploadAfter').hidden=!sick||(files.length>0&&outcome.errors.length===0);
+  $('createdLeaveId').textContent='#'+result.id;
+  form.reset();updateSickPdfField();validateDates();
+  await refresh();
+  notice(outcome.errors.length?'Wniosek #'+result.id+' zapisano, dodano '+outcome.count+' PDF. Błędy: '+outcome.errors.join('; '):
+    sick?'Zapisano zwolnienie. Dodano '+outcome.count+' PDF.':'Wniosek został zapisany.',outcome.errors.length>0);
+ }catch(err){if(generation===sessionGeneration)notice(err.message,true);}
+});
+$('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const files=Array.from($('uploadFile').files);if(!files.length){notice('Wybierz PDF.',true);return;}try{const r=await uploadMany(latestLeaveId,files);if(!account)return;e.target.reset();await refresh();notice(r.errors.length?'Dodano '+r.count+' PDF. Błędy: '+r.errors.join('; '):'Zapisano '+r.count+' PDF.',r.errors.length>0);}catch(err){if(account)notice(err.message,true);}});
 async function loggedIn(data){account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
