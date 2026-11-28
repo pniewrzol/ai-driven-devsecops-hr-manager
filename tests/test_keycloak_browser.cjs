@@ -114,7 +114,7 @@ async function main() {
   await page.locator('#leaveForm [name=end_date]').fill('2030-01-03');
   await page.locator('#newSickPdfFile').setInputFiles({ name: 'fictional.pdf', mimeType: 'application/pdf', buffer: pdf });
   await page.locator('#leaveForm button[type=submit]').click();
-  await page.locator('#feedback').getByText('Zapisano zwolnienie i PDF.').waitFor({ timeout: 30000 });
+  await page.locator('#feedback').filter({ hasText: 'Zapisano zwolnienie. Dodano 1 PDF.' }).waitFor({ state: 'visible', timeout: 30000 });
   assert(responses.some(response => response.request().method() === 'POST' && /\/leaves\/\d+\/attachments$/.test(new URL(response.url()).pathname) && response.status() === 201 && /^Bearer /.test(response.request().headers().authorization || '')), 'Authenticated PDF upload failed');
 
   stage = 'authenticated PDF viewing';
