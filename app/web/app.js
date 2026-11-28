@@ -100,6 +100,7 @@ document.querySelectorAll('input, select, textarea').forEach(polishFieldValidati
 
 function notice(s,error=false){if(!account)return;const el=$('feedback');el.hidden=false;el.textContent=s;el.classList.toggle('error',error);}
 function clearPortal(message=''){
+ $('authLoading').hidden=true;
  sessionGeneration++;
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
@@ -264,7 +265,7 @@ $('leaveForm').addEventListener('submit',async e=>{
  }catch(err){if(generation===sessionGeneration)notice(err.message,true);}
 });
 $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const files=Array.from($('uploadFile').files);if(!files.length){notice('Wybierz PDF.',true);return;}try{const r=await uploadMany(latestLeaveId,files);if(!account)return;e.target.reset();await refresh();notice(r.errors.length?'Dodano '+r.count+' PDF. Błędy: '+r.errors.join('; '):'Zapisano '+r.count+' PDF.',r.errors.length>0);}catch(err){if(account)notice(err.message,true);}});
-async function loggedIn(data){account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');
@@ -281,9 +282,13 @@ async function setupIdentity(){
   return nativeFetch(input,target.href===tokenEndpoint?{...options,redirect:'error'}:options);
  };
  identityAuth=new Keycloak({url:`${parsed.origin}${match[1]}`,realm:match[2],clientId});
- const authenticated=await identityAuth.init({flow:'standard',pkceMethod:'S256',checkLoginIframe:false,redirectUri:`${window.location.origin}/portal`});
+ const authenticated=await identityAuth.init({flow:'standard',pkceMethod:'S256',onLoad:'check-sso',checkLoginIframe:false,redirectUri:`${window.location.origin}/portal`});
+ // The Keycloak adapter checks its SSO session through OIDC on every page load.
+ // Tokens remain in memory; no token or password is placed in localStorage.
+ $('authLoading').hidden=true;
  $('loginSubmit').disabled=false;
  if(authenticated){try{await loggedIn(await api('/auth/me'));}catch(error){await signOutLocally(error.message);}}
+ else $('loginScreen').hidden=false;
 }
 identityReady=setupIdentity().catch(async()=>{$('loginSubmit').disabled=true;await signOutLocally('Nie można rozpocząć logowania. Spróbuj ponownie później.');});
 $('loginForm').addEventListener('submit',async e=>{
