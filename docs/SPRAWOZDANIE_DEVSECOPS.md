@@ -51,9 +51,9 @@ W GitHub Actions automatycznie wykonujemy:
 4. Skanowanie Trivy i test kontenerowy.
 5. Publikację obrazu do GHCR po odpowiednim pushu do `main`.
 
-Na potrzeby aktualnej oceny sprawdziliśmy przebiegi CI powiązane z integracją PR #18: oba miały status **success**. To dowód działania testów i budowania w CI, ale nie dowód uruchomienia portalu w chmurze.
+Przed kolejnymi testami potwierdziliśmy pełny zielony przebieg GitHub Actions dla PR #22 (workflow run [46154651871](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46154651871)): testy aplikacji, kontrole źródeł i zależności oraz obrazów i kontenerów zakończyły się sukcesem. W PR-ach #19–#22 uporządkowaliśmy dokumentację, przywróciliśmy diagram README, zmniejszyliśmy liczbę odczytów dni wolnych oraz poprawiliśmy blokowanie równoczesnych decyzji. To wynik **tego konkretnego PR**, nie potwierdzenie późniejszej ręcznej akceptacji ani działania w chmurze. Wyniki nowej serii testów i aktualnego SHA zostaną dopisane dopiero po zakończeniu weryfikacji.
 
-Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/PHASE3_OPS.md).
+Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/PHASE3_OPS.md). Aktualny [model zagrożeń STRIDE](security/THREAT_MODEL_KEYCLOAK.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
 
 ## 5. Co działa w końcowej wersji
 
@@ -67,7 +67,9 @@ Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lo
 
 ## 6. Co zostało do zrobienia
 
-**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji.
+Przed końcowym podpisaniem sprawozdania wykonamy [testy funkcjonalne i bezpieczeństwa](TESTY_AKCEPTACYJNE.md): automatyczne (w tym odrębny Keycloak/Chromium) oraz manualne dla ról EMPLOYEE, MANAGER i ADMIN. **Nie wpisujemy wyniku PASS dla testów jeszcze niewykonanych.** Po sprawdzeniu dowodów i ewentualnych poprawkach uzupełnimy ostateczny stan testów.
+
+**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](ops/DEPLOYMENT_OPTION_PROXMOX_CLOUDFLARE.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
 
 Pozostałe ograniczenia:
 - Sprawdzanie PDF jest podstawowe; nie ma pełnego skanowania AV/CDR.
