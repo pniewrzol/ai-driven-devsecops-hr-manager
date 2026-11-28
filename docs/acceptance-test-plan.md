@@ -5,7 +5,7 @@
 ## Środowiska
 
 - **CI / automatyczne** — osobne PostgreSQL, pytest, Node, Semgrep, pip-audit, Trivy i kontenerowy smoke-test, z wynikami przypiętymi do SHA commita.
-- **Test E2E** — izolowany projekt Compose przygotowany przez `tests/keycloak-browser-smoke.sh`; script **sam tworzy i usuwa tylko swój losowo nazwany projekt i jego testowe wolumeny**. Nigdy nie uruchamiać go na produkcyjnym Compose ani nie przekazywać mu katalogu z realnymi danymi.
+- **Test E2E** — izolowany projekt Compose przygotowany przez `tests/keycloak-browser-smoke.sh`; skrypt **sam tworzy i usuwa tylko swój losowo nazwany projekt i jego testowe wolumeny**. Nigdy nie uruchamiać go na produkcyjnym Compose ani nie przekazywać mu katalogu z realnymi danymi.
 - **Manualne** — istniejące środowisko lokalne `https://hr.localhost/portal`, tylko fikcyjne konta; przed testami zmieniającymi dane przygotować backup albo osobną instalację.
 
 ## Automatyczne — plan i dowody
@@ -13,7 +13,7 @@
 | ID | Zakres | Polecenie / zadanie | Oczekiwany wynik | Wynik |
 | --- | --- | --- | --- | --- |
 | A01 | Funkcjonalne API i RBAC | `python -m pytest -q` na izolowanym środowisku testowym | Wszystkie testy PASS; PostgreSQL dostępny dla testów integracyjnych | DO POTWIERDZENIA |
-| A02 | Interfejs JS | `node --test tests/test_portal.cjs tests/theme.test.cjs tests/ui_validation.test.cjs tests/test_admin_ui.cjs` | Wszystkie PASS | DO POTWIERDZENIA |
+| A02 | Interfejs JS | `node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs` | Wszystkie PASS | DO POTWIERDZENIA |
 | A03 | SAST i zależności | GitHub Actions: Semgrep, pip-audit | Brak błędów blokujących | DO POTWIERDZENIA |
 | A04 | Obrazy i kontenery | GitHub Actions: Trivy i `scripts/ci-smoke.sh` | PASS, raporty i smoke na jednorazowych danych | DO POTWIERDZENIA |
 | A05 | OIDC/Keycloak/Chromium | `bash tests/keycloak-browser-smoke.sh` w odizolowanym środowisku Docker | Przepływ PKCE, test TLS, API, logowanie i cofnięcie dostępu PASS | DO POTWIERDZENIA |
