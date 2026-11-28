@@ -12,8 +12,6 @@
 !app/
 !app/**
 !scripts/
-!scripts/migrate_auth_db.py
-!scripts/reset_demo_dataset.py
 !seed_demo.py
 
 **/__pycache__/

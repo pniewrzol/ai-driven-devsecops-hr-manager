@@ -107,7 +107,7 @@ def test_portal_and_static_assets_available(setup):
     c,_=setup
     assert c.get('/portal').status_code==200
     assert c.get('/portal/static/app.js').status_code==200
-    assert c.get('/health').json()['phase']=='SEC-R2/R3'
+    assert c.get('/health').json()['phase']=='DEV/SEC/OPS'
 
 def test_pdf_disposition_and_no_sniff(setup,login,pdf):
     c,ids=setup;login(c,'alice@example.test')

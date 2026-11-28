@@ -63,7 +63,7 @@ sh scripts/local-compose-up.sh
 docker compose ps
 ```
 
-Skrypt przygotowuje potrzebne lokalne sekrety, certyfikat Caddy i usługi. Przy pierwszym uruchomieniu trzeba zaufać **własnemu** certyfikatowi z `deploy/local-ca/root.crt`. Nie wyłączamy weryfikacji TLS.
+Skrypt przygotowuje potrzebne lokalne sekrety, certyfikat Caddy i usługi. Przy pierwszym uruchomieniu trzeba zaufać **własnemu** certyfikatowi z `deploy/local-ca/root.crt`. Nie wyłączamy weryfikacji TLS. Dla nowej instalacji przed użyciem portalu wykonujemy migracje nowej bazy, tworzymy konto Keycloak i wiążemy je z kontem HR. Sam start kontenerów nie tworzy wszystkich danych kadrowych.
 
 ### 3. Tabele bazy — tylko nowa instalacja
 
@@ -103,6 +103,8 @@ docker compose logs --tail=80 app
 `COMPOSE_PROJECT_NAME=hr-calendar-test` stosujemy tylko wtedy, gdy jest to nazwa **naszego** działającego projektu testowego. Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy `docker compose down -v` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
 
 ## Testy i bezpieczeństwo
+
+Metadane `/health` i Swagger opisują bieżącą wersję DevSecOps. `/health` jest testem działania procesu, a nie pełną kontrolą gotowości bazy i Keycloak.
 
 W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Skrypt testu logowania w przeglądarce jest także dostępny, ale nie jest częścią głównego workflow.
 

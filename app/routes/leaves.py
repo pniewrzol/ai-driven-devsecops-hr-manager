@@ -136,11 +136,18 @@ def get_leave(leave_id: int, db: Session = Depends(get_db), account: Account = D
 def update_status(leave_id: int, data: StatusPatch, db: Session = Depends(get_db), account: Account = Depends(require_user)):
     leave = ensure_leave_access(db, account, leave_id)
     require_manager_of(db, account, leave.employee_id)
+    # Jeden porządek blokad dla decyzji i tworzenia urlopów: pracownik, potem wniosek.
+    # Odświeżamy status spod blokady, aby równoczesne żądania nie zatwierdziły
+    # dwukrotnie tej samej wersji PENDING.
+    db.execute(select(Employee.id).where(Employee.id == leave.employee_id).with_for_update()).first()
+    leave = db.scalar(
+        select(LeaveRequest).where(LeaveRequest.id == leave_id)
+        .with_for_update().execution_options(populate_existing=True)
+    )
     if leave.status != "PENDING":
         raise HTTPException(409, "Status already final")
-    # Recheck the limit while holding the employee row lock during approval.
+    # Sprawdzamy pozostały limit po zablokowaniu pracownika.
     if data.status.value == "APPROVED" and leave.leave_type == "VACATION":
-        db.execute(select(Employee.id).where(Employee.id == leave.employee_id).with_for_update()).first()
         for year in range(leave.start_date.year, leave.end_date.year + 1):
             current = usage(db, leave.employee_id, year)
             if current["available_days"] < 0:

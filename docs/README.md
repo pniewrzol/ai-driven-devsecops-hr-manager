@@ -23,6 +23,8 @@ Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-D
 - `docs/ops/FRESH_DEMO_DATA.md`, `SPLIT_DATABASES.md`, `REVIEW_2026-11-18.md`, `DEVSECOPS_AUDIT_2026-11-18.md` — wcześniejsza Faza 3, gdy wykorzystywano SQLite HR i osobny PostgreSQL do logowania.
 - `docs/ops/evidence/` — zachowane wyniki skanów z określonych dni. Nie świadczą o stanie dzisiejszych obrazów.
 
+Skrypty `scripts/migrate_auth_db.py` i `scripts/reset_demo_dataset.py` były przygotowane dla starej architektury. Usunęliśmy je z bieżącego drzewa projektu, ponieważ nie działają z aktualnym Keycloak. Ich historyczne wersje są dostępne w historii Git; nie należy ich uruchamiać na obecnych bazach.
+
 **Obecnie** logowaniem zajmuje się Keycloak, baza HR działa w PostgreSQL, a Keycloak ma drugą bazę PostgreSQL. Historyczne wyniki testów i skanów pozostają wynikami historycznymi. Nie zastępujemy ich nowymi liczbami.
 
 ## Czego jeszcze brakuje
