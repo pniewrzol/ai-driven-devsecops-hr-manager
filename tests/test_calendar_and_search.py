@@ -112,3 +112,40 @@ def test_absent_authorization_and_cross_year_counting(setup, login):
     bal2027 = c.get("/calendar/balance", params={"employee_id": alice, "year": 2027}).json()
     assert bal2026["pending_days"] == 2
     assert bal2027["pending_days"] == 1
+
+
+def test_balance_queries_custom_days_off_once_for_multiple_leaves(setup):
+    """Przy kilku wnioskach za jeden rok kalendarz pobieramy tylko raz."""
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+    from app.leave_balances import usage
+    from app.models import LeaveRequest
+
+    client, ids = setup
+    engine = client.app.state.test_engine
+    employee_id = ids["alice@example.test"]
+    with Session(engine) as db:
+        db.add_all([
+            LeaveRequest(
+                employee_id=employee_id, leave_type="VACATION",
+                start_date=date(2027, 7, day), end_date=date(2027, 7, day),
+                status="PENDING",
+            )
+            for day in (5, 6, 7)
+        ])
+        db.commit()
+
+    queries = []
+    def count_days_off(conn, cursor, statement, parameters, context, executemany):
+        if "FROM extra_days_off" in statement:
+            queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count_days_off)
+    try:
+        with Session(engine) as db:
+            balance = usage(db, employee_id, 2027)
+    finally:
+        event.remove(engine, "before_cursor_execute", count_days_off)
+    assert balance["pending_days"] == 3
+    assert balance["available_days"] == 23
+    assert len(queries) == 1

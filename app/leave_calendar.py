@@ -53,10 +53,17 @@ def days_off(db: Session, start: date, end: date) -> dict[date, str]:
         holidays[day.day] = day.description
     return holidays
 
-def working_days_by_year(db: Session, start: date, end: date) -> dict[int, int]:
+def working_days_by_year(
+    db: Session,
+    start: date,
+    end: date,
+    *,
+    holidays: dict[date, str] | None = None,
+) -> dict[int, int]:
     if start > end:
         raise ValueError("Data końcowa jest wcześniejsza od początkowej.")
-    holidays = days_off(db, start, end)
+    if holidays is None:
+        holidays = days_off(db, start, end)
     counts: dict[int, int] = {}
     day = start
     while day <= end:
