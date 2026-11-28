@@ -17,11 +17,11 @@ Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-D
 
 ## Materiały historyczne — nie stosować jako instrukcji obecnego systemu
 
-- \`Phases/Phase1/\` — pierwszy działający, celowo podatny prototyp FastAPI/SQLite.
-- \`Phases/phase2-audit-deliverable/\` — audyt i model STRIDE przygotowane dla prototypu.
-- \`docs/security/06_AUTOMATED_BASELINE_RESULTS.md\`, \`07_SEC_R1_IMPLEMENTATION.md\`, \`PHASE2_FINAL_REPORT.md\`, \`AI_RED_TEAM_METHODOLOGY.md\`, \`VULNERABILITIES_BEFORE_AFTER.md\` — wyniki, dowody i opis zmian w Fazie 2.
-- \`docs/ops/FRESH_DEMO_DATA.md\`, \`SPLIT_DATABASES.md\`, \`REVIEW_2026-11-18.md\`, \`DEVSECOPS_AUDIT_2026-11-18.md\` — wcześniejsza Faza 3, gdy wykorzystywano SQLite HR i osobny PostgreSQL do logowania.
-- \`docs/ops/evidence/\` — zachowane wyniki skanów z określonych dni. Nie świadczą o stanie dzisiejszych obrazów.
+- `Phases/Phase1/` — pierwszy działający, celowo podatny prototyp FastAPI/SQLite.
+- `Phases/phase2-audit-deliverable/` — audyt i model STRIDE przygotowane dla prototypu.
+- `docs/security/06_AUTOMATED_BASELINE_RESULTS.md`, `07_SEC_R1_IMPLEMENTATION.md`, `PHASE2_FINAL_REPORT.md`, `AI_RED_TEAM_METHODOLOGY.md`, `VULNERABILITIES_BEFORE_AFTER.md` — wyniki, dowody i opis zmian w Fazie 2.
+- `docs/ops/FRESH_DEMO_DATA.md`, `SPLIT_DATABASES.md`, `REVIEW_2026-11-18.md`, `DEVSECOPS_AUDIT_2026-11-18.md` — wcześniejsza Faza 3, gdy wykorzystywano SQLite HR i osobny PostgreSQL do logowania.
+- `docs/ops/evidence/` — zachowane wyniki skanów z określonych dni. Nie świadczą o stanie dzisiejszych obrazów.
 
 **Obecnie** logowaniem zajmuje się Keycloak, baza HR działa w PostgreSQL, a Keycloak ma drugą bazę PostgreSQL. Historyczne wyniki testów i skanów pozostają wynikami historycznymi. Nie zastępujemy ich nowymi liczbami.
 
