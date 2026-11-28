@@ -14,6 +14,9 @@ Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-D
 | [Konta HR](ops/RESTORED_UI_KEYCLOAK_PL.md) | Różnica między administracją w Keycloak a rolami HR |
 | [Dane demo](ops/DEMO_KEYCLOAK_POSTGRES_PL.md) | Tworzenie fikcyjnych danych wyłącznie w nowym środowisku testowym |
 | [Bezpieczeństwo obrazów](security/image-scan-remediation.md) | Historia skanów i aktualny sposób weryfikacji |
+| [Aktualny model zagrożeń](security/THREAT_MODEL_KEYCLOAK.md) | STRIDE dla Keycloak, Caddy, dwóch PostgreSQL i PDF |
+| [Plan testów](TESTY_AKCEPTACYJNE.md) | Testy automatyczne i manualne, kryteria akceptacji i miejsce na wyniki |
+| [Proxmox + Cloudflare — propozycja](ops/DEPLOYMENT_OPTION_PROXMOX_CLOUDFLARE.md) | Niewdrożony wariant przyszłej publikacji aplikacji |
 
 ## Materiały historyczne — nie stosować jako instrukcji obecnego systemu
 
@@ -29,4 +32,4 @@ Skrypty `scripts/migrate_auth_db.py` i `scripts/reset_demo_dataset.py` były prz
 
 ## Czego jeszcze brakuje
 
-Aplikacja działa lokalnie i ma CI/CD, lecz **wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
+Aplikacja działa lokalnie i ma CI/CD. Końcowe testy E2E i manualne są [zaplanowane](TESTY_AKCEPTACYJNE.md), ale nie wolno uznawać ich za zaliczone bez dowodów. **Wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
