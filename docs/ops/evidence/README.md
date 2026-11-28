@@ -1,5 +1,8 @@
 # Archived local verification evidence — 14 November 2026
 
+> **Materiały historyczne.** Pliki w tym katalogu pokazują wyniki lokalnych testów z 14.11.2026, a nie bieżący stan kodu ani wdrożenie chmurowe. Obecne uruchomienia CI należy sprawdzać w GitHub Actions.
+
+
 These files come from local validation, not GitHub Actions or a cloud deployment.
 
 | File | Meaning |
