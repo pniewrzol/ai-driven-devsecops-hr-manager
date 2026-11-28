@@ -152,7 +152,10 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 .calendar-day.has-mixed{background:repeating-linear-gradient(135deg,#d9e8fc 0 16px,#f2dffc 16px 32px);border-color:#b99ccc;color:#44365f}
 .calendar-day:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed):hover{filter:brightness(.96)}
 /* Holidays remain visible when a day contains an approved or pending request. */
-.calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){border-left:5px solid #c23e49}
+/* Holidays take precedence over request colors. Request counts stay visible. */
+.calendar-day.is-dayoff{background:#ffdedf;border-color:#e899a0;color:#7a1f2c}
+.calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){background:#ffdedf;border-color:#e899a0;color:#7a1f2c}
+.calendar-day .calendar-holiday-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-weight:650;line-height:1.35;overflow-wrap:normal;word-break:normal;hyphens:auto}
 .calendar-day .calendar-indicator{color:inherit}
 .calendar-day.is-selected{outline:2px solid #296dba}
 .calendar-details{margin-top:16px;padding:15px;border:1px solid #e0e8f1;background:#f9fbfe;border-radius:9px;font-size:13px}
@@ -179,6 +182,8 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 :root[data-theme="dark"] .calendar-day.has-approved-other{background:#203f66;border-color:#6391c9;color:#d9ecff}
 :root[data-theme="dark"] .calendar-day.has-pending{background:#563d19;border-color:#ae8549;color:#fff0c5}
 :root[data-theme="dark"] .calendar-day.has-mixed{background:repeating-linear-gradient(135deg,#293b58 0 16px,#493153 16px 32px);border-color:#9978ac;color:#f4e3fb}
+:root[data-theme="dark"] .calendar-day.is-dayoff,
+:root[data-theme="dark"] .calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){background:#55232d;border-color:#ae606b;color:#ffe1e6}
 :root[data-theme="dark"] .calendar-day .calendar-indicator{color:inherit}
 :root[data-theme="dark"] .calendar-details{background:#222d3b;border-color:#475b72}
 :root[data-theme="dark"] .calendar-balance{background:#233b50;border-color:#79b9f1}
