@@ -12,6 +12,11 @@ function calendarEventClass(events){
  const kind=[...kinds][0];
  return kind==='pending'?'has-pending':kind==='VACATION'?'has-approved-vacation':kind==='SICK'?'has-approved-sick':'has-approved-other';
 }
+function holidayTileLabel(name){
+ if(name==='Wigilia Bożego Narodzenia')return 'Wigilia';
+ if(name==='Drugi dzień Bożego Narodzenia')return 'Drugi dzień świąt';
+ return name;
+}
 export function createLeaveUI(deps) {
  const el = id => document.getElementById(id);
  const {api, notice, render, getAccount, getEmployees, getCurrentEmployee, dateText} = deps;
@@ -164,7 +169,11 @@ export function createLeaveUI(deps) {
      const eventClass=calendarEventClass(events);
      if(eventClass)button.classList.add(eventClass);
      if(selectedDay===dateString)button.classList.add('is-selected');
-     if(dayOff)button.append(node('span',dayOff.name,'calendar-indicator'));
+     if(dayOff){
+       const holiday=node('span',holidayTileLabel(dayOff.name),'calendar-indicator calendar-holiday-name');
+       holiday.title=dayOff.name;
+       button.append(holiday);
+     }
      if(events.length)button.append(node('span',requestCountLabel(events.length),'calendar-indicator'));
      button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+requestCountLabel(events.length)+' widocznych');
      button.addEventListener('click',async()=>{
