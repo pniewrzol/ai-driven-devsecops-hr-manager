@@ -1,0 +1,26 @@
+name: Isolated Keycloak browser E2E
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keycloak-browser-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-e2e:
+    name: Keycloak, TLS, OIDC and Chromium (disposable Docker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Confirm Docker Compose is available
+        run: docker compose version
+      - name: Run isolated Keycloak and Chromium security smoke
+        run: bash tests/keycloak-browser-smoke.sh
