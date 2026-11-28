@@ -199,3 +199,43 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 :root[data-theme="dark"] .history-hint{color:#abbdd0}
 :root[data-theme="dark"] .date-error{color:#ffb5a8}
 @media(max-width:850px){.topright{flex-wrap:wrap;justify-content:flex-end}.theme-toggle{white-space:nowrap}#employeeSelect{max-width:180px}}
+
+
+/* PR #28: remote work and planned team availability. */
+.calendar-day.has-approved-remote{background:#d9ecff;border-color:#82b5e5;color:#164b78}
+:root[data-theme="dark"] .calendar-day.has-approved-remote{background:#213e61;border-color:#5f92cc;color:#d9ebff}
+.calendar-day.is-dayoff.has-approved-remote{background:#ffdedf;border-color:#e899a0;color:#7a1f2c}
+:root[data-theme="dark"] .calendar-day.is-dayoff.has-approved-remote{background:#55232d;border-color:#ae606b;color:#ffe1e6}
+.calendar-legend span{display:inline-flex;align-items:center;gap:5px}
+.legend-swatch{display:inline-block;width:12px;height:12px;flex-shrink:0;border-radius:4px;border:1px solid #0002}
+.legend-vacation{background:#64ba88}
+.legend-sick{background:#9e72c4}
+.legend-remote{background:#579ddc}
+.legend-pending{background:#f1bf48}
+.legend-mixed{background:repeating-linear-gradient(135deg,#d9e8fc 0 4px,#cd9fe7 4px 8px)}
+.legend-dayoff{background:#e56973}
+:root[data-theme="dark"] .legend-mixed{background:repeating-linear-gradient(135deg,#293b58 0 4px,#704c82 4px 8px)}
+.team-controls{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.team-controls label{display:flex;flex-direction:column;gap:5px;color:#42546b;font-size:13px;font-weight:600}
+.team-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.team-summary-item{padding:14px;border:1px solid #dfe7ef;background:#f7f9fc;border-radius:9px}
+.team-summary-item strong{display:block;font-size:24px}
+.team-summary-item span{font-size:12px;color:#63758a}
+.team-availability-note{font-size:12px;color:#687b90;margin:10px 0}
+.team-status{display:inline-block;border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600}
+.team-status.ON_SITE_PLANNED{background:#e0f3e7;color:#235f3e}
+.team-status.REMOTE_PLANNED{background:#dcecff;color:#1c5285}
+.team-status.ABSENT_VACATION{background:#e9e9fc;color:#42458a}
+.team-status.ABSENT_SICK{background:#f1e2fa;color:#673b7f}
+.team-status.ABSENT_OTHER{background:#ffedd5;color:#824c21}
+.team-status.DAY_OFF{background:#ffe5e5;color:#92333d}
+:root[data-theme="dark"] .team-controls label{color:#c8d3e2}
+:root[data-theme="dark"] .team-summary-item{background:#263342;border-color:#465a70}
+:root[data-theme="dark"] .team-summary-item span,:root[data-theme="dark"] .team-availability-note{color:#becde0}
+:root[data-theme="dark"] .team-status.ON_SITE_PLANNED{background:#204632;color:#c5f7d8}
+:root[data-theme="dark"] .team-status.REMOTE_PLANNED{background:#203e61;color:#c5e1ff}
+:root[data-theme="dark"] .team-status.ABSENT_VACATION{background:#33366b;color:#e3e3ff}
+:root[data-theme="dark"] .team-status.ABSENT_SICK{background:#4b315e;color:#f0d7ff}
+:root[data-theme="dark"] .team-status.ABSENT_OTHER{background:#4b381d;color:#ffe2ae}
+:root[data-theme="dark"] .team-status.DAY_OFF{background:#582b34;color:#ffd9df}
+@media(max-width:600px){.team-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
