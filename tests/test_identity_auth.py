@@ -95,7 +95,7 @@ def test_unconfigured_identity_provider_returns_503(setup, monkeypatch):
 
 def test_admin_can_create_account_only_for_verified_keycloak_subject(setup, login, monkeypatch):
     client, _ = setup
-    provider = Mock()
+    provider = Mock(return_value={"id": "new-subject", "enabled": True, "email": "new@example.test"})
     monkeypatch.setattr("app.routes.management.IDENTITY_ISSUER", TEST_IDENTITY_ISSUER)
     monkeypatch.setattr("app.routes.management.lookup_identity", provider)
     login(client, "admin@example.test")
@@ -165,7 +165,7 @@ def test_operator_bootstrap_and_reviewed_existing_account_link(monkeypatch):
 def test_admin_can_link_existing_account_without_changing_hr_permissions(setup, login, monkeypatch):
     client, _ = setup
     monkeypatch.setattr("app.routes.management.IDENTITY_ISSUER", TEST_IDENTITY_ISSUER)
-    provider = Mock()
+    provider = Mock(return_value={"id": "reviewed-subject", "enabled": True, "email": "unlinked@example.test"})
     monkeypatch.setattr("app.routes.management.lookup_identity", provider)
     with Session(client.app.state.test_engine) as db:
         account = Account(email="unlinked@example.test", role="MANAGER", employee_id=None, is_active=True)

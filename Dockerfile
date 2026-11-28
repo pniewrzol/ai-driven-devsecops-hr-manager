@@ -44,6 +44,8 @@ COPY app/ ./app/
 COPY alembic.ini ./alembic.ini
 COPY migrations/ ./migrations/
 COPY scripts/migrate_sqlite_to_postgres.py ./scripts/migrate_sqlite_to_postgres.py
+COPY scripts/demo_people.py ./scripts/demo_people.py
+COPY scripts/seed_hr_postgres_demo.py ./scripts/seed_hr_postgres_demo.py
 COPY create-account.py ./create-account.py
 
 # Run the application with the restricted account created above.

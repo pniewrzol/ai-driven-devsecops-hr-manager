@@ -122,7 +122,7 @@ def test_pdf_disposition_and_no_sniff(setup,login,pdf):
 def test_manager_assignment_and_account_linked_to_identity(setup, login, monkeypatch):
     client, ids = setup
     monkeypatch.setattr('app.routes.management.IDENTITY_ISSUER', 'https://identity.example.test/realms/hr')
-    monkeypatch.setattr('app.routes.management.lookup_identity', lambda subject: None)
+    monkeypatch.setattr('app.routes.management.lookup_identity', lambda subject: {'id': subject, 'enabled': True, 'email': 'new-person@example.test'})
     login(client, 'admin@example.test')
     employee = client.post('/employees', json={
         'first_name': 'Nowa', 'last_name': 'Osoba', 'email': 'new-person@example.test'

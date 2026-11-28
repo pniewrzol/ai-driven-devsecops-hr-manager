@@ -171,7 +171,7 @@ from sqlalchemy import text
 from app.database import engine
 from app.keycloak_admin import lookup_identity
 with engine.connect() as conn:
-    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261121_03"
+    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261127_04"
     row = conn.execute(text("""SELECT a.identity_issuer, a.identity_uid, t.stored_filename
         FROM accounts a JOIN employees e ON e.id=a.employee_id
         JOIN leave_requests l ON l.employee_id=e.id JOIN attachments t ON t.leave_id=l.id

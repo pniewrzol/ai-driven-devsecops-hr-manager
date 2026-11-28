@@ -42,7 +42,13 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
-      - run: node --test tests/test_portal.cjs
+      - name: Validate portal, calendar and administration JavaScript syntax
+        run: |
+          node --check app/web/app.js
+          node --check app/web/leave-ui.js
+          node --check app/web/admin-ui.js
+      - name: Run portal, theme, validation and administration tests
+        run: node --test tests/test_portal.cjs tests/theme.test.cjs tests/ui_validation.test.cjs tests/test_admin_ui.cjs
 
   security:
     name: Source and dependency security gate
