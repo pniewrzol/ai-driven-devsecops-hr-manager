@@ -7,10 +7,14 @@ function requestCountLabel(count){
 function calendarEventClass(events){
  const active=events.filter(x=>x.status==='APPROVED'||x.status==='PENDING');
  if(!active.length)return '';
- const kinds=new Set(active.map(x=>x.status==='PENDING'?'pending':x.leave_type));
- if(kinds.size>1)return 'has-mixed';
- const kind=[...kinds][0];
- return kind==='pending'?'has-pending':kind==='VACATION'?'has-approved-vacation':kind==='SICK'?'has-approved-sick':'has-approved-other';
+ // Keep status and request type independent: two different PENDING types
+ // must render as mixed, not as one generic pending event.
+ const types=new Set(active.map(x=>x.leave_type));
+ const statuses=new Set(active.map(x=>x.status));
+ if(types.size>1||statuses.size>1)return 'has-mixed';
+ if(active[0].status==='PENDING')return 'has-pending';
+ const kind=active[0].leave_type;
+ return kind==='VACATION'?'has-approved-vacation':kind==='SICK'?'has-approved-sick':'has-approved-other';
 }
 function holidayTileLabel(name){
  if(name==='Wigilia Bożego Narodzenia')return 'Wigilia';
