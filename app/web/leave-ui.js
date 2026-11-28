@@ -1,4 +1,26 @@
 /* Wyszukiwanie i kalendarz. Wszystkie dane pochodzą z API chronionego RBAC. */
+// Polish plural form, including 12-14 (not 2-4).
+function requestCountLabel(count){
+ const word=count===1?'wniosek':(count%10>=2&&count%10<=4&&(count%100<12||count%100>14))?'wnioski':'wniosków';
+ return count+' '+word;
+}
+function calendarEventClass(events){
+ const active=events.filter(x=>x.status==='APPROVED'||x.status==='PENDING');
+ if(!active.length)return '';
+ // Keep status and request type independent: two different PENDING types
+ // must render as mixed, not as one generic pending event.
+ const types=new Set(active.map(x=>x.leave_type));
+ const statuses=new Set(active.map(x=>x.status));
+ if(types.size>1||statuses.size>1)return 'has-mixed';
+ if(active[0].status==='PENDING')return 'has-pending';
+ const kind=active[0].leave_type;
+ return kind==='VACATION'?'has-approved-vacation':kind==='SICK'?'has-approved-sick':'has-approved-other';
+}
+function holidayTileLabel(name){
+ if(name==='Wigilia Bożego Narodzenia')return 'Wigilia';
+ if(name==='Drugi dzień Bożego Narodzenia')return 'Drugi dzień świąt';
+ return name;
+}
 export function createLeaveUI(deps) {
  const el = id => document.getElementById(id);
  const {api, notice, render, getAccount, getEmployees, getCurrentEmployee, dateText} = deps;
@@ -148,12 +170,16 @@ export function createLeaveUI(deps) {
      button.type='button';
      if(new Date(monthYear,monthNumber-1,day).getDay()%6===0)button.classList.add('is-weekend');
      if(dayOff)button.classList.add('is-dayoff');
-     if(events.some(x=>x.status==='APPROVED'))button.classList.add('has-approved');
-     else if(events.some(x=>x.status==='PENDING'))button.classList.add('has-pending');
+     const eventClass=calendarEventClass(events);
+     if(eventClass)button.classList.add(eventClass);
      if(selectedDay===dateString)button.classList.add('is-selected');
-     if(dayOff)button.append(node('span',dayOff.name,'calendar-indicator'));
-     if(events.length)button.append(node('span',events.length+' wniosków','calendar-indicator'));
-     button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+events.length+' widocznych wniosków');
+     if(dayOff){
+       const holiday=node('span',holidayTileLabel(dayOff.name),'calendar-indicator calendar-holiday-name');
+       holiday.title=dayOff.name;
+       button.append(holiday);
+     }
+     if(events.length)button.append(node('span',requestCountLabel(events.length),'calendar-indicator'));
+     button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+requestCountLabel(events.length)+' widocznych');
      button.addEventListener('click',async()=>{
        for(const old of grid.querySelectorAll('.is-selected'))old.classList.remove('is-selected');
        button.classList.add('is-selected');

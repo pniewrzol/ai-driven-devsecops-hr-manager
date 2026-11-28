@@ -107,6 +107,17 @@ async function main() {
   const unauth = await page.evaluate(async () => (await fetch('/auth/me')).status);
   assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
 
+  stage = 'SSO continuity after full page reload';
+  await page.reload();
+  await page.locator('#appShell').waitFor({ state: 'visible', timeout: 45000 });
+  await page.waitForFunction(() => document.querySelector('#employeeSelect').options.length > 0);
+  assert.equal(await page.locator('#loginScreen').isVisible(), false, 'Reload must not show a new login action');
+  assert.match(await page.locator('#accountBadge').innerText(), /browser@example\.test \(EMPLOYEE\)/);
+  const meAfterReload = responses.filter(response => new URL(response.url()).pathname === '/auth/me').at(-1);
+  assert(meAfterReload && meAfterReload.status() === 200, 'Reload must restore the authenticated HR account');
+  assert(/^Bearer /.test(meAfterReload.request().headers().authorization || ''), 'Reloaded API request needs a bearer token');
+
+
   stage = 'sick leave and PDF upload';
   await page.locator('[data-section=new]').click();
   await page.locator('#leaveForm [name=leave_type]').selectOption('SICK');

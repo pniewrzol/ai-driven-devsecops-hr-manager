@@ -144,8 +144,19 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 .calendar-day .calendar-indicator{font-size:10px;overflow-wrap:anywhere;line-height:1.35}
 .calendar-day.is-weekend{background:#f2f4f7}
 .calendar-day.is-dayoff{background:#fff0ee;border-color:#ffc8c2}
-.calendar-day.has-approved .calendar-indicator{color:#176442}
-.calendar-day.has-pending .calendar-indicator{color:#92610d}
+/* Fill the whole tile, not only its label; keep readable text in both themes. */
+.calendar-day.has-approved-vacation{background:#d8f3e5;border-color:#82cda5;color:#165437}
+.calendar-day.has-approved-sick{background:#f0e2fa;border-color:#bca2dc;color:#5a337c}
+.calendar-day.has-approved-other{background:#dcecff;border-color:#8bb5e1;color:#194b7e}
+.calendar-day.has-pending{background:#fff0c8;border-color:#e4bf64;color:#76500e}
+.calendar-day.has-mixed{background:repeating-linear-gradient(135deg,#d9e8fc 0 16px,#f2dffc 16px 32px);border-color:#b99ccc;color:#44365f}
+.calendar-day:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed):hover{filter:brightness(.96)}
+/* Holidays remain visible when a day contains an approved or pending request. */
+/* Holidays take precedence over request colors. Request counts stay visible. */
+.calendar-day.is-dayoff{background:#ffdedf;border-color:#e899a0;color:#7a1f2c}
+.calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){background:#ffdedf;border-color:#e899a0;color:#7a1f2c}
+.calendar-day .calendar-holiday-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-weight:650;line-height:1.35;overflow-wrap:normal;word-break:normal;hyphens:auto}
+.calendar-day .calendar-indicator{color:inherit}
 .calendar-day.is-selected{outline:2px solid #296dba}
 .calendar-details{margin-top:16px;padding:15px;border:1px solid #e0e8f1;background:#f9fbfe;border-radius:9px;font-size:13px}
 .calendar-details p{margin:5px 0}
@@ -166,8 +177,14 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 :root[data-theme="dark"] .calendar-day:hover{background:#30465d}
 :root[data-theme="dark"] .calendar-day.is-weekend{background:#272c35}
 :root[data-theme="dark"] .calendar-day.is-dayoff{background:#482a2e;border-color:#8f4b51}
-:root[data-theme="dark"] .calendar-day.has-approved .calendar-indicator{color:#91efbf}
-:root[data-theme="dark"] .calendar-day.has-pending .calendar-indicator{color:#ffe0a2}
+:root[data-theme="dark"] .calendar-day.has-approved-vacation{background:#174636;border-color:#398f67;color:#d4f7e5}
+:root[data-theme="dark"] .calendar-day.has-approved-sick{background:#3f2a58;border-color:#8967b4;color:#f1ddff}
+:root[data-theme="dark"] .calendar-day.has-approved-other{background:#203f66;border-color:#6391c9;color:#d9ecff}
+:root[data-theme="dark"] .calendar-day.has-pending{background:#563d19;border-color:#ae8549;color:#fff0c5}
+:root[data-theme="dark"] .calendar-day.has-mixed{background:repeating-linear-gradient(135deg,#293b58 0 16px,#493153 16px 32px);border-color:#9978ac;color:#f4e3fb}
+:root[data-theme="dark"] .calendar-day.is-dayoff,
+:root[data-theme="dark"] .calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){background:#55232d;border-color:#ae606b;color:#ffe1e6}
+:root[data-theme="dark"] .calendar-day .calendar-indicator{color:inherit}
 :root[data-theme="dark"] .calendar-details{background:#222d3b;border-color:#475b72}
 :root[data-theme="dark"] .calendar-balance{background:#233b50;border-color:#79b9f1}
 :root[data-theme="dark"] .calendar-admin p{color:#c0ccda}

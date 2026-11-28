@@ -8,7 +8,8 @@
   <script type="module" src="/portal/static/app.js"></script>
 </head>
 <body>
-  <div id="loginScreen" class="authscreen"><button type="button" class="theme-toggle theme-login" data-theme-toggle aria-label="Zmień motyw na ciemny"><span data-theme-icon aria-hidden="true">☾</span> <span data-theme-label>Tryb ciemny</span></button>
+  <div id="authLoading" class="authscreen" role="status" aria-live="polite"><div class="authcard"><div class="brandicon">H</div><h1>HR Leave Manager</h1><p>Sprawdzanie sesji logowania…</p></div></div>
+  <div id="loginScreen" class="authscreen" hidden><button type="button" class="theme-toggle theme-login" data-theme-toggle aria-label="Zmień motyw na ciemny"><span data-theme-icon aria-hidden="true">☾</span> <span data-theme-label>Tryb ciemny</span></button>
     <form id="loginForm" class="authcard">
       <div class="brandicon">H</div><h1>HR Leave Manager</h1>
       <p>Zaloguj się za pośrednictwem dostawcy tożsamości Keycloak.</p>
@@ -66,7 +67,7 @@
           <div class="headline"><div><div class="eyebrow">KALENDARZ</div><h1>Kalendarz nieobecności</h1><p>Święta, nieobecności i dni robocze — domyślny grafik pon.–pt.</p></div></div>
           <div class="panel">
             <label class="calendar-scope">Zakres kalendarza <select id="calendarScope" aria-label="Wybierz zakres kalendarza"></select></label><div class="calendar-controls"><button type="button" class="secondary" id="calendarPrev" aria-label="Poprzedni miesiąc">‹</button><h2 id="calendarLabel" aria-live="polite"></h2><button type="button" class="secondary" id="calendarNext" aria-label="Następny miesiąc">›</button></div>
-            <div class="calendar-legend"><span>🟢 Zaakceptowany</span><span>🟡 Oczekujący</span><span>🔴 Dzień wolny</span></div>
+            <div class="calendar-legend"><span>🟢 Zatwierdzony urlop</span><span>🟣 Nieobecność chorobowa</span><span>🟡 Oczekujący</span><span>🔵 Różne wnioski</span><span>🔴 Dzień wolny</span></div>
             <div id="calendarGrid" class="calendar-grid" role="grid" aria-label="Dni miesiąca"></div>
             <div id="calendarDayDetails" class="calendar-details" aria-live="polite"></div>
             <div id="calendarBalance" class="calendar-balance"></div>

@@ -40,3 +40,11 @@ Tabele `extra_days_off` i `leave_entitlements` dodaje migracja Alembic `20261127
 Testy dotyczą m.in. polskich świąt, limitów, odrzucania błędnych żądań, uprawnień i stronicowania. Polecenia do testowania aplikacji są w [README](../README.md).
 
 **Ograniczenie:** obliczenia są wystarczające do demonstracji, ale nie do prawdziwego naliczania urlopów pracowników.
+
+## Sesja i czytelność kalendarza (PR #27)
+
+Po otwarciu lub odświeżeniu portalu przeglądarka sprawdza istniejącą sesję w Keycloak za pomocą OIDC `check-sso`. Jeżeli sesja Keycloak jest nadal ważna, użytkownik wraca do pulpitu bez ponownego wpisywania hasła. Tokeny pozostają w pamięci strony i nie trafiają do pamięci lokalnej przeglądarki. Po wylogowaniu lub wygaśnięciu sesji trzeba zalogować się ponownie.
+
+Kolor **całego kafelka dnia** rozróżnia zatwierdzony urlop, nieobecność chorobową, inny rodzaj wniosku i oczekujące zgłoszenie. Jeżeli w danym dniu są różne aktywne typy lub statusy, kafelek ma oznaczenie mieszane; szczegóły pozostają dostępne po kliknięciu. Odrzucone wnioski nie nadają dniu koloru aktywnej nieobecności. Dni ustawowo i dodatkowo wolne **mają pierwszeństwo koloru całego kafelka** także przy nakładających się zdarzeniach, ale nadal pokazują liczbę wniosków; wszystkie szczegóły pozostają dostępne po kliknięciu. Zwolnienia chorobowe mają odrębny fioletowy kolor, a święta czerwony. Długie nazwy świąt są skracane tylko na kafelku, pełna nazwa pojawia się w szczegółach. Liczba wniosków ma poprawną polską odmianę, np. „1 wniosek”, „2 wnioski”, „5 wniosków”.
+
+Widoczność wniosków nadal wynika z uprawnień API (pracownik, własny zespół managera, administrator). Kalendarz oznacza pierwsze 100 wyników wyszukania i informuje o ograniczeniu, gdy dostępnych jest więcej. To nie jest ewidencja rzeczywistej obecności pracowników.

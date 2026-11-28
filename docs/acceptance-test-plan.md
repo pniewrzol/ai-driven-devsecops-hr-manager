@@ -15,7 +15,7 @@
 | ID | Zakres | Polecenie / zadanie | Oczekiwany wynik | Wynik |
 | --- | --- | --- | --- | --- |
 | A01 | Funkcjonalne API i RBAC | `python -m pytest -q` w CI z PostgreSQL | 124 PASS, 1 SKIP (opcjonalny live Keycloak) | **PASS z 1 SKIP** |
-| A02 | Interfejs JS | `node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs` | 22 PASS, 0 FAIL | **PASS** |
+| A02 | Interfejs JS | `node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs tests/test_calendar_ui.cjs` | 22 PASS, 0 FAIL | **PASS** |
 | A03 | SAST i zależności | GitHub Actions: Semgrep, pip-audit | Zadanie security gate zakończone sukcesem | **PASS** |
 | A04 | Obrazy i kontenery | GitHub Actions: Trivy i `scripts/ci-smoke.sh` | Budowanie, skany i smoke na jednorazowych danych zakończone sukcesem | **PASS** |
 | A05 | OIDC/Keycloak/Chromium | `bash tests/keycloak-browser-smoke.sh` w odizolowanym środowisku Docker | Przepływ PKCE, TLS, logowanie i cofnięcie dostępu | **PASS** |
