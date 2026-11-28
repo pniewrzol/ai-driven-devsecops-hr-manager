@@ -113,10 +113,15 @@ def login_keycloak(base, ctx, env):
 
 
 def keycloak_is_empty(base, ctx, token):
-    _, users, _ = request(base, ctx, "/identity/admin/realms/hr/users?max=1", token=token)
+    # Keycloak tworzy konto techniczne dla klienta hr-api. Nie jest ono osobą
+    # i musi pozostać; żadnego zwykłego użytkownika HR nie nadpisujemy.
+    _, users, _ = request(base, ctx, "/identity/admin/realms/hr/users?max=1000", token=token)
     if not isinstance(users, list):
         raise RuntimeError("Nieprawidłowa odpowiedź listy użytkowników Keycloak")
-    if users:
+    real_users = [user for user in users
+                  if not (user.get("username") == "service-account-hr-api"
+                          and user.get("serviceAccountClientId") in ("hr-api", None))]
+    if real_users:
         raise RuntimeError("Realm hr zawiera już użytkowników. Import bez nadpisywania został zablokowany.")
 
 
