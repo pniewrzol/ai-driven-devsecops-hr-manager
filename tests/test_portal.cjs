@@ -96,6 +96,7 @@ function portal(settings = {}) {
     document, window, URL: URLMock, Headers, Blob, FormData: FormDataMock, Keycloak,
     createLeaveUI: () => ({setScope() {}, async loadLeavePage() {}, async loadApprovalPage() {}, async loadCalendar() {}}),
     createAdminUI: () => ({async refresh() {}}),
+    createTeamUI: () => ({async load() {},reset() {}}),
   });
   Object.defineProperty(context, 'fetch', {get: () => window.fetch});
   const source = fs.readFileSync('app/web/app.js', 'utf8').replace(/^import[\s\S]*?;\s*/gm, '');
