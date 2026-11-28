@@ -1,13 +1,8 @@
 """Regresje panelu HR po migracji na Keycloak + PostgreSQL."""
-from datetime import date
 from unittest.mock import Mock
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from app.models import Account
 from app.routes import management
-from tests.conftest import TEST_IDENTITY_ISSUER
+TEST_IDENTITY_ISSUER = "https://identity.example.test/realms/hr"
 
 
 def test_directory_is_admin_only_and_never_exposes_passwords(setup, login):
