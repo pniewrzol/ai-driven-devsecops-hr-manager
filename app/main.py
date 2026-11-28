@@ -1,4 +1,4 @@
-"""HR Leave Manager: phase 2 secured laboratory implementation."""
+"""HR Leave Manager: local DevSecOps demonstration with Keycloak."""
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
@@ -15,9 +15,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="HR Leave Manager — Phase 2 SEC",
-    description="RBAC, protected PDFs and Keycloak bearer authentication.",
-    version="0.3.0-sec",
+    title="HR Leave Manager — DevSecOps",
+    description="Lokalny portal HR: Keycloak, uprawnienia, wnioski, kalendarz i PDF.",
+    version="0.4.0",
     lifespan=lifespan,
 )
 app.include_router(auth.router)
@@ -38,7 +38,7 @@ async def prevent_sensitive_caching(request, call_next):
 
 @app.get("/health", tags=["Health"])
 def health():
-    return {"status": "ok", "phase": "SEC-R2/R3", "security": "RBAC"}
+    return {"status": "ok", "phase": "DEV/SEC/OPS", "security": "RBAC"}
 
 
 # Employee-friendly interface served by the application.
