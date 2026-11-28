@@ -6,7 +6,7 @@ export function createLeaveUI(deps) {
  const types={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
  const labels=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
  const weekdays=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
- let leavePage=1,approvalPage=1;
+ let leavePage=1,approvalPage=1,historyPage=1;
  let monthYear=new Date().getFullYear(),monthNumber=new Date().getMonth()+1;
  let selectedDay=null;
  function node(tag,text,className){
@@ -54,6 +54,21 @@ export function createLeaveUI(deps) {
    addPager('approvalPagination',result,async next=>{
      approvalPage=next;
      try{await loadApprovalPage();}catch(e){notice(e.message,true);}
+   });
+   await loadApprovalHistoryPage();
+ }
+ async function loadApprovalHistoryPage(){
+   if(getAccount()?.role==='EMPLOYEE')return;
+   const params=paramsFromForm('approvalSearchForm');
+   params.set('page',String(historyPage));
+   params.set('page_size','20');
+   params.set('status','FINAL');
+   params.set('approval_only','true');
+   const result=await api('/leaves/search?'+params.toString());
+   render('approvalHistory',result.items);
+   addPager('approvalHistoryPagination',result,async next=>{
+     historyPage=next;
+     try{await loadApprovalHistoryPage();}catch(e){notice(e.message,true);}
    });
  }
  function scopeEmployee(){
@@ -187,9 +202,9 @@ export function createLeaveUI(deps) {
  });
  el('leaveSearchForm').addEventListener('reset',()=>{leavePage=1;window.setTimeout(()=>loadLeavePage().catch(e=>notice(e.message,true)),0);});
  el('approvalSearchForm').addEventListener('submit',async e=>{
-   e.preventDefault();approvalPage=1;try{await loadApprovalPage();}catch(err){notice(err.message,true);}
+   e.preventDefault();approvalPage=1;historyPage=1;try{await loadApprovalPage();}catch(err){notice(err.message,true);}
  });
- el('approvalSearchForm').addEventListener('reset',()=>{approvalPage=1;window.setTimeout(()=>loadApprovalPage().catch(e=>notice(e.message,true)),0);});
+ el('approvalSearchForm').addEventListener('reset',()=>{approvalPage=1;historyPage=1;window.setTimeout(()=>loadApprovalPage().catch(e=>notice(e.message,true)),0);});
  el('calendarScope').addEventListener('change',()=>loadCalendar().catch(e=>notice(e.message,true)));
  el('calendarPrev').addEventListener('click',()=>{
    monthNumber--;if(monthNumber===0){monthNumber=12;monthYear--;}
