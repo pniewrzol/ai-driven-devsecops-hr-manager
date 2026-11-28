@@ -28,7 +28,7 @@ document.querySelectorAll('[data-theme-toggle]').forEach(button=>button.addEvent
 if(systemDark.addEventListener)systemDark.addEventListener('change',()=>{if(!savedTheme)applyTheme();});
 applyTheme();
 
-const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
+const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
 const documentUrls=new Set();
@@ -47,7 +47,7 @@ const translations={
  'Employee record required':'Wybierz istniejącego pracownika dla tego konta.',
  'Manager account required':'Wybierz aktywne konto o roli manager.',
  'Status already final':'Decyzja została już zakończona i nie można jej zmienić.',
- 'Overlapping leave dates':'Terminy wniosku nakładają się na istniejący wniosek.',
+ 'Overlapping leave dates':'Terminy wniosku nakładają się na istniejący wniosek (także o pracę zdalną).',
  'Employee email already exists':'Pracownik o tym adresie e-mail już istnieje.',
  'Only PDF files accepted':'Można przesyłać wyłącznie pliki PDF.',
  'PDF exceeds 5 MiB':'Plik PDF przekracza 5 MiB.',
