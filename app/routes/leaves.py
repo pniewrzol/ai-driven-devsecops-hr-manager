@@ -59,7 +59,7 @@ def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db), a
 def search_leaves(
     employee_id: int | None = None,
     approval_only: bool = False,
-    status: Literal["PENDING", "APPROVED", "REJECTED"] | None = None,
+    status: Literal["PENDING", "APPROVED", "REJECTED", "FINAL"] | None = None,
     leave_type: Literal["VACATION", "SICK", "OTHER"] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
@@ -89,7 +89,9 @@ def search_leaves(
             raise HTTPException(403, "Tylko manager lub administrator może przeglądać kolejkę zatwierdzeń.")
         if account.role == "MANAGER":
             q = q.where(Employee.id != account.employee_id)
-    if status:
+    if status == "FINAL":
+        q = q.where(LeaveRequest.status.in_(("APPROVED", "REJECTED")))
+    elif status:
         q = q.where(LeaveRequest.status == status)
     if leave_type:
         q = q.where(LeaveRequest.leave_type == leave_type)
