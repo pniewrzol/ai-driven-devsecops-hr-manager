@@ -171,3 +171,14 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 :root[data-theme="dark"] .calendar-details{background:#222d3b;border-color:#475b72}
 :root[data-theme="dark"] .calendar-balance{background:#233b50;border-color:#79b9f1}
 :root[data-theme="dark"] .calendar-admin p{color:#c0ccda}
+
+/* Przywrócony panel administracyjny i historia decyzji. */
+.admin-spaced{margin-top:16px}
+.history-heading{margin-top:30px!important;padding-top:24px;border-top:1px solid #e6ebf2}
+.history-hint{margin:8px 0 15px;color:#738196;font-size:13px}
+.date-error{color:#b42318;font-size:13px;margin:0}
+.field-invalid{border-color:#b42318!important;box-shadow:0 0 0 2px #b4231830!important}
+:root[data-theme="dark"] .history-heading{border-color:#35465b}
+:root[data-theme="dark"] .history-hint{color:#abbdd0}
+:root[data-theme="dark"] .date-error{color:#ffb5a8}
+@media(max-width:850px){.topright{flex-wrap:wrap;justify-content:flex-end}.theme-toggle{white-space:nowrap}#employeeSelect{max-width:180px}}
