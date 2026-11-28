@@ -1,4 +1,4 @@
-# Nowa baza demonstracyjna — Faza 3 (SQLite + PostgreSQL)
+# ARCHIWUM — generator danych demonstracyjnych starej Fazy 3 (SQLite + PostgreSQL)
 
 > **Dokument archiwalny.** Opisuje wcześniejszy generator dla SQLite HR + PostgreSQL Auth. **Nie uruchamiać opisanych tu skryptów resetu** na obecnym środowisku Keycloak/PostgreSQL. Aktualny generator: [dane demo](keycloak-postgres-demo.md).
 
