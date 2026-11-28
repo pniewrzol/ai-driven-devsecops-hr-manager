@@ -19,6 +19,7 @@ flowchart LR
 - VM na Proxmox jako odizolowany host kontenerów; nie wystawiać panelu Proxmox ani SSH do internetu.
 - `cloudflared` utrzymuje połączenie wychodzące do Cloudflare. Nie wymaga otwierania portów przychodzących do domowej sieci dla tego tunelu.
 - Jeden spójny publiczny hostname dla portalu i ścieżki `/identity/` w Keycloak; wymaga przeglądu `HR_DOMAIN`, issuer OIDC, konfiguracji Caddy, dozwolonych przekierowań i pełnych testów PKCE.
+- **Zmiana hosta/issuer OIDC ma konsekwencje dla istniejących danych.** Konta HR przechowują `identity_issuer` i UUID; zmiana `https://hr.localhost/identity/realms/hr` na adres publiczny może przerwać logowanie do wcześniej powiązanych kont. Zaplanować kontrolowaną migrację powiązań i pełny backup, nie przepisywać rekordów w działającej bazie na ślepo.
 - Nie wyłączać walidacji TLS między `cloudflared` i Caddy. Trzeba dostarczyć zaufany certyfikat dla połączenia origin lub jawnie zaprojektować właściwy mechanizm zaufania.
 - Panel administratora Keycloak powinien mieć osobną kontrolę dostępu (VPN/Cloudflare Access/odrębny hostname). Obecna reguła `remote_ip private_ranges` w Caddy może wymagać zmian za tunelem — nie wolno zakładać, że prawidłowo rozróżni internetowego użytkownika od administratora.
 - W przypadku zastosowania Cloudflare Access razem z Keycloak sprawdzić, czy polityki i przekierowania OIDC nie blokują przepływu logowania ani publicznych endpointów protokołu.
