@@ -1,6 +1,6 @@
 # Przegląd implementacji i testy akceptacyjne — Faza 3 OPS
 
-> **Dokument archiwalny (18.11.2026).** Zapisuje wyniki testów i poprawek ówczesnej wersji z SQLite HR i osobnym PostgreSQL Auth. Nie należy wykonywać starych poleceń aktualizacji ani traktować ich jako instrukcji Keycloak. Aktualne informacje: [sprawozdanie](../SPRAWOZDANIE_DEVSECOPS.md), [README](../../README.md).
+> **Dokument archiwalny (18.11.2026).** Zapisuje wyniki testów i poprawek ówczesnej wersji z SQLite HR i osobnym PostgreSQL Auth. Nie należy wykonywać starych poleceń aktualizacji ani traktować ich jako instrukcji Keycloak. Aktualne informacje: [sprawozdanie](../devsecops-report.md), [README](../../README.md).
 
 
 Data przeglądu: **18 listopada 2026**. Baza: `feature/phase-3-ops`. Poprawki: osobna gałąź `fix/phase3-ui-validation-docs-audit`. Przegląd objął: routing FastAPI, role i sesje, dwa silniki SQLAlchemy, upload/download/delete PDF, walidację schematów Pydantic, skrypty migracji/seedowania, interfejs HTML/CSS/JS, Dockerfile i Compose, workflow GitHub Actions oraz aktualne instrukcje OPS. Historyczne raporty Fazy 1/2 zachowano jako migawki, a nie przeredagowano jako wyniki Fazy 3.
@@ -88,4 +88,4 @@ Test ręczny: **puste daty neutralne** → daty odwrócone → czerwony komunika
 
 ## Uzupełnienie: przełącznik motywu i gotowość infrastruktury
 
-Po przeglądzie wizualnym dodano ręczny przełącznik jasnego/ciemnego motywu na ekranie logowania i w portalu (z zachowaniem preferencji OS jako domyślnej), poprawiono kontrast nazw PDF i przycisków usuwania oraz dodano testy JS sterowania motywem. W audycie OPS wprowadzono `/ready` obejmujące obie bazy, Docker HEALTHCHECK oparty o ten endpoint, ograniczenie PID w Compose i testy regresyjne awarii PostgreSQL w **jednorazowym środowisku CI**. Szczegółowy zakres i ograniczenia: [DEVSECOPS_AUDIT_2026-11-18.md](DEVSECOPS_AUDIT_2026-11-18.md).
+Po przeglądzie wizualnym dodano ręczny przełącznik jasnego/ciemnego motywu na ekranie logowania i w portalu (z zachowaniem preferencji OS jako domyślnej), poprawiono kontrast nazw PDF i przycisków usuwania oraz dodano testy JS sterowania motywem. W audycie OPS wprowadzono `/ready` obejmujące obie bazy, Docker HEALTHCHECK oparty o ten endpoint, ograniczenie PID w Compose i testy regresyjne awarii PostgreSQL w **jednorazowym środowisku CI**. Szczegółowy zakres i ograniczenia: [devsecops-audit-2026-11-18.md](devsecops-audit-2026-11-18.md).

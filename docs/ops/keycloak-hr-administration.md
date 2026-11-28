@@ -38,6 +38,6 @@ Własna strona logowania Keycloak nie korzysta z motywu portalu. Panel HR nie s�
 
 ## Testy i ograniczenia
 
-Testujemy trzy role na **fikcyjnych kontach**, poprawne i niepoprawne powiązanie UUID, odmowę dostępu do cudzych danych, zmianę motywu oraz przesyłanie PDF. Przykładowy zestaw zawiera 19 kont i 18 pracowników — szczegóły w [opisie danych](DEMO_KEYCLOAK_POSTGRES_PL.md).
+Testujemy trzy role na **fikcyjnych kontach**, poprawne i niepoprawne powiązanie UUID, odmowę dostępu do cudzych danych, zmianę motywu oraz przesyłanie PDF. Przykładowy zestaw zawiera 19 kont i 18 pracowników — szczegóły w [opisie danych](keycloak-postgres-demo.md).
 
 Działające środowisko aktualizujemy według [README](../../README.md). Nie resetujemy baz i nie uruchamiamy ponownie generatora kont, jeśli dane już istnieją.

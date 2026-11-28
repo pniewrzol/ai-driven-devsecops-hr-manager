@@ -1,6 +1,6 @@
 # Faza 2 SEC — wyniki skanowania automatycznego (baseline)
 
-> **Dokument historyczny („przed naprawą”).** Wymienione niżej „następne działania” zostały zrealizowane w Fazie 2. Aktualny stan i wyniki „po” opisuje `docs/security/PHASE2_FINAL_REPORT.md`; raporty końcowe znajdują się w `docs/security/evidence/after/`.
+> **Dokument historyczny („przed naprawą”).** Wymienione niżej „następne działania” zostały zrealizowane w Fazie 2. Aktualny stan i wyniki „po” opisuje `docs/security/phase-2-final-report.md`; raporty końcowe znajdują się w `docs/security/evidence/after/`.
 
 Data analizy: 2026-11-14
 

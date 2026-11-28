@@ -15,4 +15,4 @@ W tamtym momencie skaner Trivy zablokował pierwotny obraz oparty na Debian Book
 
 Również brak wykryć Semgrep lub pip-audit nie gwarantuje pełnego bezpieczeństwa aplikacji.
 
-**Aktualny pipeline:** `/.github/workflows/ci.yml`. Wyniki testów należy sprawdzać dla konkretnego commita w GitHub Actions. Opis obecnej wersji znajduje się w [sprawozdaniu](../../SPRAWOZDANIE_DEVSECOPS.md).
+**Aktualny pipeline:** `/.github/workflows/ci.yml`. Wyniki testów należy sprawdzać dla konkretnego commita w GitHub Actions. Opis obecnej wersji znajduje się w [sprawozdaniu](../../devsecops-report.md).

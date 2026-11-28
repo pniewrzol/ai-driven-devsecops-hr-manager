@@ -1,6 +1,6 @@
 # Model zagrożeń STRIDE — aktualna wersja lokalna
 
-**Zakres:** wersja z `main` (FastAPI, Keycloak, Caddy, dwie bazy PostgreSQL i wolumen PDF). Jest to przegląd architektury i kodu, nie wynik testu penetracyjnego ani deklaracja pełnego bezpieczeństwa. Historyczny model podatnego prototypu znajduje się w [Fazie 2](../../Phases/phase2-audit-deliverable/docs/security/02_THREAT_MODEL.md).
+**Zakres:** wersja z `main` (FastAPI, Keycloak, Caddy, dwie bazy PostgreSQL i wolumen PDF). Jest to przegląd architektury i kodu, nie wynik testu penetracyjnego ani deklaracja pełnego bezpieczeństwa. Historyczny model podatnego prototypu znajduje się w [Fazie 2](../../phases/phase-2-audit-deliverable/docs/security/threat-model.md).
 
 ## Przepływ danych
 
@@ -42,4 +42,4 @@ Występują granice zaufania: użytkownik/przeglądarka → reverse proxy; proxy
 - Kod: `app/auth.py`, `app/access.py`, `app/routes/attachments.py`, `app/routes/leaves.py`, `deploy/Caddyfile`, `compose.yaml`.
 - Testy automatyczne: `tests/test_token_verification.py`, `tests/test_security_phase2.py`, `tests/test_postgres_migration.py`.
 - Test prawdziwego przepływu Keycloak/Chromium: `tests/keycloak-browser-smoke.sh` (osobne, tymczasowe środowisko; wynik należy odnotować dopiero po uruchomieniu).
-- Listę testów akceptacyjnych i miejsca na wyniki zawiera [plan weryfikacji](../TESTY_AKCEPTACYJNE.md).
+- Listę testów akceptacyjnych i miejsca na wyniki zawiera [plan weryfikacji](../acceptance-test-plan.md).

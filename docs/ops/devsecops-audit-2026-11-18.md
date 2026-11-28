@@ -1,6 +1,6 @@
 # Audyt DevSecOps — HR Leave Manager, Faza 3
 
-> **Dokument archiwalny (18.11.2026).** Ten audyt dotyczył starszej wersji z SQLite HR i własnym systemem logowania. Zostawiamy oryginalne wyniki jako dowód pracy. Obecny system korzysta z Keycloak i dwóch baz PostgreSQL. Aktualny opis: [sprawozdanie](../SPRAWOZDANIE_DEVSECOPS.md) i [obsługa lokalna](PHASE3_OPS.md). Chmura nadal nie jest wdrożona.
+> **Dokument archiwalny (18.11.2026).** Ten audyt dotyczył starszej wersji z SQLite HR i własnym systemem logowania. Zostawiamy oryginalne wyniki jako dowód pracy. Obecny system korzysta z Keycloak i dwóch baz PostgreSQL. Aktualny opis: [sprawozdanie](../devsecops-report.md) i [obsługa lokalna](local-operations.md). Chmura nadal nie jest wdrożona.
 
 
 Data przeglądu: **18 listopada 2026**. Zakres: aktualny kod na `feature/phase-3-ops`, FastAPI, uwierzytelnianie, RBAC, załączniki, Dockerfile, `compose.yaml`, GitHub Actions CI/CD, lokalna architektura SQLite HR + PostgreSQL Auth oraz dokumentacja. Materiał jest przeznaczony na **projekt akademicki**, nie na certyfikację systemu produkcyjnego.
