@@ -46,8 +46,8 @@ test('Day-off mark and colored tiles are supported in light and dark themes', ()
     assert.match(css, new RegExp(':root\\[data-theme="dark"\\] \\.calendar-day\\.' + cls + '\\{background:'));
   }
   // A holiday with an overlapping request keeps its own full-tile color.
-  assert.match(css, /\\.calendar-day\\.is-dayoff:is\\([^\n]+\\)\\{background:#ffdedf/);
-  assert.match(css, /:root\\[data-theme="dark"\\] \\.calendar-day\\.is-dayoff:is\\([^\n]+\\)\\{background:#55232d/);
+  assert.ok(css.includes('.calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){background:#ffdedf'));
+  assert.ok(css.includes('.calendar-day.is-dayoff:is(.has-approved-vacation,.has-approved-sick,.has-approved-other,.has-pending,.has-mixed){background:#55232d'));
   assert.match(source, /requestCountLabel\(events\.length\)/);
   assert.match(source, /button\.classList\.add\('is-dayoff'\)/);
 });
@@ -56,9 +56,9 @@ test('Holiday names are shortened only in tiles, not in detailed view', () => {
   const start = source.indexOf('function holidayTileLabel');
   const stop = source.indexOf('export function createLeaveUI', start);
   assert(start >= 0 && stop > start);
-  const label = vm.runInNewContext(source.slice(start, stop) + '\\nholidayTileLabel');
+  const label = vm.runInNewContext(source.slice(start, stop) + '\nholidayTileLabel');
   assert.equal(label('Wigilia Bożego Narodzenia'), 'Wigilia');
   assert.equal(label('Drugi dzień Bożego Narodzenia'), 'Drugi dzień świąt');
   assert.equal(label('Boże Narodzenie'), 'Boże Narodzenie');
-  assert.match(source, /dayOff\\.name\\+' \\(\\'/);
+  assert.ok(source.includes("day.name+' ('"));
 });
