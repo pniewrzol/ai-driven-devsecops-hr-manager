@@ -19,6 +19,7 @@ class LeaveType(str, Enum):
     VACATION = "VACATION"
     SICK = "SICK"
     OTHER = "OTHER"
+    REMOTE_WORK = "REMOTE_WORK"
 
 
 class LeaveIn(BaseModel):
