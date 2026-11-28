@@ -1,5 +1,8 @@
 # Nowa baza demonstracyjna — Faza 3 (SQLite + PostgreSQL)
 
+> **Dokument archiwalny.** Opisuje wcześniejszy generator dla SQLite HR + PostgreSQL Auth. **Nie uruchamiać opisanych tu skryptów resetu** na obecnym środowisku Keycloak/PostgreSQL. Aktualny generator: [dane demo](DEMO_KEYCLOAK_POSTGRES_PL.md).
+
+
 Ten zestaw jest przeznaczony wyłącznie do laboratorium na studia. **Nie jest automatycznie uruchamiany przy starcie kontenerów.** Zastąpienie danych to osobna, świadoma operacja wymagająca flag potwierdzających i backupu.
 
 ## Zakres nowego zestawu
