@@ -17,7 +17,20 @@ HR Leave Manager to projekt zaliczeniowy. Aplikacja pozwala pracownikom składa�
 
 Obie bazy działają w oddzielnych sieciach kontenerowych. Role **ADMIN**, **MANAGER** i **EMPLOYEE** sprawdzamy w aplikacji HR, nie na podstawie samego zalogowania do Keycloak. Hasła użytkowników nie są przechowywane w bazie HR.
 
-Schemat obecnej architektury: [docs/ops/architecture.svg](docs/ops/architecture.svg).
+Poniższy schemat pokazuje, jak komunikują się główne usługi w lokalnym Docker Compose.
+
+```mermaid
+flowchart LR
+    Browser["Przeglądarka"] -->|HTTPS| Caddy["Caddy — reverse proxy"]
+    Caddy -->|Portal i API| App["FastAPI — aplikacja HR"]
+    Caddy -->|Logowanie /identity/| Keycloak["Keycloak"]
+    App -->|Dane HR i role| HR[("PostgreSQL HR")]
+    App -->|Załączniki| PDFs[("Wolumen PDF")]
+    App -->|Sprawdzenie tokenu przez HTTPS| Caddy
+    Keycloak -->|Konta i hasła| IdentityDB[("PostgreSQL Keycloak")]
+```
+
+Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje porty na komputerze. Bardziej szczegółowy [diagram architektury](docs/ops/architecture.svg) znajduje się w dokumentacji.
 
 ## Co można zrobić w portalu
 
