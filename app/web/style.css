@@ -146,7 +146,7 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 .calendar-day.is-dayoff{background:#fff0ee;border-color:#ffc8c2}
 /* Fill the whole tile, not only its label; keep readable text in both themes. */
 .calendar-day.has-approved-vacation{background:#d8f3e5;border-color:#82cda5;color:#165437}
-.calendar-day.has-approved-sick{background:#fbe2e4;border-color:#dc969a;color:#842b32}
+.calendar-day.has-approved-sick{background:#f0e2fa;border-color:#bca2dc;color:#5a337c}
 .calendar-day.has-approved-other{background:#dcecff;border-color:#8bb5e1;color:#194b7e}
 .calendar-day.has-pending{background:#fff0c8;border-color:#e4bf64;color:#76500e}
 .calendar-day.has-mixed{background:repeating-linear-gradient(135deg,#d9e8fc 0 16px,#f2dffc 16px 32px);border-color:#b99ccc;color:#44365f}
@@ -178,7 +178,7 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 :root[data-theme="dark"] .calendar-day.is-weekend{background:#272c35}
 :root[data-theme="dark"] .calendar-day.is-dayoff{background:#482a2e;border-color:#8f4b51}
 :root[data-theme="dark"] .calendar-day.has-approved-vacation{background:#174636;border-color:#398f67;color:#d4f7e5}
-:root[data-theme="dark"] .calendar-day.has-approved-sick{background:#51262f;border-color:#b66772;color:#ffe2e7}
+:root[data-theme="dark"] .calendar-day.has-approved-sick{background:#3f2a58;border-color:#8967b4;color:#f1ddff}
 :root[data-theme="dark"] .calendar-day.has-approved-other{background:#203f66;border-color:#6391c9;color:#d9ecff}
 :root[data-theme="dark"] .calendar-day.has-pending{background:#563d19;border-color:#ae8549;color:#fff0c5}
 :root[data-theme="dark"] .calendar-day.has-mixed{background:repeating-linear-gradient(135deg,#293b58 0 16px,#493153 16px 32px);border-color:#9978ac;color:#f4e3fb}
