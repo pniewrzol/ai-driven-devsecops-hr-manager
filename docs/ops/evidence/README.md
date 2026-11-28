@@ -1,24 +1,18 @@
-# Archived local verification evidence — 14 November 2026
+# Archiwalne wyniki lokalnych testów — 14 listopada 2026 r.
 
-These files come from local validation, not GitHub Actions or a cloud deployment.
+W tym katalogu zachowaliśmy raporty z początku Fazy OPS. Nie są to wyniki obecnej architektury z Keycloak ani dowód wdrożenia w chmurze.
 
-| File | Meaning |
-|---|---|
-| `semgrep.json` | Semgrep 1.185.0, agreed rule sets on `app/`; exit 0, no findings |
-| `pip-audit.json` | pip-audit 2.10.1 against the frozen image dependencies; exit 0 |
-| `requirements-resolved.txt` | `pip freeze` from the locally built Linux/amd64, Python 3.12 image |
-| `trivy-summary.json` | Trivy 0.76.2 image metadata and all blocking findings, with long descriptions omitted; exit 1 |
-| `negative-semgrep-finding.json` | Temporary `eval(user_input)` fixture outside the repository; exit 1 |
-| `negative-pip-audit-finding.json` | Temporary `jinja2==2.11.3` requirement outside the repository; exit 1 |
+| Plik | Co zawiera |
+| --- | --- |
+| `semgrep.json` | Wynik skanowania kodu narzędziem Semgrep |
+| `pip-audit.json` | Wynik kontroli zależności Pythona |
+| `requirements-resolved.txt` | Wersje zależności użyte w tamtym teście |
+| `trivy-summary.json` | Informacje o podatnościach w testowanym obrazie Docker |
+| `negative-semgrep-finding.json` | Próba kontrolna pokazująca, że Semgrep zgłasza znaną niebezpieczną konstrukcję |
+| `negative-pip-audit-finding.json` | Próba kontrolna z podatną wersją biblioteki |
 
-The local image tag was `hr-leave-manager:phase3-check`. Application tests in
-Linux/Python 3.12 returned `15 passed`; the container smoke test returned success
-after checking an actual SQLite row and sentinel files across container
-replacement. A missing Semgrep configuration returned exit 7. Actionlint 1.7.12,
-shell syntax validation and Mermaid diagram rendering passed.
+W tamtym momencie skaner Trivy zablokował pierwotny obraz oparty na Debian Bookworm. Później zmieniliśmy obraz bazowy i sposób budowania aplikacji. Nie można więc używać starego błędu jako dowodu, że obecna wersja jest podatna.
 
-Temporary fixture paths in reports refer to the validation machine. They are not
-application files. Vulnerability data and remotely maintained rules change over
-time; rerun CI rather than treating these reports as permanent security clearance.
+Również brak wykryć Semgrep lub pip-audit nie gwarantuje pełnego bezpieczeństwa aplikacji.
 
-**Historical status only:** the original Bookworm-based image was blocked by Trivy. This report does not describe the later Wolfi image or current GitHub Actions checks. Current PR pipelines execute Semgrep, pip-audit, Trivy and smoke tests and retain current run-specific artifacts. Reference the particular PR commit and Actions run rather than concluding that today's image is blocked by this old scan. GCE deployment is still a separate manual task. See [Phase 3 runbook](../PHASE3_OPS.md).
+**Aktualny pipeline:** `/.github/workflows/ci.yml`. Wyniki testów należy sprawdzać dla konkretnego commita w GitHub Actions. Opis obecnej wersji znajduje się w [sprawozdaniu](../../SPRAWOZDANIE_DEVSECOPS.md).

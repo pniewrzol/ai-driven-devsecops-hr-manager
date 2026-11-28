@@ -1,5 +1,8 @@
 # Macierz SEC — podatności przed i po naprawie
 
+> **Porównanie historyczne.** Macierz przedstawia podatny prototyp i zabezpieczoną wersję Fazy 2. Fragmenty o hasłach i sesjach dotyczą tamtego etapu, a nie aktualnego logowania przez Keycloak. Opis obecnej wersji znajduje się w [sprawozdaniu](../SPRAWOZDANIE_DEVSECOPS.md).
+
+
 **Scenariusz:** HR Leave Manager; porównanie `phase-1-vulnerable` (`89093b6`) z `phase-2-secured` (`0781502`).  
 **Metoda:** przegląd kodu, STRIDE, lokalne testy regresji, raporty Semgrep/Bandit/pip-audit.  
 **Zakres:** wymogi SEC ze scenariusza 1 w instrukcji akademickiej.

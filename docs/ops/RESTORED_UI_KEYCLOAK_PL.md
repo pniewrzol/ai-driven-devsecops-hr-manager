@@ -1,87 +1,43 @@
-# Przywrócony panel HR — Keycloak + PostgreSQL
+# Konta, role i panel administracyjny HR
 
-Ten zestaw zmian jest zależny od PR #16 (kalendarz i dane demonstracyjne)
-i **nie zastępuje** Keycloak ani PostgreSQL. Starsze konto/hasło aplikacji
-nie jest przywracane.
+W obecnej wersji **Keycloak służy do logowania**, a aplikacja HR sprawdza uprawnienia do danych. Obie usługi korzystają z oddzielnych baz PostgreSQL. Nie przywracamy starszego logowania hasłem bezpośrednio w aplikacji.
 
-## Co i gdzie zarządzać
+## Gdzie wykonujemy poszczególne czynności
 
-| Funkcja | Miejsce |
+| Czynność | Miejsce |
 | --- | --- |
-| Tworzenie użytkownika i ustawianie hasła | Keycloak, realm `hr` |
-| Konta techniczne, `kc-admin` | Keycloak, realm `master` |
-| Powiązanie UUID użytkownika Keycloak z kontem HR | Portal → Administracja → Powiąż konto Keycloak |
-| Rola HR `ADMIN`/`MANAGER`/`EMPLOYEE` | Konto HR w PostgreSQL |
-| Tworzenie pracowników i przydzielanie managera | Portal → Administracja |
-| Historia zaakceptowanych/odrzuconych wniosków | Portal → Do zatwierdzenia |
-| Kalendarz, limity, polskie dni wolne | Portal → Kalendarz |
-| Jasny/ciemny motyw | Przełącznik na stronie logowania i w panelu, zapisywany w localStorage |
+| Utworzenie użytkownika i ustawienie hasła | Keycloak, realm `hr` |
+| Admin techniczny i konfiguracja Keycloak | Keycloak, realm `master` |
+| Dodanie pracownika lub przypisanie managera | Portal HR → Administracja |
+| Przypisanie roli `ADMIN`, `MANAGER` lub `EMPLOYEE` | Baza HR, przez uprawnione funkcje aplikacji |
+| Powiązanie konta HR z użytkownikiem Keycloak | Portal HR → Administracja |
+| Złożenie wniosku i przegląd kalendarza | Portal HR |
 
-## Powiązanie nowego użytkownika
+Konto w Keycloak nie daje samo w sobie dostępu do danych kadrowych. Potrzebne jest jeszcze aktywne konto HR powiązane z właściwym identyfikatorem użytkownika.
 
-1. W Keycloak wybierz **realm `hr`**, nie `master`. Utwórz aktywnego
-   użytkownika, ustaw e-mail i hasło zgodne z polityką Keycloak.
-2. Skopiuj jego **User ID (UUID)**; nie używaj nazwy użytkownika ani adresu
-   e-mail zamiast UUID.
-3. Jeżeli to pracownik lub manager, najpierw dodaj go w portalu HR
-   w sekcji Administracja → Pracownik.
-4. W portalu otwórz Administracja → Powiąż konto Keycloak.
-   Wpisz **ten sam e-mail**, UUID użytkownika, rolę HR oraz powiązanego
-   pracownika (dla roli ADMIN pracownik jest opcjonalny).
-5. Zapisz. Backend sprawdzi, czy UUID istnieje, konto jest aktywne,
-   e-mail zgadza się z kontem HR, a powiązanie nie jest zajęte.
-6. Zaloguj się do portalu przez Keycloak.
+## Jak dodać użytkownika
 
-Nie kopiuj ani nie wpisuj hasła użytkownika do portalu administracyjnego HR.
-**Uwaga:** istniejące powiązane konta demonstracyjne nie wymagają ponownego
-tworzenia. Należy testować zmiany na osobnym, fikcyjnym użytkowniku.
+1. W Keycloak wybieramy realm `hr`, tworzymy aktywnego użytkownika i ustawiamy jego hasło.
+2. Kopiujemy **User ID (UUID)** z Keycloak. Nie podstawiamy w to miejsce loginu ani adresu e-mail.
+3. Jeżeli to pracownik lub manager, dodajemy pracownika w administracji portalu HR.
+4. W portalu wybieramy funkcję powiązania konta Keycloak. Podajemy UUID, zgodny e-mail, rolę HR oraz pracownika (jeśli rola tego wymaga).
+5. Zapisujemy i sprawdzamy logowanie. Backend weryfikuje powiązanie i zgodność danych.
 
-## Testy manualne
+Nie przenosimy ani nie wpisujemy haseł Keycloak do aplikacji HR. Już powiązanych kont demo nie tworzymy ponownie.
 
-- Jako `admin`: widoczna Administracja, 19 kont demonstracyjnych,
-  18 pracowników i możliwość zmiany managera.
-- Jako `manager.it`: brak zakładki Administracja, lista własnego
-  zespołu oraz historia decyzji w „Do zatwierdzenia”.
-- Jako `anna.kowalska`: brak dostępu do endpointu
-  `GET /management/accounts` (403), brak cudzych wniosków.
-- Przełącz jasny/ciemny motyw, odśwież stronę, wyloguj się i sprawdź,
-  że preferencja została zachowana.
-- Przy wniosku SICK sprawdź przesyłanie kilku **fikcyjnych**
-  PDF-ów (maksimum 5 MiB na plik), otwieranie i usuwanie załączników
-  przed finalizacją. Zatwierdzony/odrzucony wniosek nie pozwala usuwać PDF.
-- Spróbuj podać datę końca wcześniejszą niż początek; formularz powinien
-  wyświetlić polski komunikat przed wysłaniem.
+## Co powinno działać
 
-## Uruchomienie gałęzi w osobnym worktree
+- ADMIN widzi konta i pracowników, może przypisywać managerów.
+- MANAGER widzi wnioski swojego zespołu i historię decyzji.
+- EMPLOYEE widzi tylko dostępne dla siebie dane.
+- Jasny i ciemny motyw można zmienić w portalu; ustawienie jest zapamiętywane lokalnie.
+- Wnioski `SICK` mogą mieć kilka PDF (maksymalnie 5 MiB na plik). Zmiany załączników są blokowane po zakończeniu wniosku.
+- Formularze wyświetlają polskie komunikaty błędów.
 
-Nie zmieniaj przypadkowo działającej gałęzi testowej.
-Najpierw pobierz repozytorium i utwórz **kolejny worktree**:
+Własna strona logowania Keycloak nie korzysta z motywu portalu. Panel HR nie służy do ustawiania haseł Keycloak.
 
-```bash
-git fetch origin
-git worktree add ../hr-manager-restored -b test/restored-ui origin/fix/restore-admin-theme-ux-keycloak
-```
+## Testy i ograniczenia
 
-**Uwaga na Docker Compose:** obie kopie projektu mogą używać tej samej
-`COMPOSE_PROJECT_NAME=hr-calendar-test` i wtedy przełączą obraz
-uruchomionego kontenera. Docker obrazy z tagiem `hr-leave-manager:local`
-również są współdzielone przez projekty na jednym daemonie.
-Przed testem zachowaj kopię ważnych danych i upewnij się, że nie
-pracujesz na wersji produkcyjnej.
+Testujemy trzy role na **fikcyjnych kontach**, poprawne i niepoprawne powiązanie UUID, odmowę dostępu do cudzych danych, zmianę motywu oraz przesyłanie PDF. Przykładowy zestaw zawiera 19 kont i 18 pracowników — szczegóły w [opisie danych](DEMO_KEYCLOAK_POSTGRES_PL.md).
 
-W istniejącym `hr-manager-test` z danymi demonstracyjnymi można też
-po świadomym zatwierdzeniu zmian przejść na gałąź PR #17 przez Git;
-**nie uruchamiaj** ponownie generatora `--apply`, bo dane już istnieją.
-Wystarczy przebudować obraz aplikacji i ponownie uruchomić usługę `app`,
-bez `down -v` i bez migracji, jeśli Alembic jest na `20261127_04`.
-
-## Stan i ograniczenia
-
-- Admin HR może utworzyć konto HR powiązane z **istniejącym** użytkownikiem Keycloak,
-  ale nie tworzy konta w samym Keycloak ani nie ustawia hasła.
-- Lista kont HR jest dostępna tylko administratorowi. Jej szczegóły
-  nie zawierają hasła ani sekretów Keycloak.
-- Przełącznik motywu działa wewnątrz portalu; własnego wyglądu
-  strony logowania **Keycloak** nie zmienia.
-- Testy jednostkowe i CI nie zastępują ręcznego testu w przeglądarce
-  na lokalnych fikcyjnych danych.
+Działające środowisko aktualizujemy według [README](../../README.md). Nie resetujemy baz i nie uruchamiamy ponownie generatora kont, jeśli dane już istnieją.

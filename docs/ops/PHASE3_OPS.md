@@ -1,42 +1,77 @@
-# Operations guide — Keycloak local demonstration
+# Uruchomienie i obsługa lokalnej aplikacji
 
-Use the [README](../../README.md) for current Docker Desktop startup, TLS trust, user creation and reviewed HR identity linking. This guide covers operating and recovering that setup. It is for fictional university data, not a production-readiness guarantee.
+Ten dokument dotyczy obecnego HR Leave Manager: **FastAPI + Keycloak + dwie bazy PostgreSQL + Caddy**. Używamy go do lokalnych testów na fikcyjnych danych. Chmura nie została jeszcze wdrożona.
 
-## Architecture and access
+## 1. Usługi i dostęp
 
-Compose runs Caddy, FastAPI, HR PostgreSQL, Keycloak and a separate Keycloak PostgreSQL. Only Caddy publishes host ports; the local example binds them to loopback. The two databases use separate internal networks and volumes; PDFs remain in the `uploads` volume. Only local HR roles grant access. Keycloak stores passwords as salted hashes and the HR database stores issuer/subject links, not passwords.
+W Compose działają `app`, `keycloak`, `db` (baza HR), `identity-db` (baza Keycloak) i `caddy`. Pliki PDF są w wolumenie `uploads`. Na komputerze porty publikuje tylko Caddy. Sieci baz danych mają ustawienie `internal: true`.
 
-Keycloak uses `/identity/` behind Caddy. The browser and app use the same exact HTTPS issuer and the app trusts Caddy's local root certificate. Caddy restricts the Keycloak admin routes to private addresses; for a VM, restrict operator access at the network boundary as well and verify the effective source addresses. Treat Docker and host administrators as trusted: containers on the same host are not a security boundary against them.
+Portal: https://hr.localhost/portal  
+Keycloak: https://hr.localhost/identity/admin/
 
-## Cutover from an older identity provider
+Administrator `kc-admin` zarządza Keycloak w realmie `master`. Użytkownicy portalu są w realmie `hr`; sama obecność konta w Keycloak nie daje jeszcze dostępu do danych HR.
 
-1. Schedule a maintenance window and stop all writers. Record the old application image and configuration. Back up and verify the HR database and matching PDFs before changing anything. Protect old backups, including any legacy credentials.
-2. Review the Alembic revisions and execute migrations as database owner. If legacy identity links exist, the identity migration requires `-x confirm_identity_link_reset=true` and clears them. The earlier credential-removal revision can also require its own explicit confirmation; inspect the revision before proceeding. Do not run multiple migrations concurrently.
-3. Create enabled Keycloak users separately, issue temporary passwords and require changes. Passwords do not transfer from the old provider.
-4. Review each mapping of HR account ID to Keycloak issuer and subject. Link existing accounts with the operator tool in the README. Never infer identity from matching email addresses or subject strings. An existing administrator can be relinked by account ID; first-admin bootstrap is only for a database without an administrator.
-5. Verify IDs, employees, roles, manager relationships, leave records, PDF access, denied unlinked users, and local disabling. Keep the matching old backup, application and configuration for the rollback window. Restoring the old version also requires the old provider to remain usable.
+## 2. Kontrola działającego środowiska
 
-For a legacy SQLite import, work from a verified offline snapshot and matching PDF copy. Migrate a **new empty** PostgreSQL database first, then use `scripts/migrate_sqlite_to_postgres.py` with its documented `--source`, `--uploads-dir` and `--confirm-offline` arguments. The import does not transfer passwords or identity links. Validate the imported records and files before cutover.
-
-## Backups and recovery
-
-Volumes persist through container replacement but are not backups. With writers stopped, back up **both databases and the matching PDFs** at the same point in time; record image digests, database major versions and configuration. For example, after setting a restrictive `umask` and choosing a protected backup directory:
+Wykonujemy te polecenia w katalogu repozytorium i z nazwą **rzeczywiście używanego** projektu Compose:
 
 ```bash
-umask 077
-docker compose exec -T db pg_dump -U hr_owner -d hr -Fc > hr.dump
-docker compose exec -T identity-db pg_dump -U keycloak -d keycloak -Fc > keycloak.dump
-docker compose run --rm --no-deps app tar -cf - -C /app/uploads . > uploads.tar
+export COMPOSE_PROJECT_NAME=hr-calendar-test
+docker compose config --quiet
+docker compose ps
+docker compose exec app python -m alembic current
+docker compose logs --tail=80 app
 ```
 
-Encrypt the backups and store them off-host with controlled access and a retention policy. Regularly restore both databases and trusted PDF archives into **new isolated volumes** using compatible database versions and the matching application configuration. Check user links, permissions and PDF contents. Never restore over live data. The disposable Compose smoke test exercises an isolated restore but does not replace an operator's recovery drill.
+Oczekiwana rewizja migracji dla obecnego kalendarza to `20261127_04`. Jeśli baza ma inną wersję, najpierw ustalamy przyczynę, zamiast uruchamiać migrację na ślepo. Endpoint `/health` sprawdza działanie aplikacji, ale nie dowodzi poprawnego logowania ani dostępności obu baz.
 
-## Credentials, upgrades and monitoring
+## 3. Pierwsze uruchomienie
 
-The local secret creation script sets host directory mode 700 and file mode 600. Verify actual container read access for your Docker environment; Compose file-backed secrets and process environments are visible to sufficiently privileged host administrators. Do not commit secrets or put them in images. Keep and protect Caddy's private CA data; distribute only the public root certificate for local trust.
+Zaczynamy od [instrukcji głównej](../../README.md). Jeżeli to nowa instalacja, skrypt `scripts/local-compose-up.sh` przygotowuje sekrety i lokalne HTTPS.
 
-Database initialization settings apply only to new volumes. Changing a password file alone does not update a PostgreSQL role. Plan rotations, change the credential in its service using a protected administrative method, update the corresponding file, restart affected clients and verify access. Coordinate Keycloak API client secret rotation with its protected runtime file. Establish a separate operator administrator before retiring bootstrap credentials; the local setup script currently expects bootstrap access when configuring the client.
+Dopiero dla **nowej pustej bazy HR** tworzymy tabele jako właściciel bazy:
 
-Review Keycloak and database upgrade guidance, back up first, pin and scan every runtime image, and rehearse upgrades and restores. Keep the CI security gates enabled and resolve current findings before deployment. Monitor backup age, disk space, service health, certificate expiry and errors. A health check alone does not prove that login or HR access works.
+```bash
+docker compose run --rm --no-deps \
+  -v "$PWD/deploy/secrets/hr-db-owner-password:/run/secrets/migration_password:ro" \
+  -e HR_DATABASE_USER=hr_owner \
+  -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password \
+  app alembic upgrade head
+```
 
-For a later VM, use controlled DNS and a publicly trusted certificate with a separate VM configuration, restrict access to authorized users and operators, and verify TLS, permissions and backups. The local CA and loopback settings are not a VM deployment recipe. SMTP is needed for emailed password resets; without it an administrator resets passwords in Keycloak. MFA requires explicit configuration. One host is not highly available and cannot protect its data from a compromised host.
+Nie wykonujemy tego automatycznie na już działającym środowisku testowym.
+
+## 4. Konta i hasła
+
+Hasła użytkowników należą do Keycloak. W bazie HR zapisujemy rolę, dane pracownika i powiązanie z identyfikatorem Keycloak (UUID). Dla nowego użytkownika najpierw zakładamy konto w realmie `hr`, a następnie wiążemy je z odpowiednim kontem HR — instrukcja jest w [opisie administracji](RESTORED_UI_KEYCLOAK_PL.md).
+
+Hasła i sekrety są przechowywane lokalnie w plikach pod `deploy/secrets/`. Nie kopiujemy ich do czatu ani repozytorium. Zmiana pliku z hasłem PostgreSQL **nie zmienia** hasła istniejącej roli w bazie — te czynności trzeba skoordynować.
+
+## 5. Kopie zapasowe
+
+Ważne dane są w trzech miejscach: PostgreSQL HR, PostgreSQL Keycloak oraz wolumenie PDF. Wszystkie trzy elementy powinny pochodzić z tego samego punktu w czasie.
+
+Przed kopią zatrzymujemy zapisy, zapisujemy wersje obrazów i konfiguracji, robimy `pg_dump` obu baz oraz archiwum `uploads`. Kopie przechowujemy poza maszyną, w miejscu chronionym hasłem lub szyfrowaniem. Sam wolumen Dockera nie jest kopią zapasową.
+
+Odtwarzanie testujemy w **oddzielnym projekcie Compose i na nowych wolumenach**. Sprawdzamy logowanie, powiązania kont, role, rekordy wniosków i możliwość odczytania PDF. Nie przywracamy backupu bezpośrednio na działającą bazę.
+
+Test izolowanego odtwarzania znajduje się w `scripts/ci-smoke.sh`. Nie zastępuje on pełnego planu backupu w prawdziwym środowisku.
+
+## 6. Aktualizacja i diagnostyka
+
+Przed aktualizacją sprawdzamy `git status`, migracje i posiadamy kopię ważnych danych. Sama zmiana kodu interfejsu nie wymaga resetowania bazy.
+
+```bash
+docker compose build app
+docker compose up -d --no-deps app
+docker compose ps
+docker compose logs --tail=100 app
+```
+
+Gdy logowanie działa, ale portal odmawia dostępu, sprawdzamy aktywność konta HR i powiązanie z UUID w Keycloak. Gdy nie działają dane kadrowe, sprawdzamy bazę HR i uprawnienia `hr_app`. Nie usuwamy wolumenów w celu naprawienia błędu.
+
+**Nie używamy `docker compose down -v` ani starych skryptów resetu SQLite/Auth na obecnej instalacji.**
+
+## 7. Ograniczenia
+
+Wykorzystujemy fikcyjne dane. Nie mamy jeszcze wdrożenia w chmurze ani potwierdzonych backupów poza maszyną demonstracyjną. Dostęp publiczny wymagałby osobnych reguł sieciowych, poprawnych certyfikatów, ochrony panelu Keycloak, monitorowania, bezpiecznego zarządzania sekretami i dalszych testów.

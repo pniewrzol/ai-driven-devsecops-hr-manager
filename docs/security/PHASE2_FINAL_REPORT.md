@@ -1,5 +1,8 @@
 # HR Leave Manager — Faza 2 SEC, raport implementacji
 
+> **Raport historyczny Fazy 2.** Zachowujemy opis ówczesnych napraw i wyników testów, bez przedstawiania ich jako obecnej wersji logowania. Aktualnie używamy Keycloak i PostgreSQL. Bieżące podsumowanie: [sprawozdanie projektu](../SPRAWOZDANIE_DEVSECOPS.md).
+
+
 ## Zakres i źródła
 
 Scenariusz 1 „Portal Kadrowy” (AI-Driven DevSecOps). Zakres: FastAPI, SQLite, portal WWW, konta pracowników i managerów, dane demo, ochrona PII i dokumentów, sesje HttpOnly/CSRF, RBAC. Faza 3 (Docker/cloud/CI-CD) jest poza zakresem.
