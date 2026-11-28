@@ -1,7 +1,33 @@
 import Keycloak from '/portal/static/keycloak-js-26.2.5/lib/keycloak.js';
 import {createLeaveUI} from './leave-ui.js';
+import {createAdminUI} from './admin-ui.js';
 
 const $=id=>document.getElementById(id);
+const themeStorageKey='hr-leave-manager-theme';
+const systemDark=window.matchMedia('(prefers-color-scheme: dark)');
+let savedTheme=null;
+try{const preferred=window.localStorage.getItem(themeStorageKey);if(preferred==='dark'||preferred==='light')savedTheme=preferred;}catch{}
+function applyTheme(){
+ const effective=savedTheme||(systemDark.matches?'dark':'light');
+ document.documentElement.dataset.theme=effective;
+ document.documentElement.style.colorScheme=effective;
+ const next=effective==='dark'?'light':'dark';
+ document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
+   button.setAttribute('aria-label',next==='dark'?'Zmień motyw na ciemny':'Zmień motyw na jasny');
+   button.setAttribute('aria-pressed',String(effective==='dark'));
+   button.querySelector('[data-theme-icon]').textContent=next==='dark'?'☾':'☀';
+   button.querySelector('[data-theme-label]').textContent=next==='dark'?'Tryb ciemny':'Tryb jasny';
+ });
+}
+function toggleTheme(){
+ savedTheme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+ try{window.localStorage.setItem(themeStorageKey,savedTheme);}catch{}
+ applyTheme();
+}
+document.querySelectorAll('[data-theme-toggle]').forEach(button=>button.addEventListener('click',toggleTheme));
+if(systemDark.addEventListener)systemDark.addEventListener('change',()=>{if(!savedTheme)applyTheme();});
+applyTheme();
+
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
@@ -11,12 +37,12 @@ function clearPortal(message=''){
  sessionGeneration++;
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
- $('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();
+ $('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();
  for(const id of ['leavePagination','approvalPagination','calendarGrid','calendarDayDetails','calendarBalance','dayOffList','calendarScope','entitlementEmployee'])$(id).replaceChildren();
  $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';
  $('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
- for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm'])$(id).reset();
- for(const id of ['employeeDialog','existingPdfDialog','detailDialog'])if($(id).open)$(id).close();
+ for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm'])$(id).reset();
+ for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog'])if($(id).open)$(id).close();
  for(const url of documentUrls)URL.revokeObjectURL(url);documentUrls.clear();
 }
 async function clearIdentityTokens(){
@@ -70,7 +96,7 @@ async function openPdf(attachmentId){
   window.setTimeout(()=>{if(documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);},60_000);
  }catch(error){if(objectUrl&&documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);popup?.close();if(generation===sessionGeneration)notice(error.message,true);}
 }
-function section(id){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===id));$('feedback').hidden=true;if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));}
+function section(id){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===id));$('feedback').hidden=true;if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.section)));
 document.querySelectorAll('[data-goto]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.goto)));
 const dateText=v=>new Date(`${v}T12:00:00`).toLocaleDateString('pl-PL');
@@ -87,6 +113,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[])actions.append(button('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
+const adminUI=createAdminUI({api,notice,employeeName,getEmployees:()=>employees,onChange:()=>refresh()});
 const leaveUI=createLeaveUI({
   api,notice,render,
   getAccount:()=>account,
@@ -136,7 +163,7 @@ $('cancelExistingPdf').addEventListener('click',()=>$('existingPdfDialog').close
 $('existingPdfForm').addEventListener('submit',async e=>{e.preventDefault();const file=$('existingPdfFile').files[0];const leaveId=Number(e.target.dataset.leaveId);if(!file||!leaveId)return;try{await uploadPdf(leaveId,file);$('existingPdfDialog').close();e.target.reset();await refresh();notice(`Dodano PDF do istniejącego zwolnienia #${leaveId}.`);}catch(err){notice(err.message,true);$('existingPdfDialog').close();}});
 $('leaveForm').addEventListener('submit',async e=>{e.preventDefault();const generation=sessionGeneration,form=e.target;const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;const chosenFile=$('newSickPdfFile').files[0];payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}if(chosenFile&&chosenFile.size>5*1024*1024){notice('PDF przekracza 5 MiB.',true);return;}try{const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(generation!==sessionGeneration)return;latestLeaveId=result.id;const sick=result.leave_type==='SICK';let uploadError=null;if(sick&&chosenFile){try{await uploadPdf(result.id,chosenFile);}catch(err){uploadError=err;}}if(generation!==sessionGeneration)return;$('uploadAfter').hidden=!sick||(!uploadError&&Boolean(chosenFile));$('createdLeaveId').textContent=`#${result.id}`;form.reset();updateSickPdfField();await refresh();notice(uploadError?`Wniosek #${result.id} zapisano, ale nie udało się dodać PDF: ${uploadError.message}. Możesz spróbować ponownie poniżej.`:sick?(chosenFile?'Zapisano zwolnienie i PDF.':'Zapisano zwolnienie. PDF można dodać teraz lub później.'):'Wniosek został zapisany.',Boolean(uploadError));}catch(err){notice(err.message,true);}});
 $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const file=$('uploadFile').files[0];if(!file){notice('Wybierz PDF.',true);return;}try{await uploadPdf(latestLeaveId,file);e.target.reset();await refresh();notice('Zapisano załącznik PDF.');}catch(err){notice(err.message,true);}});
-async function loggedIn(data){account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+async function loggedIn(data){account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');
