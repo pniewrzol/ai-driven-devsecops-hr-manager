@@ -1,6 +1,6 @@
 # Nowa baza demonstracyjna — Faza 3 (SQLite + PostgreSQL)
 
-> **Dokument archiwalny.** Opisuje wcześniejszy generator dla SQLite HR + PostgreSQL Auth. **Nie uruchamiać opisanych tu skryptów resetu** na obecnym środowisku Keycloak/PostgreSQL. Aktualny generator: [dane demo](DEMO_KEYCLOAK_POSTGRES_PL.md).
+> **Dokument archiwalny.** Opisuje wcześniejszy generator dla SQLite HR + PostgreSQL Auth. **Nie uruchamiać opisanych tu skryptów resetu** na obecnym środowisku Keycloak/PostgreSQL. Aktualny generator: [dane demo](keycloak-postgres-demo.md).
 
 
 Ten zestaw jest przeznaczony wyłącznie do laboratorium na studia. **Nie jest automatycznie uruchamiany przy starcie kontenerów.** Zastąpienie danych to osobna, świadoma operacja wymagająca flag potwierdzających i backupu.
@@ -104,4 +104,4 @@ Liczby z tabeli (18 pracowników, 19 kont, 81 wniosków, 30 PDF) dotyczą stanu 
 
 W aktualnej wersji Fazy 3 pojedynczy wniosek `SICK` może przechowywać wiele załączników. Właściciel i administrator mogą je usuwać wyłącznie do momentu rozpatrzenia wniosku (`PENDING`). Manager ma tylko dostęp do odczytu PDF i zatwierdzania/odrzucania wniosku. Każdy plik ma osobny limit 5 MiB.
 
-Przy zmianach kodu (w tym wyglądu formularzy i komunikatów błędów) stosuj jedynie `docker compose build hr-app && docker compose up -d hr-app`, bez resetowania bazy i bez ponownej migracji kont. Aktualne kryteria testowe: [REVIEW_2026-11-18.md](REVIEW_2026-11-18.md).
+Przy zmianach kodu (w tym wyglądu formularzy i komunikatów błędów) stosuj jedynie `docker compose build hr-app && docker compose up -d hr-app`, bez resetowania bazy i bez ponownej migracji kont. Aktualne kryteria testowe: [implementation-review-2026-11-18.md](implementation-review-2026-11-18.md).

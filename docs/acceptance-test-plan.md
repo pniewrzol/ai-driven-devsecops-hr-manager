@@ -47,4 +47,4 @@ Zrzuty ekranu powinny pokazywać efekt testu, ale nie powinny zawierać haseł, 
 - Zielony pełny przebieg CI na badanym SHA; bez nieoczekiwanych SKIP.
 - Osobny, ukończony test Keycloak/Chromium i podane wyniki.
 - Wszystkie scenariusze M01–M14 wykonane; ewentualne błędy zarejestrowane i poprawione albo świadomie zaakceptowane.
-- Dopiero wtedy uzupełniamy końcowe wyniki w `docs/SPRAWOZDANIE_DEVSECOPS.md`.
+- Dopiero wtedy uzupełniamy końcowe wyniki w `docs/devsecops-report.md`.

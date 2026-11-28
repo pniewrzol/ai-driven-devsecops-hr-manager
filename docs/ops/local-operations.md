@@ -43,7 +43,7 @@ Nie wykonujemy tego automatycznie na już działającym środowisku testowym.
 
 ## 4. Konta i hasła
 
-Hasła użytkowników należą do Keycloak. W bazie HR zapisujemy rolę, dane pracownika i powiązanie z identyfikatorem Keycloak (UUID). Dla nowego użytkownika najpierw zakładamy konto w realmie `hr`, a następnie wiążemy je z odpowiednim kontem HR — instrukcja jest w [opisie administracji](RESTORED_UI_KEYCLOAK_PL.md).
+Hasła użytkowników należą do Keycloak. W bazie HR zapisujemy rolę, dane pracownika i powiązanie z identyfikatorem Keycloak (UUID). Dla nowego użytkownika najpierw zakładamy konto w realmie `hr`, a następnie wiążemy je z odpowiednim kontem HR — instrukcja jest w [opisie administracji](keycloak-hr-administration.md).
 
 Hasła i sekrety są przechowywane lokalnie w plikach pod `deploy/secrets/`. Nie kopiujemy ich do czatu ani repozytorium. Zmiana pliku z hasłem PostgreSQL **nie zmienia** hasła istniejącej roli w bazie — te czynności trzeba skoordynować.
 
@@ -55,7 +55,7 @@ Przed kopią zatrzymujemy zapisy, zapisujemy wersje obrazów i konfiguracji, rob
 
 Odtwarzanie testujemy w **oddzielnym projekcie Compose i na nowych wolumenach**. Sprawdzamy logowanie, powiązania kont, role, rekordy wniosków i możliwość odczytania PDF. Nie przywracamy backupu bezpośrednio na działającą bazę.
 
-Test izolowanego odtwarzania znajduje się w `scripts/ci-smoke.sh`. Nie zastępuje on pełnego planu backupu w prawdziwym środowisku. Osobną listę scenariuszy manualnych i dowodów zapisaliśmy w [planie testów](../TESTY_AKCEPTACYJNE.md).
+Test izolowanego odtwarzania znajduje się w `scripts/ci-smoke.sh`. Nie zastępuje on pełnego planu backupu w prawdziwym środowisku. Osobną listę scenariuszy manualnych i dowodów zapisaliśmy w [planie testów](../acceptance-test-plan.md).
 
 ## 6. Aktualizacja i diagnostyka
 

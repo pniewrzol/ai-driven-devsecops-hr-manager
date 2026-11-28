@@ -17,7 +17,7 @@ Najpierw powstało proste API w Pythonie, oparte na FastAPI, SQLAlchemy i SQLite
 
 W dokumentacji Fazy 1 zapisano wynik **13 zaliczonych testów**, które sprawdzały działanie aplikacji i wybrane niebezpieczne zachowania. Zachowany punkt odniesienia to tag `phase-1-vulnerable`. Nie uruchamiamy tej wersji z prawdziwymi danymi.
 
-Dowód: [raport Fazy 1](../Phases/Phase1/PHASE_1_REPORT.md).
+Dowód: [raport Fazy 1](../phases/phase-1/phase-1-report.md).
 
 ## 3. Faza SEC — sprawdzanie i poprawa bezpieczeństwa
 
@@ -36,7 +36,7 @@ Najważniejsze problemy i poprawki:
 
 Historyczny raport Fazy 2 potwierdza **15 zaliczonych testów** po naprawach. W późniejszych iteracjach zmieniliśmy sposób logowania: obecnie korzystamy z Keycloak i tokenów dostępu, a role HR są przechowywane w bazie aplikacji. Historyczne sesje aplikacyjne i testy CSRF w dokumentacji Fazy 2 opisują starszą implementację, a nie dzisiejszy mechanizm logowania.
 
-Dokumenty: [raport Fazy 2](security/PHASE2_FINAL_REPORT.md), [macierz podatności](security/VULNERABILITIES_BEFORE_AFTER.md), [model STRIDE](../Phases/phase2-audit-deliverable/docs/security/02_THREAT_MODEL.md).
+Dokumenty: [raport Fazy 2](security/phase-2-final-report.md), [macierz podatności](security/vulnerabilities-before-after.md), [model STRIDE](../phases/phase-2-audit-deliverable/docs/security/threat-model.md).
 
 ## 4. Faza OPS — kontenery i automatyzacja
 
@@ -53,7 +53,7 @@ W GitHub Actions automatycznie wykonujemy:
 
 Przed kolejnymi testami potwierdziliśmy pełny zielony przebieg GitHub Actions dla PR #22 (workflow run [46154651871](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46154651871)): testy aplikacji, kontrole źródeł i zależności oraz obrazów i kontenerów zakończyły się sukcesem. W PR-ach #19–#22 uporządkowaliśmy dokumentację, przywróciliśmy diagram README, zmniejszyliśmy liczbę odczytów dni wolnych oraz poprawiliśmy blokowanie równoczesnych decyzji. To wynik **tego konkretnego PR**, nie potwierdzenie późniejszej ręcznej akceptacji ani działania w chmurze. Wyniki nowej serii testów i aktualnego SHA zostaną dopisane dopiero po zakończeniu weryfikacji.
 
-Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/PHASE3_OPS.md). Aktualny [model zagrożeń STRIDE](security/THREAT_MODEL_KEYCLOAK.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
+Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
 
 ## 5. Co działa w końcowej wersji
 
@@ -67,9 +67,9 @@ Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lo
 
 ## 6. Co zostało do zrobienia
 
-Przed końcowym podpisaniem sprawozdania wykonamy [testy funkcjonalne i bezpieczeństwa](TESTY_AKCEPTACYJNE.md): automatyczne (w tym odrębny Keycloak/Chromium) oraz manualne dla ról EMPLOYEE, MANAGER i ADMIN. **Nie wpisujemy wyniku PASS dla testów jeszcze niewykonanych.** Po sprawdzeniu dowodów i ewentualnych poprawkach uzupełnimy ostateczny stan testów.
+Przed końcowym podpisaniem sprawozdania wykonamy [testy funkcjonalne i bezpieczeństwa](acceptance-test-plan.md): automatyczne (w tym odrębny Keycloak/Chromium) oraz manualne dla ról EMPLOYEE, MANAGER i ADMIN. **Nie wpisujemy wyniku PASS dla testów jeszcze niewykonanych.** Po sprawdzeniu dowodów i ewentualnych poprawkach uzupełnimy ostateczny stan testów.
 
-**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](ops/DEPLOYMENT_OPTION_PROXMOX_CLOUDFLARE.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
+**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](ops/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
 
 Pozostałe ograniczenia:
 - Sprawdzanie PDF jest podstawowe; nie ma pełnego skanowania AV/CDR.
