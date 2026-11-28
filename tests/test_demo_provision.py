@@ -59,3 +59,11 @@ def test_exact_demo_dataset_and_role_hierarchy(tmp_path, monkeypatch):
                    for x in db.scalars(select(Account)))
         assert len(list(tmp_path.glob("*.pdf"))) == 30
     engine.dispose()
+
+
+def test_demo_provisioner_syntax():
+    # Admin-side host script is not executed during CI: do not contact Keycloak.
+    root = Path(__file__).resolve().parents[1]
+    for script in ("scripts/provision-demo.py", "scripts/seed_hr_postgres_demo.py", "scripts/demo_people.py"):
+        path = root / script
+        compile(path.read_text(encoding="utf-8"), str(path), "exec")
