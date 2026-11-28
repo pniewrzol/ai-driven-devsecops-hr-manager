@@ -1,6 +1,6 @@
 # Macierz SEC — podatności przed i po naprawie
 
-> **Porównanie historyczne.** Macierz przedstawia podatny prototyp i zabezpieczoną wersję Fazy 2. Fragmenty o hasłach i sesjach dotyczą tamtego etapu, a nie aktualnego logowania przez Keycloak. Opis obecnej wersji znajduje się w [sprawozdaniu](../SPRAWOZDANIE_DEVSECOPS.md).
+> **Porównanie historyczne.** Macierz przedstawia podatny prototyp i zabezpieczoną wersję Fazy 2. Fragmenty o hasłach i sesjach dotyczą tamtego etapu, a nie aktualnego logowania przez Keycloak. Opis obecnej wersji znajduje się w [sprawozdaniu](../devsecops-report.md).
 
 
 **Scenariusz:** HR Leave Manager; porównanie `phase-1-vulnerable` (`89093b6`) z `phase-2-secured` (`0781502`).  
@@ -32,7 +32,7 @@
 | pip-audit | 0 zgłoszonych CVE (16 zależności) | 0 zgłoszonych CVE (16 zależności) | Ocena badanych wersji zależności |
 | pytest | Bazowe testy podatności przechodziły, potwierdzając niebezpieczne zachowanie | **15 passed** | Testy nowej wersji weryfikują blokady i funkcjonalność |
 
-Źródła liczb: `Phases/phase2-audit-deliverable/docs/security/evidence/pytest-baseline.txt`, `docs/security/evidence/baseline/`, `docs/security/evidence/after/`.
+Źródła liczb: `phases/phase-2-audit-deliverable/docs/security/evidence/pytest-baseline.txt`, `docs/security/evidence/baseline/`, `docs/security/evidence/after/`.
 
 **Nie należy liczyć „6 wykryć SAST”**: sześć ustaleń pochodzi z przeglądu kodu i testów. Brak zgłoszeń automatycznych nie oznacza braku podatności.
 
@@ -45,9 +45,9 @@
 
 ## Referencje repozytorium
 
-- `Phases/phase2-audit-deliverable/docs/security/01_SECURITY_AUDIT.md` — ustalenia bazowe i ich poziom pewności.
-- `Phases/phase2-audit-deliverable/docs/security/02_THREAT_MODEL.md` — STRIDE.
-- `docs/security/PHASE2_FINAL_REPORT.md` — opis remediacji.
-- `docs/security/AI_RED_TEAM_METHODOLOGY.md` — rola AI i rozróżnienie hipotez od dowodów.
+- `phases/phase-2-audit-deliverable/docs/security/security-audit.md` — ustalenia bazowe i ich poziom pewności.
+- `phases/phase-2-audit-deliverable/docs/security/threat-model.md` — STRIDE.
+- `docs/security/phase-2-final-report.md` — opis remediacji.
+- `docs/security/ai-red-team-methodology.md` — rola AI i rozróżnienie hipotez od dowodów.
 
 **Wniosek:** wskazane wektory scenariusza akademickiego są objęte remediacją i testami regresji. Pozostaje ryzyko rezydualne wynikające z uproszczeń laboratoryjnych.

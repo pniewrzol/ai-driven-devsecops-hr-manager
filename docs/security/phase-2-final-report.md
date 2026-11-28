@@ -1,6 +1,6 @@
 # HR Leave Manager — Faza 2 SEC, raport implementacji
 
-> **Raport historyczny Fazy 2.** Zachowujemy opis ówczesnych napraw i wyników testów, bez przedstawiania ich jako obecnej wersji logowania. Aktualnie używamy Keycloak i PostgreSQL. Bieżące podsumowanie: [sprawozdanie projektu](../SPRAWOZDANIE_DEVSECOPS.md).
+> **Raport historyczny Fazy 2.** Zachowujemy opis ówczesnych napraw i wyników testów, bez przedstawiania ich jako obecnej wersji logowania. Aktualnie używamy Keycloak i PostgreSQL. Bieżące podsumowanie: [sprawozdanie projektu](../devsecops-report.md).
 
 
 ## Zakres i źródła
@@ -76,11 +76,11 @@ Konta i hasła demonstracyjne pozostawiono świadomie na potrzeby zaliczenia. Ap
 
 ## Uzupełnienia dokumentacyjne SEC
 
-- [Metodyka „Wirtualnego Red Teamera”](AI_RED_TEAM_METHODOLOGY.md) — rola AI, metoda, przykładowe (odtworzone, nie archiwalne) prompty, dowody i ograniczenia.
-- [Macierz podatności przed/po](VULNERABILITIES_BEFORE_AFTER.md) — SEC-001…SEC-006, OWASP/CWE, lokalizacje kodu, status bazowy, remediacja i testy regresji.
+- [Metodyka „Wirtualnego Red Teamera”](ai-red-team-methodology.md) — rola AI, metoda, przykładowe (odtworzone, nie archiwalne) prompty, dowody i ograniczenia.
+- [Macierz podatności przed/po](vulnerabilities-before-after.md) — SEC-001…SEC-006, OWASP/CWE, lokalizacje kodu, status bazowy, remediacja i testy regresji.
 
 Oba dokumenty są uzupełnieniem raportu SEC, a nie nowym wynikiem skanowania. Historyczne tagi nie ulegają zmianie.
 
 ## Odniesienie do Fazy 3 (18 listopada 2026)
 
-Niniejszy raport pozostaje **historycznym raportem Fazy 2 SEC**. Nie aktualizujemy historycznej liczby testów, kont ani wyników SAST tak, jakby były wynikami obecnej Fazy 3. W tamtym okresie gałąź `feature/phase-3-ops` przeniosła konta i sesje z SQLite do osobnej PostgreSQL, dodała kontener non-root, CI/CD, rozszerzone testy oraz wielokrotne załączniki PDF z możliwością ich usuwania przed finalizacją. Późniejsze wydania zastąpiły ten układ przez Keycloak i dwie bazy PostgreSQL; gałąź historyczna została usunięta, ale zmiany są widoczne w historii Git. Opis bieżącej implementacji, znanych ograniczeń i weryfikacji jest w [REVIEW_2026-11-18.md](../ops/REVIEW_2026-11-18.md) oraz [PHASE3_OPS.md](../ops/PHASE3_OPS.md). Oddzielne wyniki CI należy pobierać z konkretnego GitHub Actions run, nie z tego historycznego raportu.
+Niniejszy raport pozostaje **historycznym raportem Fazy 2 SEC**. Nie aktualizujemy historycznej liczby testów, kont ani wyników SAST tak, jakby były wynikami obecnej Fazy 3. W tamtym okresie gałąź `feature/phase-3-ops` przeniosła konta i sesje z SQLite do osobnej PostgreSQL, dodała kontener non-root, CI/CD, rozszerzone testy oraz wielokrotne załączniki PDF z możliwością ich usuwania przed finalizacją. Późniejsze wydania zastąpiły ten układ przez Keycloak i dwie bazy PostgreSQL; gałąź historyczna została usunięta, ale zmiany są widoczne w historii Git. Opis bieżącej implementacji, znanych ograniczeń i weryfikacji jest w [implementation-review-2026-11-18.md](../ops/implementation-review-2026-11-18.md) oraz [local-operations.md](../ops/local-operations.md). Oddzielne wyniki CI należy pobierać z konkretnego GitHub Actions run, nie z tego historycznego raportu.

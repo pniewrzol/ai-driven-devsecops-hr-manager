@@ -1,13 +1,13 @@
 # Pakiet audytu bazowego — Faza 2 SEC
 
-> **Archiwalny artefakt audytu sprzed remediacji.** Poniższe kroki były instrukcją z chwili rozpoczęcia Fazy 2. Faza 2 została później ukończona i scalona do `main` przez PR #1. Raport końcowy Fazy 2: [PHASE2_FINAL_REPORT.md](../../docs/security/PHASE2_FINAL_REPORT.md). Aktualny model Keycloak: [THREAT_MODEL_KEYCLOAK.md](../../docs/security/THREAT_MODEL_KEYCLOAK.md).
+> **Archiwalny artefakt audytu sprzed remediacji.** Poniższe kroki były instrukcją z chwili rozpoczęcia Fazy 2. Faza 2 została później ukończona i scalona do `main` przez PR #1. Raport końcowy Fazy 2: [phase-2-final-report.md](../../docs/security/phase-2-final-report.md). Aktualny model Keycloak: [keycloak-threat-model.md](../../docs/security/keycloak-threat-model.md).
 
 Pakiet zawiera **dokumentację i dowód testów**, nie zmienia kodu aplikacji i nie zawiera bazy/załączników użytkownika.
 
-- `docs/security/01_SECURITY_AUDIT.md` — ustalenia audytu, ograniczenia i dowody.
-- `docs/security/02_THREAT_MODEL.md` — model STRIDE i granice zaufania.
-- `docs/security/03_VULNERABILITY_REGISTER.md` — rejestr podatności.
-- `docs/security/04_REMEDIATION_PLAN.md` — kolejność wdrożenia sesji, CSRF, RBAC, ochrony plików i testów.
+- `docs/security/security-audit.md` — ustalenia audytu, ograniczenia i dowody.
+- `docs/security/threat-model.md` — model STRIDE i granice zaufania.
+- `docs/security/vulnerability-register.md` — rejestr podatności.
+- `docs/security/remediation-plan.md` — kolejność wdrożenia sesji, CSRF, RBAC, ochrony plików i testów.
 - `docs/security/evidence/pytest-baseline.txt` — realny wynik 15/15 testów na archiwalnej bazie źródeł.
 
 ## Bezpieczne przeniesienie do repozytorium użytkownika

@@ -16,9 +16,9 @@ Rola „Red Teamera” była tu **symulowaną analizą aplikacji i testami lokal
 
 ## 2. Metoda: hipoteza → dowód → naprawa → regresja
 
-1. **Ustalenie punktu odniesienia:** tag `phase-1-vulnerable`; dowody działania MVP: `Phases/Phase1/`.
-2. **Przegląd kodu:** `Phases/phase2-audit-deliverable/docs/security/01_SECURITY_AUDIT.md`, rejestr SEC-001…SEC-006.
-3. **Threat Modeling (STRIDE):** `Phases/phase2-audit-deliverable/docs/security/02_THREAT_MODEL.md`; określenie danych HR, przepływów i granic zaufania.
+1. **Ustalenie punktu odniesienia:** tag `phase-1-vulnerable`; dowody działania MVP: `phases/phase-1/`.
+2. **Przegląd kodu:** `phases/phase-2-audit-deliverable/docs/security/security-audit.md`, rejestr SEC-001…SEC-006.
+3. **Threat Modeling (STRIDE):** `phases/phase-2-audit-deliverable/docs/security/threat-model.md`; określenie danych HR, przepływów i granic zaufania.
 4. **Testy potwierdzające:** w wersji podatnej historyczne testy `test_known_flaw_*` (archiwum `docs/security/legacy_phase1_tests/`); testy po naprawie: `tests/test_security_phase2.py`.
 5. **SAST/SCA:** Semgrep, Bandit, pip-audit; pliki `docs/security/evidence/baseline/` i `docs/security/evidence/after/`.
 6. **Remediacja:** sesje HttpOnly/CSRF, RBAC i scoping rekordów, ograniczenie załączników do `SICK`, kontrola PDF oraz limit 5 MiB.
@@ -40,7 +40,7 @@ Poniższe polecenia są **rekonstrukcją/szablonami demonstracyjnymi**, możliwy
 
 > Zidentyfikuj zasoby PII i dokumentów HR, granice zaufania oraz przepływy Browser → FastAPI → SQLite/uploads. Zastosuj STRIDE: Spoofing, Tampering, Repudiation, Information Disclosure, DoS i Elevation of Privilege. Dla każdego ryzyka określ, które zachowanie API należy przetestować. Nie utożsamiaj każdej kategorii z potwierdzonym exploitem.
 
-**Dokumentowany rezultat:** model STRIDE w `02_THREAT_MODEL.md`.
+**Dokumentowany rezultat:** model STRIDE w `threat-model.md`.
 
 ### Prompt C — projekt zabezpieczeń
 
@@ -52,7 +52,7 @@ Poniższe polecenia są **rekonstrukcją/szablonami demonstracyjnymi**, możliwy
 
 > Porównaj raporty JSON Semgrep, Bandit i pip-audit z testami aplikacji. Wyjaśnij, dlaczego puste `results` nie wykluczają błędów logiki biznesowej, RBAC i IDOR. Nie przypisuj narzędziu wykryć, których nie ma w jego raporcie.
 
-**Dokumentowany rezultat:** raport bazowy `docs/security/06_AUTOMATED_BASELINE_RESULTS.md` oraz końcowy `docs/security/PHASE2_FINAL_REPORT.md`. W obu seriach skanów 0 automatycznych zgłoszeń; wykryte luki pochodzą z analizy kodu i testów.
+**Dokumentowany rezultat:** raport bazowy `docs/security/automated-baseline-results.md` oraz końcowy `docs/security/phase-2-final-report.md`. W obu seriach skanów 0 automatycznych zgłoszeń; wykryte luki pochodzą z analizy kodu i testów.
 
 ## 4. Rozdzielenie poziomów dowodów
 
@@ -68,16 +68,16 @@ Poniższe polecenia są **rekonstrukcją/szablonami demonstracyjnymi**, możliwy
 
 - Nie odnotowano formalnych ocen CVSS ani pełnych pomiarów ataków wydajnościowych.
 - Wersja Fazy 2 nie jest deklarowana jako produkcyjna: brak zaawansowanego parsowania/AV dla PDF, globalnego rate limiting logowania i pełnego audytu decyzji.
-- Pośredni `07_SEC_R1_IMPLEMENTATION.md` oraz bazowe raporty opisują historyczny stan, a nie politykę finalnego kodu.
+- Pośredni `sec-r1-implementation.md` oraz bazowe raporty opisują historyczny stan, a nie politykę finalnego kodu.
 - Same wartości `15 passed` i `0 findings` nie stanowią dowodu absolutnego bezpieczeństwa.
 
 ## 6. Materiały umożliwiające odtworzenie
 
-- Baseline i historia: `phase-1-vulnerable`, `Phases/Phase1/`.
-- Model i przegląd: `Phases/phase2-audit-deliverable/docs/security/`.
+- Baseline i historia: `phase-1-vulnerable`, `phases/phase-1/`.
+- Model i przegląd: `phases/phase-2-audit-deliverable/docs/security/`.
 - Źródła oraz testy po naprawie: `app/`, `tests/test_security_phase2.py`.
 - Dane skanów: `docs/security/evidence/{baseline,after}/`.
-- Wyniki testów i opis ograniczeń: `docs/security/PHASE2_FINAL_REPORT.md`.
-- Macierz podatności i porównanie wersji: `docs/security/VULNERABILITIES_BEFORE_AFTER.md`.
+- Wyniki testów i opis ograniczeń: `docs/security/phase-2-final-report.md`.
+- Macierz podatności i porównanie wersji: `docs/security/vulnerabilities-before-after.md`.
 
 **Wniosek:** wykorzystanie AI w charakterze „Wirtualnego Red Teamera” było elementem iteracyjnego przeglądu kodu i projektowania testów. Decyzję o istnieniu podatności opierano na kodzie i wynikach testów, nie na samym wskazaniu modelu.
