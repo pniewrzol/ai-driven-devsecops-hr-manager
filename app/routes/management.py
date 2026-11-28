@@ -28,11 +28,11 @@ class AssignmentIn(BaseModel):
     manager_account_id: int | None
 
 
-def _check_subject(subject: str, db: Session) -> None:
+def _check_subject(subject: str, db: Session) -> dict[str, object]:
     if db.scalar(select(Account).where(Account.identity_issuer == IDENTITY_ISSUER, Account.identity_uid == subject)):
         raise HTTPException(409, "Identity already linked to account")
     try:
-        lookup_identity(subject)
+        return lookup_identity(subject)
     except InvalidIdentityToken as exc:
         raise HTTPException(422, "Keycloak user does not exist or is disabled") from exc
     except IdentityProviderUnavailable as exc:
@@ -50,6 +50,16 @@ def _account_response(account: Account) -> dict:
     }
 
 
+@router.get("/accounts")
+def list_accounts(db: Session = Depends(get_db), actor: Account = Depends(require_user)):
+    """Admin-only HR account directory. Authentication credentials stay in Keycloak."""
+    require_admin(actor)
+    return [
+        {**_account_response(item), "is_active": item.is_active}
+        for item in db.scalars(select(Account).order_by(Account.id)).all()
+    ]
+
+
 @router.post("/accounts", status_code=201)
 def create_account(data: AccountIn, db: Session = Depends(get_db), actor: Account = Depends(require_user)):
     require_admin(actor)
@@ -65,7 +75,9 @@ def create_account(data: AccountIn, db: Session = Depends(get_db), actor: Accoun
         raise HTTPException(422, "Employee record required")
     if data.employee_id is not None and db.scalar(select(Account).where(Account.employee_id == data.employee_id)):
         raise HTTPException(409, "Employee already linked to account")
-    _check_subject(data.identity_subject, db)
+    identity = _check_subject(data.identity_subject, db)
+    if str(identity.get("email", "")).casefold() != data.email.strip().casefold():
+        raise HTTPException(422, "Keycloak email must match HR account email")
     account = Account(
         email=data.email.lower().strip(),
         identity_issuer=IDENTITY_ISSUER,
@@ -100,7 +112,9 @@ def link_account_identity(
         raise HTTPException(404, "Account not found")
     if account.identity_uid is not None or account.identity_issuer is not None:
         raise HTTPException(409, "Account already has an identity link")
-    _check_subject(data.identity_subject, db)
+    identity = _check_subject(data.identity_subject, db)
+    if str(identity.get("email", "")).casefold() != account.email.casefold():
+        raise HTTPException(422, "Keycloak email must match HR account email")
 
     account.identity_issuer = IDENTITY_ISSUER
     account.identity_uid = data.identity_subject
