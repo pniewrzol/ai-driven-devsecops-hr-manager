@@ -29,6 +29,7 @@ Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-D
 
 - `phases/phase-1/` — pierwszy działający, celowo podatny prototyp FastAPI/SQLite.
 - `phases/phase-2-audit-deliverable/` — audyt i model STRIDE przygotowane dla prototypu.
+- `phases/legacy-tools/seed-demo-sqlite.py.txt` — archiwalny generator SQLite, zachowany jako plik tekstowy. **Nie jest częścią obecnego środowiska**; używamy `scripts/provision-demo.py`.
 - `docs/security/automated-baseline-results.md`, `sec-r1-implementation.md`, `phase-2-final-report.md`, `ai-red-team-methodology.md`, `vulnerabilities-before-after.md` — wyniki, dowody i opis zmian w Fazie 2.
 - `docs/ops/legacy-demo-data.md`, `legacy-split-databases.md`, `implementation-review-2026-11-18.md`, `devsecops-audit-2026-11-18.md` — wcześniejsza Faza 3, gdy wykorzystywano SQLite HR i osobny PostgreSQL do logowania.
 - `docs/ops/evidence/` — zachowane wyniki skanów z określonych dni. Nie świadczą o stanie dzisiejszych obrazów.
