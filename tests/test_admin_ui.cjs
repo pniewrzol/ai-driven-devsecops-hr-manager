@@ -39,6 +39,8 @@ function harness(){
  const context=vm.createContext({document,FormData:FormDataMock});
  const factory=vm.runInContext(source+'\ncreateAdminUI;',context);
  const admin=factory({api,notice:(...args)=>notices.push(args),employeeName:id=>'Pracownik #'+id,getEmployees:()=>fakeEmployees,onChange:async()=>{}});
+ // Statyczny formularz managera istnieje w HTML zanim użytkownik otworzy dialog.
+ document.getElementById('managerSelect');
  return {elements,calls,notices,admin};
 }
 test('administrator directory renders employees and accounts from protected API',async()=>{
