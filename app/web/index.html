@@ -26,6 +26,7 @@
       <button class="nav" data-section="calendarView">▦ <span>Kalendarz</span></button>
       <button class="nav" data-section="new">＋ <span>Nowy wniosek</span></button>
       <button class="nav" data-section="approvals" id="approvalNav" hidden>✓ <span>Do zatwierdzenia</span></button>
+      <button class="nav" data-section="teamView" id="teamNav" hidden>◷ <span>Dostępność zespołu</span></button>
       <button class="nav" data-section="administration" id="adminNav" hidden>⚙ <span>Administracja</span></button>
       <div class="sidefoot">Wersja demonstracyjna · DevSecOps<br><span>Keycloak / Bearer / RBAC</span></div>
     </aside>
@@ -35,11 +36,11 @@
         <div class="warning" role="note"><strong>Środowisko demonstracyjne.</strong> Wersja demonstracyjna: korzystaj wyłącznie z danych testowych.</div>
         <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
         <section id="dashboard" class="section active">
-          <div class="headline"><div><div class="eyebrow">PRZEGLĄD</div><h1>Twój panel urlopowy</h1><p>Wszystkie wnioski i ich statusy w jednym miejscu.</p></div><button class="primary" data-goto="new">+ Złóż wniosek</button></div>
+          <div class="headline"><div><div class="eyebrow">PRZEGLĄD</div><h1>Twój panel HR</h1><p>Wszystkie wnioski i ich statusy w jednym miejscu.</p></div><button class="primary" data-goto="new">+ Złóż wniosek</button></div>
           <div class="stats"><article class="stat"><span>Wszystkie wnioski</span><strong id="countTotal">0</strong><small>Łączna liczba</small></article><article class="stat"><span>Oczekujące</span><strong id="countPending">0</strong><small>Do rozpatrzenia</small></article><article class="stat"><span>Zaakceptowane</span><strong id="countApproved">0</strong><small>Zatwierdzone</small></article></div>
           <div class="panel"><div class="panelhead"><div><h2>Ostatnie wnioski</h2><p>Historia Twoich zgłoszeń</p></div><button class="linkbtn" data-goto="requests">Zobacz wszystkie →</button></div><div id="recentRequests"></div></div>
         </section>
-        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Wnioski urlopowe</h1><p>Filtruj, sortuj i przeglądaj wyniki po 20, 50 lub 100 pozycji.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div>
+        <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">EWIDENCJA</div><h1>Wnioski pracownicze</h1><p>Filtruj, sortuj i przeglądaj wyniki po 20, 50 lub 100 pozycji.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div>
           <div class="panel">
             <form id="leaveSearchForm" class="filter-form" aria-label="Filtrowanie wniosków">
               <label class="team-only">Pracownik<input name="name" placeholder="Imię lub nazwisko"></label>
@@ -57,6 +58,13 @@
           </div>
         </section>
         <section id="approvals" class="section"><div class="headline"><div><div class="eyebrow">ZESPÓŁ</div><h1>Wnioski do zatwierdzenia</h1><p>Wyłącznie pracownicy przypisani do Twojego zespołu.</p></div></div><div class="panel"><form id="approvalSearchForm" class="filter-form"><label>Pracownik<input name="name" placeholder="Imię lub nazwisko"></label><label>Od<input name="date_from" type="date"></label><label>Do<input name="date_to" type="date"></label><label>Sortuj<select name="sort_by"><option value="start_date">Daty rozpoczęcia</option><option value="employee">Nazwiska</option><option value="created_at">Daty złożenia</option></select></label><label>Kolejność<select name="direction"><option value="desc">Malejąco</option><option value="asc">Rosnąco</option></select></label><button class="secondary" type="submit">Filtruj</button><button class="secondary" type="reset">Wyczyść</button></form><div id="approvalRequests" class="scrollable-results"></div><div id="approvalPagination" class="pagination"></div><h2 class="history-heading">Historia rozpatrzonych wniosków</h2><p class="history-hint">Zatwierdzone i odrzucone wnioski zespołu; osobna paginacja.</p><div id="approvalHistory" class="scrollable-results"></div><div id="approvalHistoryPagination" class="pagination"></div></div></section>
+        <section id="teamView" class="section">
+          <div class="headline"><div><div class="eyebrow">ZESPÓŁ</div><h1>Planowana dostępność</h1><p>Na podstawie zatwierdzonych wniosków, bez śledzenia obecności.</p></div></div>
+          <div class="panel">
+            <div class="team-controls"><label>Wybierz dzień <input id="teamDay" type="date" min="2000-01-01" max="2100-12-31"></label><button type="button" class="secondary" id="teamRefresh">Odśwież</button></div>
+            <div id="teamAvailability" aria-live="polite"></div>
+          </div>
+        </section>
         <section id="administration" class="section">
           <div class="headline"><div><div class="eyebrow">ADMINISTRACJA</div><h1>Użytkownicy i ewidencja HR</h1><p>Tożsamości i hasła są zarządzane w Keycloak. Tutaj zarządzasz rolami HR i przypisaniami.</p></div><div class="formactions"><button type="button" class="secondary" id="adminAddEmployee">+ Pracownik</button><button type="button" class="primary" id="adminAddAccount">+ Powiąż konto Keycloak</button></div></div>
           <div class="panel"><div class="panelhead"><div><h2>Pracownicy i przypisania</h2><p>Pracownicy bez konta również są widoczni.</p></div></div><div id="adminEmployees"></div></div>
