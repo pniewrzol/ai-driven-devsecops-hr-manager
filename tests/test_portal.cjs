@@ -119,6 +119,9 @@ test('login uses authorization code PKCE and the exact portal redirect', async (
   assert.equal(p.auth.options.flow, 'standard');
   assert.equal(p.auth.options.pkceMethod, 'S256');
   assert.equal(p.auth.options.checkLoginIframe, false);
+  assert.equal(p.auth.options.onLoad, 'check-sso');
+  assert.equal(p.elements.get('authLoading').hidden, true);
+  assert.equal(p.elements.get('loginScreen').hidden, false);
   assert.equal(p.auth.options.redirectUri, 'https://hr.example.test/portal');
   await p.elements.get('loginForm').trigger('submit');
   assert.equal(p.auth.loginOptions.redirectUri, 'https://hr.example.test/portal');
@@ -142,6 +145,8 @@ test('callback loads account and refreshes access token before every protected c
   const p = portal({authenticated: true});
   await login(p);
   assert.equal(p.elements.get('appShell').hidden, false);
+  assert.equal(p.elements.get('authLoading').hidden, true);
+  assert.equal(p.elements.get('loginScreen').hidden, true);
   const calls = p.requests.filter(r => r.path !== '/auth/config');
   assert.equal(calls.length, 5);
   assert.equal(calls[0].options.headers.get('authorization'),'Bearer token-1');
@@ -175,6 +180,7 @@ test('rejects invalid provider and login redirects and handles callback errors',
   await login(p);
   assert.equal(p.elements.get('appShell').hidden, true);
   assert.equal(p.elements.get('loginSubmit').disabled, true);
+  assert.equal(p.elements.get('authLoading').hidden, true);
 });
 
 test('denied account leaves no HR data or tokens', async () => {
