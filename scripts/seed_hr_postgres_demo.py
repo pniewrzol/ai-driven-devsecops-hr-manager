@@ -18,7 +18,7 @@ from app.config import IDENTITY_ISSUER, UPLOAD_DIR
 from app.database import SessionLocal
 from app.models import Account, Attachment, Employee, LeaveRequest, ExtraDayOff, LeaveEntitlement
 
-from demo_people import PEOPLE, MANAGERS, STAFF
+from scripts.demo_people import PEOPLE, MANAGERS, STAFF
 EMAILS = {p[2] for p in PEOPLE}
 EMAIL_RE = re.compile(r"^[a-z0-9._-]+@example\.test$")
 
