@@ -9,7 +9,7 @@ flowchart TD
     Browser[Przeglądarka / użytkownik] -->|HTTPS| Caddy[Caddy]
     Caddy -->|/portal i API| API[FastAPI]
     Caddy -->|/identity| KC[Keycloak]
-    Browser -->|Bearer token dla chronionego API| API
+    Browser -->|Bearer token w żądaniach API przez HTTPS| Caddy
     API -->|JWT: podpis i żądanie introspekcji przez Caddy| Caddy
     API -->|uprawnienia, wnioski, metadane| HR[(PostgreSQL HR)]
     API -->|PDF po kontroli dostępu| PDF[(Wolumen uploads)]
