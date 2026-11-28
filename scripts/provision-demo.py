@@ -86,7 +86,7 @@ def request(base: str, ctx, path: str, method="GET", body=None, token=None, form
 
 def compose(command: list[str], input_data=None):
     cmd = ["docker", "compose", "exec", "-T", "app", "python",
-           "/app/scripts/seed_hr_postgres_demo.py", *command]
+           "-m", "scripts.seed_hr_postgres_demo", *command]
     result = subprocess.run(cmd, cwd=ROOT, input=input_data, text=True, capture_output=True)
     if result.returncode:
         # Skrypt HR nie wypisuje sekretów.
