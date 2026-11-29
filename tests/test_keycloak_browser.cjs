@@ -153,6 +153,27 @@ async function main() {
   assert(downloadedPdf.equals(pdf), `Displayed PDF differs from uploaded fixture (received ${downloadedPdf.length} bytes, expected ${pdf.length})`);
   await popup.close();
 
+  stage = 'server-generated request PDF';
+  const generatedPopupPromise = page.waitForEvent('popup');
+  const generatedResponsePromise = page.waitForResponse(response =>
+    /\/leaves\/\d+\/document$/.test(new URL(response.url()).pathname)
+    && response.request().method() === 'GET'
+  );
+  await page.locator('#allRequests').getByRole('button', { name: 'Pobierz wniosek PDF' }).first().click();
+  const generatedPopup = await generatedPopupPromise;
+  const generatedResponse = await generatedResponsePromise;
+  assert.equal(generatedResponse.status(), 200);
+  assert.match(generatedResponse.headers()['content-type'], /^application\/pdf/);
+  assert.equal(generatedResponse.headers()['cache-control'], 'private, no-store');
+  assert(/^Bearer /.test(generatedResponse.request().headers().authorization || ''));
+  await generatedPopup.waitForURL(/^blob:/);
+  const generatedBytes = Buffer.from(await page.evaluate(async () =>
+    Array.from(new Uint8Array(await window.__browserSmokePdf.arrayBuffer()))
+  ));
+  assert.equal(generatedBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert(generatedBytes.includes(Buffer.from('%%EOF')));
+  await generatedPopup.close();
+
   stage = 'token refresh';
   await page.waitForTimeout(20000);
   const refreshed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token') && new URLSearchParams(response.request().postData() || '').get('grant_type') === 'refresh_token');
