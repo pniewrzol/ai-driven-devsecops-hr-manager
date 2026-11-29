@@ -6,7 +6,7 @@
 !alembic.ini
 !migrations/
 !migrations/**
-!create-account.py
+!create_account.py
 !scripts/
 !scripts/demo_people.py
 !scripts/seed_hr_postgres_demo.py

@@ -1,6 +1,6 @@
 """Niedestrukcyjny importer fikcyjnych danych HR do pustego PostgreSQL.
 
-Uruchamiany TYLKO przez scripts/provision-demo.py po utworzeniu kont Keycloak.
+Uruchamiany TYLKO przez scripts/provision_demo.py po utworzeniu kont Keycloak.
 Domyślnie wykonuje kontrolę. --apply wymaga mapy tożsamości na stdin.
 """
 import argparse

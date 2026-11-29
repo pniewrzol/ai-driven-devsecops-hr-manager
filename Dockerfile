@@ -47,7 +47,7 @@ COPY scripts/demo_people.py ./scripts/demo_people.py
 COPY scripts/seed_hr_postgres_demo.py ./scripts/seed_hr_postgres_demo.py
 COPY scripts/demo_sick_pdf.py ./scripts/demo_sick_pdf.py
 COPY scripts/upgrade_demo_sick_attachments.py ./scripts/upgrade_demo_sick_attachments.py
-COPY create-account.py ./create-account.py
+COPY create_account.py ./create_account.py
 
 # Run the application with the restricted account created above.
 USER 10001:10001

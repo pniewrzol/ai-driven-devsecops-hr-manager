@@ -19,13 +19,13 @@ Najpierw uruchamiamy infrastrukturę i wykonujemy migracje dla pustej bazy zgodn
 
 ```bash
 export COMPOSE_PROJECT_NAME=hr-calendar-test
-python scripts/provision-demo.py --check
+python scripts/provision_demo.py --check
 ```
 
 Dopiero po potwierdzeniu, że kontrola się powiodła i dane są jednorazowe:
 
 ```bash
-python scripts/provision-demo.py --apply
+python scripts/provision_demo.py --apply
 ```
 
 **Uwaga:** przy nieudanym lub przerwanym tworzeniu kont nie uruchamiamy `--apply` ponownie bez sprawdzenia stanu Keycloak i bazy HR. Nie wykonujemy tego na istniejącym `hr-calendar-test`, jeżeli zawiera już konta.
