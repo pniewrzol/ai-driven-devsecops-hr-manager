@@ -147,20 +147,22 @@ async function api(url,options={}){
  if(generation!==sessionGeneration)throw Error('Session ended');
  return data;
 }
-async function openPdf(attachmentId){
+async function openPdf(documentPath){
+ const pdfPath=typeof documentPath==='number'?`/attachments/${documentPath}`:documentPath;
+ if(!/^\/(?:attachments\/\d+|leaves\/\d+\/document)$/.test(pdfPath))throw Error('Nieprawidłowy adres dokumentu.');
  const popup=window.open('about:blank','_blank');
  if(popup)popup.opener=null;
  const generation=sessionGeneration;
  let objectUrl;
  try{
-  const response=await authorizedFetch(`/attachments/${attachmentId}`);
+  const response=await authorizedFetch(pdfPath);
   if((response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/pdf')throw Error('Nieprawidłowy dokument PDF.');
   const blob=await response.blob();
   if(await blob.slice(0,5).text()!=='%PDF-')throw Error('Nieprawidłowy dokument PDF.');
   if(generation!==sessionGeneration)throw Error('Session ended');
   objectUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));documentUrls.add(objectUrl);
   if(popup){popup.location.replace(objectUrl);}
-  else{const link=document.createElement('a');link.href=objectUrl;link.download=`leave-${attachmentId}.pdf`;link.click();}
+  else{const link=document.createElement('a');link.href=objectUrl;link.download=`wniosek-${pdfPath.split('/').filter(Boolean).join('-')}.pdf`;link.click();}
   window.setTimeout(()=>{if(documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);},60_000);
  }catch(error){if(objectUrl&&documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);popup?.close();if(generation===sessionGeneration)notice(error.message,true);}
 }
@@ -176,7 +178,7 @@ function detail(leave){const box=$('detailContent');box.replaceChildren();for(co
 $('closeDetails').addEventListener('click',()=>$('detailDialog').close());
 function render(target,rows,approvals=false){const host=$(target);host.replaceChildren();if(!rows.length){host.append(empty(approvals?'Brak wniosków do zatwierdzenia.':'Brak wniosków.'));return;}
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
- for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):(account?.role==='EMPLOYEE'?`#${leave.id}`:`#${leave.id} · ${employeeName(leave.employee_id)}`));cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.append(button('Szczegóły',()=>detail(leave)));
+ for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):(account?.role==='EMPLOYEE'?`#${leave.id}`:`#${leave.id} · ${employeeName(leave.employee_id)}`));cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');actions.append(button('Szczegóły',()=>detail(leave)));if(['VACATION','SICK','REMOTE_WORK'].includes(leave.leave_type))actions.append(button('Pobierz wniosek PDF',()=>openPdf(`/leaves/${leave.id}/document`)));
  if(approvals){if(leave.status==='PENDING'){actions.append(button('Zatwierdź',()=>decide(leave,'APPROVED')));actions.append(button('Odrzuć',()=>decide(leave,'REJECTED')));}}
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){actions.append(button('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Usuń PDF',async()=>{if(!window.confirm('Usunąć fikcyjny PDF '+a.original_filename+'?'))return;try{await api('/attachments/'+a.id,{method:'DELETE'});await refresh();notice('Usunięto PDF.');}catch(e){notice(e.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){actions.append(button('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
