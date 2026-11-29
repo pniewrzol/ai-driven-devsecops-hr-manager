@@ -19,31 +19,10 @@ from app.database import SessionLocal
 from app.models import Account, Attachment, Employee, LeaveRequest, ExtraDayOff, LeaveEntitlement
 
 from scripts.demo_people import PEOPLE, MANAGERS, STAFF
+from scripts.demo_sick_pdf import build_demo_sick_attachment
 EMAILS = {p[2] for p in PEOPLE}
 EMAIL_RE = re.compile(r"^[a-z0-9._-]+@example\.test$")
 
-
-def fake_pdf() -> bytes:
-    """Mały syntetyczny plik PDF, bez danych osobowych lub medycznych."""
-    stream = b"BT /F1 14 Tf 50 740 Td (FIKCYJNY DOKUMENT TESTOWY) Tj ET"
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
-    ]
-    content = bytearray(b"%PDF-1.4\n")
-    offsets = [0]
-    for i, obj in enumerate(objects, 1):
-        offsets.append(len(content))
-        content.extend(f"{i} 0 obj\n".encode() + obj + b"\nendobj\n")
-    xref = len(content)
-    content.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
-    for offset in offsets[1:]:
-        content.extend(f"{offset:010} 00000 n \n".encode())
-    content.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
-    return bytes(content)
 
 
 def ensure_empty(db: Session, uploads: Path) -> None:
@@ -109,10 +88,10 @@ def insert_demo(db: Session, uploads: Path, identities: dict[str, str], *, today
             if pdf:
                 name = uuid4().hex + ".pdf"
                 target = uploads / name
-                target.write_bytes(fake_pdf())
+                target.write_bytes(build_demo_sick_attachment(request, employee))
                 written.append(target)
                 db.add(Attachment(leave_id=request.id,
-                                  original_filename="fikcyjne-zwolnienie.pdf", stored_filename=name))
+                                  original_filename=f"demo-oswiadczenie-chorobowe-{request.id}.pdf", stored_filename=name))
 
         # Wzorzec odpowiada starszemu zestawowi: 5 zgłoszeń i 2 PDF na pracownika.
         for index, (_, _, email, _) in enumerate(STAFF):
