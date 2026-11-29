@@ -43,3 +43,23 @@ def test_javascript_test_names_are_consistent():
     javascript_tests = list((ROOT / "tests").glob("*.cjs"))
     assert javascript_tests
     assert all(path.name.startswith("test_") for path in javascript_tests)
+
+
+def test_cli_entrypoints_have_consistent_names():
+    assert (ROOT / "create_account.py").is_file()
+    assert (ROOT / "scripts/provision_demo.py").is_file()
+    assert not (ROOT / "create-account.py").exists()
+    assert not (ROOT / "scripts/provision-demo.py").exists()
+
+
+def test_ci_discovers_offline_javascript_tests_without_running_browser_e2e():
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "tests=(tests/test_*.cjs)" in workflow
+    assert 'tests/test_keycloak_browser.cjs' in workflow
+    assert 'node --test "${unit_tests[@]}"' in workflow
+    assert (ROOT / "tests/test_request_actions.cjs").is_file()
+
+
+def test_named_regression_tests_are_not_tied_to_previous_pr_numbers():
+    assert not list((ROOT / "tests").glob("test_pr*.py"))
+    assert not list((ROOT / "tests").glob("test_pr*.cjs"))

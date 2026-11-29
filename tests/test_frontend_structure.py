@@ -1,4 +1,4 @@
-"""PR #31 — kontrakt UI: zachowane wejścia, dostępność i tryby wizualne."""
+"""Kontrakt UI: zachowane wejścia, dostępność i tryby wizualne."""
 from pathlib import Path
 import re
 
