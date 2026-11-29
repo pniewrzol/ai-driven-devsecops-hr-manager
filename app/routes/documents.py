@@ -44,9 +44,13 @@ def _register_font():
     candidates = [
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
         Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"),
+        Path("/usr/share/fonts/liberation/LiberationSans-Regular.ttf"),
         Path("/usr/share/fonts/TTF/LiberationSans-Regular.ttf"),
     ]
     font_path = next((path for path in candidates if path.is_file()), None)
+    if font_path is None:
+        # Distros do not agree on the TTF subfolder name (Wolfi, Alpine, Ubuntu).
+        font_path = next(Path("/usr/share/fonts").rglob("LiberationSans-Regular.ttf"), None)
     if font_path is None:
         raise RuntimeError("Missing Liberation Sans TTF font in runtime image")
     pdfmetrics.registerFont(TTFont("HrUnicode", str(font_path)))
