@@ -166,7 +166,29 @@ async function openPdf(documentPath){
   window.setTimeout(()=>{if(documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);},60_000);
  }catch(error){if(objectUrl&&documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);popup?.close();if(generation===sessionGeneration)notice(error.message,true);}
 }
-function section(id){document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.section===id));$('feedback').hidden=true;if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
+function setMobileNav(open){
+ const shell=$('appShell'),toggle=$('mobileNavToggle'),backdrop=$('navBackdrop');
+ shell.classList.toggle('nav-open',open);
+ backdrop.hidden=!open;
+ toggle.setAttribute('aria-expanded',String(open));
+ toggle.setAttribute('aria-label',open?'Zamknij nawigację':'Otwórz nawigację');
+ if(!open&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 800px)').matches)toggle.focus?.();
+}
+$('mobileNavToggle').addEventListener('click',()=>setMobileNav(!$('appShell').classList.contains('nav-open')));
+$('navBackdrop').addEventListener('click',()=>setMobileNav(false));
+if(typeof document.addEventListener==='function')document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&$('appShell').classList.contains('nav-open'))setMobileNav(false);
+});
+function section(id){
+ document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));
+ document.querySelectorAll('.nav').forEach(n=>{
+   const active=n.dataset.section===id;
+   n.classList.toggle('active',active);
+   if(active)n.setAttribute('aria-current','page');
+   else n.removeAttribute('aria-current');
+ });
+ setMobileNav(false);
+ $('feedback').hidden=true;if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.section)));
 document.querySelectorAll('[data-goto]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.goto)));
 const dateText=v=>new Date(`${v}T12:00:00`).toLocaleDateString('pl-PL');
