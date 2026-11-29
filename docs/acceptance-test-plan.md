@@ -1,5 +1,7 @@
 # Plan testów funkcjonalnych i bezpieczeństwa — HR Leave Manager
 
+> **Ważne (29.11.2026):** ten plik zachowuje szczegółowe historyczne wyniki poprzednich przebiegów. Bieżące testy po scaleniach PR #29, #30 i #31 należy rejestrować w [checkliście zespołowej](team-qa-checklist.md) na konkretnym SHA `main`. Nie zakładamy zaliczenia scenariuszy bez dowodów.
+
 **Stan (28.11.2026):** automatyczne testy A01–A05 potwierdzono w GitHub Actions dla commita `11bb65c78f3c76ff0419d481fbd95a903e1125d4`. Wyniki testów na późniejszych commitach wymagają oddzielnego przebiegu. Testy manualne mają status **NIE WYKONANO**, dopóki nie zostaną udokumentowane. Używamy tylko fikcyjnych danych i osobnego środowiska do testów destrukcyjnych. Nie resetujemy istniejących baz ani wolumenów.
 
 ## Środowiska

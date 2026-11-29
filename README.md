@@ -2,7 +2,7 @@
 
 HR Leave Manager to projekt zaliczeniowy. Aplikacja pozwala pracownikom składać wnioski o nieobecność, a przełożonym je zatwierdzać lub odrzucać. Do zwolnienia lekarskiego można dodać plik PDF. Używamy wyłącznie fikcyjnych danych.
 
-**Stan projektu (28.11.2026):** Fazy DEV i SEC zostały zrealizowane. Aplikacja działa lokalnie przez Docker Compose. Mamy bezpieczniejszą wersję kodu, testy i pipeline CI/CD. **Nie wdrożyliśmy aplikacji w chmurze** — ten krok odkładamy. Nie należy traktować projektu jako gotowego systemu kadrowego dla prawdziwych danych.
+**Stan projektu (29.11.2026):** PR #29 (PDF/Keycloak), #30 (dokumenty demonstracyjne, ikony) i #31 (redesign całego portalu) są scalone z `main`. Aplikacja działa lokalnie przez Docker Compose; automatyczne CI poprzedzające scalenie PR przeszło, natomiast **testy manualne i dodatkowe testy zespołowe są jeszcze do wykonania**. Uruchomienie demonstracji z obrazów GHCR przez Cloudflare planujemy dopiero po ich akceptacji. Nie używamy rzeczywistych danych kadrowych ani medycznych.
 
 ## Jak zbudowana jest aplikacja
 
@@ -34,11 +34,12 @@ Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje por
 
 ## Co można zrobić w portalu
 
-- **Pracownik**: widzi swoje dane i wnioski, składa wniosek, sprawdza jego status oraz dodaje PDF do oczekującego zwolnienia lekarskiego.
-- **Manager**: widzi uprawniony zespół i rozpatruje wnioski swoich podwładnych.
+- **Pracownik**: widzi swoje wnioski, składa wnioski o urlop, nieobecność chorobową i pracę zdalną, pobiera systemowe PDF-y oraz dodaje załączniki PDF do oczekujących zgłoszeń chorobowych.
+- **Manager**: widzi uprawniony zespół, zatwierdza lub odrzuca jego wnioski i przegląda planowaną dostępność pracowników.
 - **Administrator**: zarządza pracownikami, rolami HR, przypisaniem managerów, dodatkowymi dniami wolnymi i limitami urlopu.
 - Każda rola może korzystać z kalendarza i dostępnych dla niej filtrów wniosków.
-- Portal ma jasny i ciemny motyw oraz polskie komunikaty formularzy.
+- Portal ma przebudowany, responsywny interfejs z jasnym i ciemnym motywem, ikonami akcji i polskimi komunikatami formularzy.
+- Fikcyjne załączniki wygenerowane dla nowego zestawu demo są wyraźnie oznaczone jako demonstracyjne, nie stanowią zaświadczeń e-ZLA; starsze zapisane PDF-y nie zmieniają się samoczynnie po aktualizacji aplikacji.
 
 Zasady urlopowe są uproszczone do demonstracji: poniedziałek–piątek, 8 godzin dziennie i domyślnie 26 dni w roku. Nie jest to pełne naliczanie urlopów zgodne z indywidualnym grafikiem pracy. Szczegóły: [kalendarz i limity](docs/leave-calendar-and-limits.md).
 
@@ -91,7 +92,7 @@ Najpierw sprawdzamy zmiany Git i stan bazy. Polecenia poniżej dotyczą istniej�
 ```bash
 git status
 git pull --ff-only origin main
-export COMPOSE_PROJECT_NAME=hr-calendar-test
+export COMPOSE_PROJECT_NAME=hr-leave-manager
 docker compose config --quiet
 docker compose exec app python -m alembic current
 docker compose build app
@@ -100,13 +101,13 @@ docker compose ps
 docker compose logs --tail=80 app
 ```
 
-`COMPOSE_PROJECT_NAME=hr-calendar-test` stosujemy tylko wtedy, gdy jest to nazwa **naszego** działającego projektu testowego. Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy `docker compose down -v` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
+`hr-leave-manager` jest tylko przykładem. W poleceniu powyżej wpisujemy **rzeczywistą nazwę** dotychczas działającego projektu z `docker compose ls`. Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy `docker compose down -v` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
 
 ## Testy i bezpieczeństwo
 
 Metadane `/health` i Swagger opisują bieżącą wersję DevSecOps. `/health` jest testem działania procesu, a nie pełną kontrolą gotowości bazy i Keycloak.
 
-W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny skrypt testu logowania i przepływu Keycloak w Chromium nie jest częścią głównego workflow. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/acceptance-test-plan.md).
+W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny workflow `Isolated Keycloak browser E2E` uruchamia test logowania i przepływu Keycloak w Chromium. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/acceptance-test-plan.md).
 
 Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawnienia do danych, kontrolę dostępu do PDF, limit 5 MiB na plik i zablokowanie historycznej trasy Path Traversal. Weryfikacja PDF jest podstawowa — nie zastępuje antywirusa ani pełnej analizy dokumentów.
 
@@ -119,7 +120,10 @@ Najlepiej zacząć od [sprawozdania końcowego](docs/devsecops-report.md) i [spi
 - [Faza 3 — uruchomienie, backup i odzyskiwanie](docs/ops/local-operations.md)
 - [Historia poprawek i dokumenty archiwalne](docs/README.md)
 - [Aktualny model zagrożeń STRIDE](docs/security/keycloak-threat-model.md)
-- [Testy funkcjonalne i bezpieczeństwa](docs/acceptance-test-plan.md)
+- [Plan dotychczasowych testów](docs/acceptance-test-plan.md)
+- [Checklista testów zespołowych — wizualne, funkcjonalne, bezpieczeństwa](docs/team-qa-checklist.md)
+- [PR #31 — przebudowa interfejsu](docs/pr-31-frontend-redesign.md)
+- [Plan wydania GHCR i Cloudflare po testach](docs/ops/ghcr-cloudflare-demo-release-plan.md)
 - [Proxmox VM i Cloudflare Tunnel — propozycja, nie wdrożenie](docs/ops/proxmox-cloudflare-deployment-option.md)
 
 **Chmura:** wymaganie uczelniane pozostaje niezrealizowane. Nie mamy potwierdzenia wdrożenia na GCE ani innym środowisku chmurowym. Nie przedstawiamy publikacji obrazu do GHCR jako wdrożenia aplikacji.
