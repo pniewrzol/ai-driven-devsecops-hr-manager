@@ -1,4 +1,4 @@
-# Praca zdalna i planowana dostępność zespołu (PR #28)
+# Praca zdalna i dostępność zespołu
 
 Ten moduł pomaga kierownikowi sprawdzić, kto **według zatwierdzonych wniosków** powinien pracować na miejscu, zdalnie lub mieć wolne. Nie mierzy obecności i nie zapisuje godzin rozpoczęcia pracy.
 
@@ -31,10 +31,10 @@ Zakładka **Dostępność zespołu** jest dostępna tylko dla managera i adminis
 
 Odpowiedź zawiera datę, liczbę aktywnych pracowników, zbiorcze liczby oraz listę pracowników z nazwą i planowanym statusem. Nie ma w niej uzasadnień, plików PDF ani danych kont Keycloak. Dla pracownika endpoint zwraca HTTP 403, a dla anonimowego użytkownika HTTP 401. Odpowiedź ma `Cache-Control: private, no-store`.
 
-## Wdrożenie i weryfikacja
+## Jak to sprawdzić
 
 Typ wniosku zapisujemy w istniejącym `leave_requests.leave_type` (`VARCHAR(30)`). **Nie jest wymagana migracja Alembic** ani reset bazy.
 
-Do sprawdzenia przed scaleniem: złożenie i zatwierdzenie wniosku zdalnego, jego kolor w kalendarzu, brak odjęcia urlopu, blokada nakładającego się urlopu, ograniczenie managera do własnego zespołu, brak danych medycznych w odpowiedzi oraz zachowanie trybu ciemnego.
+Podczas testów zespołowych sprawdzamy: złożenie i zatwierdzenie wniosku zdalnego, jego kolor w kalendarzu, brak odjęcia urlopu, blokada nakładającego się urlopu, ograniczenie managera do własnego zespołu, brak danych medycznych w odpowiedzi oraz zachowanie trybu ciemnego.
 
-Automatyczne przypadki testowe: `tests/test_remote_work_team.py`, `tests/test_team_ui.cjs` i `tests/test_calendar_ui.cjs`.
+Testy automatyczne znajdują się w: `tests/test_remote_work_team.py`, `tests/test_team_ui.cjs` i `tests/test_calendar_ui.cjs`.

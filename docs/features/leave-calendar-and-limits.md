@@ -41,9 +41,9 @@ Testy dotyczą m.in. polskich świąt, limitów, odrzucania błędnych żądań,
 
 **Ograniczenie:** obliczenia są wystarczające do demonstracji, ale nie do prawdziwego naliczania urlopów pracowników.
 
-## Sesja i czytelność kalendarza (PR #27)
+## Logowanie i wygląd kalendarza
 
-Po otwarciu lub odświeżeniu portalu przeglądarka sprawdza istniejącą sesję w Keycloak za pomocą OIDC `check-sso`. Jeżeli sesja Keycloak jest nadal ważna, użytkownik wraca do pulpitu bez ponownego wpisywania hasła. Tokeny pozostają w pamięci strony i nie trafiają do pamięci lokalnej przeglądarki. Po wylogowaniu lub wygaśnięciu sesji trzeba zalogować się ponownie.
+Po otwarciu lub odświeżeniu portalu przeglądarka sprawdza istniejącą sesję w Keycloak za pomocą OIDC `check-sso`. Jeżeli sesja Keycloak jest nadal ważna, użytkownik wraca do pulpitu bez ponownego wpisywania hasła. Tokeny są przechowywane tylko w pamięci otwartej strony, a nie w pamięci lokalnej przeglądarki. Po wylogowaniu lub wygaśnięciu sesji trzeba zalogować się ponownie.
 
 Kolor **całego kafelka dnia** rozróżnia zatwierdzony urlop, nieobecność chorobową, inny rodzaj wniosku i oczekujące zgłoszenie. Jeżeli w danym dniu są różne aktywne typy lub statusy, kafelek ma oznaczenie mieszane; szczegóły pozostają dostępne po kliknięciu. Odrzucone wnioski nie nadają dniu koloru aktywnej nieobecności. Dni ustawowo i dodatkowo wolne **mają pierwszeństwo koloru całego kafelka** także przy nakładających się zdarzeniach, ale nadal pokazują liczbę wniosków; wszystkie szczegóły pozostają dostępne po kliknięciu. Zwolnienia chorobowe mają odrębny fioletowy kolor, a święta czerwony. Długie nazwy świąt są skracane tylko na kafelku, pełna nazwa pojawia się w szczegółach. Liczba wniosków ma poprawną polską odmianę, np. „1 wniosek”, „2 wnioski”, „5 wniosków”.
 
