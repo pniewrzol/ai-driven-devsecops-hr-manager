@@ -18,15 +18,15 @@ Bieżąca wersja projektu: **FastAPI, Keycloak, dwie bazy PostgreSQL, Caddy i fr
 ## Aktualna dokumentacja
 
 - [Sprawozdanie trzech faz DevSecOps](devsecops-report.md)
-- [Diagram usług](ops/architecture.svg)
-- [Kalendarz i limity](leave-calendar-and-limits.md)
-- [Praca zdalna i dostępność zespołu](remote-work-team-availability.md)
-- [Uruchamianie, aktualizacja, logi, backup](ops/local-operations.md)
-- [Keycloak: zarządzanie kontami HR](ops/keycloak-hr-administration.md)
-- [Generator fikcyjnego środowiska](ops/keycloak-postgres-demo.md)
-- [Checklista do wypełnienia przez zespół](team-qa-checklist.md)
+- [Diagram usług](architecture/architecture.svg)
+- [Kalendarz i limity](features/leave-calendar-and-limits.md)
+- [Praca zdalna i dostępność zespołu](features/remote-work-team-availability.md)
+- [Uruchamianie, aktualizacja, logi, backup](operations/local-operations.md)
+- [Keycloak: zarządzanie kontami HR](operations/keycloak-hr-administration.md)
+- [Generator fikcyjnego środowiska](operations/keycloak-postgres-demo.md)
+- [Checklista do wypełnienia przez zespół](testing/team-qa-checklist.md)
 - [Aktualny model zagrożeń STRIDE](security/keycloak-threat-model.md)
-- [Plan wydania GHCR + Cloudflare](ops/ghcr-cloudflare-demo-release-plan.md)
+- [Plan wydania GHCR + Cloudflare](deployment/ghcr-cloudflare-demo-release-plan.md)
 
 ## Co jest historyczne?
 

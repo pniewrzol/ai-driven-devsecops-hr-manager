@@ -55,7 +55,7 @@ Przed kopią zatrzymujemy zapisy, zapisujemy wersje obrazów i konfiguracji, rob
 
 Odtwarzanie testujemy w **oddzielnym projekcie Compose i na nowych wolumenach**. Sprawdzamy logowanie, powiązania kont, role, rekordy wniosków i możliwość odczytania PDF. Nie przywracamy backupu bezpośrednio na działającą bazę.
 
-Test izolowanego odtwarzania znajduje się w `scripts/ci-smoke.sh`. Nie zastępuje on pełnego planu backupu w prawdziwym środowisku. Osobną listę scenariuszy manualnych i dowodów zapisaliśmy w [planie testów](../acceptance-test-plan.md).
+Test izolowanego odtwarzania znajduje się w `scripts/ci-smoke.sh`. Nie zastępuje on pełnego planu backupu w prawdziwym środowisku. Osobną listę scenariuszy manualnych i dowodów zapisaliśmy w [planie testów](../testing/acceptance-test-plan.md).
 
 ## 6. Aktualizacja i diagnostyka
 

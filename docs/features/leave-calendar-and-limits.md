@@ -37,7 +37,7 @@ Serwer sprawdza poprawność danych i uprawnienia, niezależnie od interfejsu.
 
 Tabele `extra_days_off` i `leave_entitlements` dodaje migracja Alembic `20261127_04_calendar_entitlements.py`. Na istniejącej bazie nie powtarzamy migracji bez sprawdzenia rewizji i kopii zapasowej.
 
-Testy dotyczą m.in. polskich świąt, limitów, odrzucania błędnych żądań, uprawnień i stronicowania. Polecenia do testowania aplikacji są w [README](../README.md).
+Testy dotyczą m.in. polskich świąt, limitów, odrzucania błędnych żądań, uprawnień i stronicowania. Polecenia do testowania aplikacji są w [README](../../README.md).
 
 **Ograniczenie:** obliczenia są wystarczające do demonstracji, ale nie do prawdziwego naliczania urlopów pracowników.
 

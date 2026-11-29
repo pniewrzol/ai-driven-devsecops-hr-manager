@@ -42,4 +42,4 @@ Występują granice zaufania: użytkownik/przeglądarka → reverse proxy; proxy
 - Kod: `app/auth.py`, `app/access.py`, `app/routes/attachments.py`, `app/routes/leaves.py`, `deploy/Caddyfile`, `compose.yaml`.
 - Testy automatyczne: `tests/test_token_verification.py`, `tests/test_security_phase2.py`, `tests/test_postgres_migration.py`.
 - Test prawdziwego przepływu Keycloak/Chromium: `tests/keycloak-browser-smoke.sh` (osobne, tymczasowe środowisko; wynik należy odnotować dopiero po uruchomieniu).
-- Listę testów akceptacyjnych i miejsca na wyniki zawiera [plan weryfikacji](../acceptance-test-plan.md).
+- Listę testów akceptacyjnych i miejsca na wyniki zawiera [plan weryfikacji](../testing/acceptance-test-plan.md).
