@@ -1,6 +1,6 @@
 # Plan wydania demonstracyjnego: GitHub Container Registry i Cloudflare
 
-**Status:** plan na przyszły etap. Nie jest instrukcją aktualnego wdrożenia. Decyzja o publikacji nastąpi po testach zespołu i akceptacji [checklisty](../team-qa-checklist.md).
+**Status:** plan na przyszły etap. Nie jest instrukcją aktualnego wdrożenia. Decyzja o publikacji nastąpi po testach zespołu i akceptacji [checklisty](../testing/team-qa-checklist.md).
 
 ## Cel
 
