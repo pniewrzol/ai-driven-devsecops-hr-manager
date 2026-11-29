@@ -89,23 +89,8 @@ def fields(rows, s):
 
 def signature_row(labels, s):
     """Oddzielne pola podpisów, bez sztucznych kropek i zlanego tekstu."""
-    rule = Table([["", ""]], colWidths=[CONTENT_WIDTH / 2 - 22] * 2)
-    rule.setStyle(TableStyle([
-        ("LINEBELOW", (0, 0), (-1, -1), 0.65, MUTED),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-    ]))
     if len(labels) == 1:
         labels = (labels[0], "")
-    name_row = Table(
-        [[Paragraph(escape(value), s["minor"]) for value in labels]],
-        colWidths=[CONTENT_WIDTH / 2] * 2,
-    )
-    name_row.setStyle(TableStyle([
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING", (0, 0), (-1, -1), 9),
-    ]))
     # Linie i podpisy w osobnych komórkach bez przesunięć typograficznych.
     pairs = []
     for value in labels:
