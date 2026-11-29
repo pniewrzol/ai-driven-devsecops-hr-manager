@@ -162,8 +162,9 @@ async function main() {
   await page.locator('#allRequests').getByRole('button', { name: 'Pobierz wniosek PDF' }).first().click();
   const generatedPopup = await generatedPopupPromise;
   const generatedResponse = await generatedResponsePromise;
-  assert.equal(generatedResponse.status(), 200);
-  assert.match(generatedResponse.headers()['content-type'], /^application\/pdf/);
+  console.log('Generated PDF response:', generatedResponse.status(), generatedResponse.headers()['content-type'] || 'no content type');
+  assert.equal(generatedResponse.status(), 200, 'Generated PDF endpoint returned a non-success status');
+  assert.match(generatedResponse.headers()['content-type'] || '', /^application\/pdf/, 'Generated document must be PDF');
   assert.equal(generatedResponse.headers()['cache-control'], 'private, no-store');
   assert(/^Bearer /.test(generatedResponse.request().headers().authorization || ''));
   await generatedPopup.waitForURL(/^blob:/);
