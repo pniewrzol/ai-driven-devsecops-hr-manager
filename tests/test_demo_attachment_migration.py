@@ -1,4 +1,4 @@
-"""PR #30: kontrolowana wymiana istniejących wyłącznie fikcyjnych PDF seeda."""
+"""Test regresji: kontrolowana wymiana istniejących wyłącznie fikcyjnych PDF seeda."""
 from datetime import date
 from uuid import uuid4
 

@@ -1,6 +1,6 @@
 # ARCHIWUM: starszy generator SQLite, niezgodny z obecnym Keycloak/PostgreSQL.
 # Tylko do analizy historii projektu. NIE URUCHAMIAĆ na aktualnych bazach.
-# Aktywny generator: scripts/provision-demo.py i scripts/seed_hr_postgres_demo.py.
+# Aktywny generator: scripts/provision_demo.py i scripts/seed_hr_postgres_demo.py.
 
 """Idempotent fictional data seeder. Never deletes existing employees or leaves.
 Usage: python seed_demo.py --db instance/hr_leave.db

@@ -47,8 +47,21 @@ jobs:
           node --check app/web/app.js
           node --check app/web/leave-ui.js
           node --check app/web/admin-ui.js
-      - name: Run portal, theme, validation and administration tests
-        run: node --test tests/test_portal.cjs tests/test_theme.cjs tests/test_ui_validation.cjs tests/test_admin_ui.cjs tests/test_calendar_ui.cjs tests/test_team_ui.cjs
+          node --check app/web/team-ui.js
+      - name: Run offline JavaScript tests (isolated browser E2E runs separately)
+        run: |
+          tests=(tests/test_*.cjs)
+          unit_tests=()
+          for candidate in "${tests[@]}"; do
+            if [[ "$candidate" != "tests/test_keycloak_browser.cjs" ]]; then
+              unit_tests+=("$candidate")
+            fi
+          done
+          if (( ${#unit_tests[@]} == 0 )); then
+            echo "No offline JavaScript tests found" >&2
+            exit 1
+          fi
+          node --test "${unit_tests[@]}"
 
   security:
     name: Source and dependency security gate

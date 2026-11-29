@@ -125,7 +125,7 @@ def test_only_admin_can_provision_and_provider_failures_fail_closed(setup, login
 
 
 def test_operator_bootstrap_and_reviewed_existing_account_link(monkeypatch):
-    script = Path(__file__).resolve().parents[1] / "create-account.py"
+    script = Path(__file__).resolve().parents[1] / "create_account.py"
     spec = importlib.util.spec_from_file_location("operator_account", script)
     operator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(operator)

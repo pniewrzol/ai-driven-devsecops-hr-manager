@@ -1,4 +1,4 @@
-"""PR #30: ten sam szablon i geometria dla wszystkich dokumentów."""
+"""Test regresji: ten sam szablon i geometria dla wszystkich dokumentów."""
 from datetime import date
 
 from app.models import Employee, LeaveRequest
