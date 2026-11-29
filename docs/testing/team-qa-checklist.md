@@ -93,7 +93,7 @@
 
 Testy podatności wykonujemy **wyłącznie w uprawnionym środowisku testowym**, nie na cudzych usługach. Dla każdej odmowy odnotuj status HTTP i sprawdź, że treść odpowiedzi nie ujawnia danych.
 
-## F. Kryterium akceptacji przed GHCR / Cloudflare
+## F. Warunki publikacji demonstracji przez GHCR i Cloudflare
 
 - [ ] Zespół potwierdził testy automatyczne na jednym wskazanym SHA i wszystkie uruchomienia CI są zielone.
 - [ ] Testy wizualne, funkcjonalne oraz bezpieczeństwa zostały wykonane dla wszystkich trzech ról.
@@ -102,14 +102,14 @@ Testy podatności wykonujemy **wyłącznie w uprawnionym środowisku testowym**,
 - [ ] Przed publikacją uzgodniono oddzielny profil demonstracyjny, konfigurację domeny, zabezpieczenie dostępu i zasady aktualizacji.
 - [ ] Nie używamy realnych danych HR ani medycznych; nie wystawiamy konsoli Keycloak bez przemyślanych ograniczeń dostępu.
 
-**Decyzja końcowa:** `GO / NO-GO` — `________`  
+**Decyzja o publikacji:** `TAK / NIE` — `________`  
 **Zatwierdzający:** `________` | **Data:** `________`
 
 ## Szablon zgłoszenia błędu do GitHub Issues
 
 ```text
 [TEST][ID] Krótki tytuł
-SHA / wersja obrazu:
+Commit (SHA) / wersja obrazu:
 Środowisko, rola, przeglądarka:
 Warunki początkowe:
 Kroki odtworzenia:
@@ -117,6 +117,6 @@ Oczekiwany rezultat:
 Rzeczywisty rezultat:
 Status HTTP / log (bez tokenów i haseł):
 Dowód (zrzut / bezpieczny fragment logu):
-Waga: Critical / High / Medium / Low
+Waga: Krytyczna / Wysoka / Średnia / Niska
 Tester:
 ```

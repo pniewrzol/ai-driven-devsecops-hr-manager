@@ -2,7 +2,7 @@
 
 HR Leave Manager to projekt zaliczeniowy. Aplikacja pozwala pracownikom składać wnioski o nieobecność, a przełożonym je zatwierdzać lub odrzucać. Do zwolnienia lekarskiego można dodać plik PDF. Używamy wyłącznie fikcyjnych danych.
 
-**Stan projektu (29.11.2026):** PR #29 (PDF/Keycloak), #30 (dokumenty demonstracyjne, ikony) i #31 (redesign całego portalu) są scalone z `main`. Aplikacja działa lokalnie przez Docker Compose; automatyczne CI poprzedzające scalenie PR przeszło, natomiast **testy manualne i dodatkowe testy zespołowe są jeszcze do wykonania**. Uruchomienie demonstracji z obrazów GHCR przez Cloudflare planujemy dopiero po ich akceptacji. Nie używamy rzeczywistych danych kadrowych ani medycznych.
+**Stan projektu (29.11.2026):** aplikacja działa lokalnie przez Docker Compose. Ma logowanie Keycloak, panel HR, kalendarz, wnioski o pracę zdalną oraz formularze PDF. Zmiany zostały scalone do `main`, ale zespół musi jeszcze sprawdzić aplikację ręcznie. Dopiero po tych testach przygotujemy instalację demonstracyjną z GHCR i dostęp przez Cloudflare. Używamy wyłącznie fikcyjnych danych.
 
 ## Jak zbudowana jest aplikacja
 
@@ -38,7 +38,7 @@ Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje por
 - **Manager**: widzi uprawniony zespół, zatwierdza lub odrzuca jego wnioski i przegląda planowaną dostępność pracowników.
 - **Administrator**: zarządza pracownikami, rolami HR, przypisaniem managerów, dodatkowymi dniami wolnymi i limitami urlopu.
 - Każda rola może korzystać z kalendarza i dostępnych dla niej filtrów wniosków.
-- Portal ma przebudowany, responsywny interfejs z jasnym i ciemnym motywem, ikonami akcji i polskimi komunikatami formularzy.
+- Portal ma interfejs dostosowany do komputera i telefonu z jasnym i ciemnym motywem, ikonami akcji i polskimi komunikatami formularzy.
 - Fikcyjne załączniki wygenerowane dla nowego zestawu demo są wyraźnie oznaczone jako demonstracyjne, nie stanowią zaświadczeń e-ZLA; starsze zapisane PDF-y nie zmieniają się samoczynnie po aktualizacji aplikacji.
 
 Zasady urlopowe są uproszczone do demonstracji: poniedziałek–piątek, 8 godzin dziennie i domyślnie 26 dni w roku. Nie jest to pełne naliczanie urlopów zgodne z indywidualnym grafikiem pracy. Szczegóły: [kalendarz i limity](docs/features/leave-calendar-and-limits.md).
@@ -105,7 +105,7 @@ docker compose logs --tail=80 app
 
 ## Testy i bezpieczeństwo
 
-Metadane `/health` i Swagger opisują bieżącą wersję DevSecOps. `/health` jest testem działania procesu, a nie pełną kontrolą gotowości bazy i Keycloak.
+Adres `/health` informuje, czy proces aplikacji działa. Nie potwierdza jednak samodzielnie działania bazy danych ani logowania Keycloak.
 
 W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny workflow `Isolated Keycloak browser E2E` uruchamia test logowania i przepływu Keycloak w Chromium. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/testing/acceptance-test-plan.md).
 
@@ -123,4 +123,4 @@ Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawn
 - [Przygotowanie publikacji GHCR/Cloudflare](docs/deployment/README.md)
 - [Sprawozdanie i materiały historyczne](docs/archive/README.md)
 
-**Status:** zmiany funkcjonalne i interfejs scalone. Testy zespołowe pozostają do udokumentowania. Cloudflare to następny etap po decyzji GO/NO-GO.
+**Status:** zmiany funkcjonalne i interfejs scalone. Testy zespołowe pozostają do udokumentowania. Cloudflare to następny etap po zakończeniu testów i decyzji zespołu o publikacji.

@@ -2,7 +2,7 @@
 
 **Projekt:** HR Leave Manager — portal do obsługi wniosków o nieobecność  
 **Scenariusz:** 1 — Portal Kadrowy  
-**Stan na:** 29 listopada 2026 r. (aktualizacja po PR #29–#31; akceptacja zespołowa w toku)  
+**Stan na:** 29 listopada 2026 r. (testy zespołowe są jeszcze planowane)  
 **Środowisko:** lokalny Docker Compose; wdrożenie w chmurze odłożone
 
 ## 1. Cel projektu
@@ -53,34 +53,28 @@ W GitHub Actions automatycznie wykonujemy:
 
 W GitHub Actions potwierdziliśmy zielony przebieg dla `main` na commicie `11bb65c78f3c76ff0419d481fbd95a903e1125d4`: [workflow 46159334130](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46159334130). Pytest: **124 zaliczone, 1 pominięty** (opcjonalny test żywego Keycloak); Node: **22 zaliczone, 0 błędów**. Zaliczone zostały Semgrep, pip-audit, budowanie obrazów, skan Trivy, kontenerowy smoke-test oraz publikacja obrazu do GHCR. Osobny test Keycloak/Chromium także zakończył się sukcesem ([workflow 46158531616](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46158531616)).
 
-PR #19–25 obejmowały m.in. porządkowanie dokumentacji i nazw, diagram README, optymalizację salda, poprawkę równoczesnych decyzji oraz automatyczne E2E. Wyniki dotyczą wskazanych commitów i **nie zastępują testów manualnych ani wdrożenia w chmurze**. Bieżące zestawienie dowodów: [plan testów](testing/acceptance-test-plan.md).
+Wyniki CI dotyczą konkretnych commitów. Nie zastępują ręcznego sprawdzenia aplikacji. Scenariusze do wykonania zapisaliśmy w [checkliście](testing/team-qa-checklist.md).
 
 Schemat: [architektura systemu](architecture/architecture.svg). Szczegóły: [obsługa lokalna](operations/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
 
-## 4a. Aktualizacja po scaleniach PR #29–#31 (29.11.2026)
+## 5. Co działa w obecnej wersji
 
-- **PR #29:** generowanie osobnych PDF dla VACATION, SICK i REMOTE_WORK, poprawiony przepływ wylogowania OIDC Keycloak.
-- **PR #30:** ujednolicone dokumenty systemowe i fikcyjne załączniki chorobowe, ikony akcji z opisami, skrypt ostrożnej podmiany wyłącznie rozpoznanych załączników demo. Nie oznacza automatycznej zmiany wszystkich wcześniej zapisanych plików.
-- **PR #31:** przebudowany frontend portalu HTML/CSS/JavaScript, wspólny system kolorów, jasny/ciemny motyw, uproszczone widoki, responsywna nawigacja.
-- Automatyczne workflow dla commitów trzech PR zostały sprawdzone przed scaleniem i zakończyły się sukcesem. Nie zastępuje to powtórnego testowania wersji końcowej na `main`.
-- **Testy zespołowe** zostały przekazane do oddzielnej realizacji. Wyniki, liczby zaliczonych testów i błędy są do uzupełnienia w [checkliście](testing/team-qa-checklist.md) przez wykonujących, nie dopisujemy z góry pozytywnych rezultatów.
-- **GHCR + Cloudflare:** publiczna demonstracja nie została jeszcze uruchomiona. Wymaga odrębnego Compose opartego na obrazach, przeglądu Keycloak/OIDC dla domeny, zabezpieczeń, kopii zapasowych i decyzji GO/NO-GO. [Plan wydania](deployment/ghcr-cloudflare-demo-release-plan.md).
+- Pracownik składa wnioski o urlop, nieobecność chorobową i pracę zdalną.
+- Manager zatwierdza lub odrzuca wnioski swojego zespołu i sprawdza jego planowaną dostępność.
+- Administrator zarządza pracownikami, rolami, kalendarzem i limitami urlopu.
+- Keycloak obsługuje logowanie, a aplikacja osobno sprawdza uprawnienia do danych.
+- Kalendarz rozróżnia rodzaje wniosków i dni wolne. Można filtrować, sortować i stronicować listę.
+- Wnioski można pobrać w postaci PDF. Zgłoszenie chorobowe może mieć dodatkowy załącznik pracownika.
+- Portal działa w przeglądarce na komputerze i telefonie, ma tryb jasny i ciemny.
+- GitHub Actions automatycznie wykonuje testy, skany kodu, budowanie obrazu i kontrolę kontenerów.
 
-## 5. Co działa w końcowej wersji
-
-- Trzy role: pracownik, manager i administrator.
-- Logowanie przez Keycloak i sprawdzanie powiązania użytkownika z kontem HR.
-- Wnioski urlopowe i zgłoszenia innych nieobecności.
-- Załączniki PDF do oczekujących zwolnień lekarskich.
-- Kalendarz polskich świąt, dodatkowe dni wolne, uproszczone limity urlopu.
-- Filtrowanie, sortowanie i stronicowanie wniosków.
-- Panel administratora, przypisywanie managerów i zmiana jasnego/ciemnego motywu.
+Załączniki tworzone dla demonstracji są fikcyjne i nie są prawdziwymi zwolnieniami e-ZLA. Aktualny wygląd aplikacji i szablonów jest opisany w [README](../README.md); dawne ustalenia z PR #29–#31 są w [archiwum](archive/README.md).
 
 ## 6. Co zostało do zrobienia
 
-Testy automatyczne, w tym odrębny Keycloak/Chromium, zostały wykonane na wskazanych powyżej commitach. **Do wykonania pozostały testy manualne** dla ról EMPLOYEE, MANAGER i ADMIN według [planu testów](testing/acceptance-test-plan.md). Nie przypisujemy im wyników PASS bez sprawdzenia na lokalnej instalacji.
+Testy automatyczne, w tym odrębny Keycloak/Chromium, zostały wykonane na wskazanych powyżej commitach. **Do wykonania pozostały testy manualne** dla ról EMPLOYEE, MANAGER i ADMIN według [checklisty zespołu](testing/team-qa-checklist.md). Nie przypisujemy im wyników PASS bez sprawdzenia na lokalnej instalacji.
 
-**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](deployment/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
+**Wdrożenie w chmurze:** w wymaganiach uczelnianych jest również uruchomienie aplikacji w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](deployment/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
 
 Pozostałe ograniczenia:
 - Sprawdzanie PDF jest podstawowe; nie ma pełnego skanowania AV/CDR.
@@ -107,4 +101,4 @@ Pozostałe ograniczenia:
 
 Udało nam się przejść od podatnego prototypu do działającej lokalnej aplikacji z kontrolą dostępu, osobnym systemem logowania i automatycznymi testami bezpieczeństwa. Najwięcej nauczyliśmy się o weryfikowaniu odpowiedzi AI, zasadzie najmniejszych uprawnień oraz oddzielaniu testów od dowodów faktycznego wdrożenia.
 
-Projekt jest gotowy do pokazania lokalnie. **Nie uznajemy Fazy OPS za całkowicie zakończoną**, ponieważ wdrożenie chmurowe nadal jest niezrealizowane.
+Aplikację możemy pokazać lokalnie. Nie uznajemy jeszcze Fazy OPS za zakończoną, ponieważ nie uruchomiliśmy jej w chmurze i czekamy na testy zespołu.
