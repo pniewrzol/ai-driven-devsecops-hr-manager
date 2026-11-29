@@ -53,9 +53,9 @@ W GitHub Actions automatycznie wykonujemy:
 
 W GitHub Actions potwierdziliśmy zielony przebieg dla `main` na commicie `11bb65c78f3c76ff0419d481fbd95a903e1125d4`: [workflow 46159334130](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46159334130). Pytest: **124 zaliczone, 1 pominięty** (opcjonalny test żywego Keycloak); Node: **22 zaliczone, 0 błędów**. Zaliczone zostały Semgrep, pip-audit, budowanie obrazów, skan Trivy, kontenerowy smoke-test oraz publikacja obrazu do GHCR. Osobny test Keycloak/Chromium także zakończył się sukcesem ([workflow 46158531616](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46158531616)).
 
-PR #19–25 obejmowały m.in. porządkowanie dokumentacji i nazw, diagram README, optymalizację salda, poprawkę równoczesnych decyzji oraz automatyczne E2E. Wyniki dotyczą wskazanych commitów i **nie zastępują testów manualnych ani wdrożenia w chmurze**. Bieżące zestawienie dowodów: [plan testów](acceptance-test-plan.md).
+PR #19–25 obejmowały m.in. porządkowanie dokumentacji i nazw, diagram README, optymalizację salda, poprawkę równoczesnych decyzji oraz automatyczne E2E. Wyniki dotyczą wskazanych commitów i **nie zastępują testów manualnych ani wdrożenia w chmurze**. Bieżące zestawienie dowodów: [plan testów](testing/acceptance-test-plan.md).
 
-Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
+Schemat: [architektura systemu](architecture/architecture.svg). Szczegóły: [obsługa lokalna](operations/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
 
 ## 4a. Aktualizacja po scaleniach PR #29–#31 (29.11.2026)
 
@@ -63,8 +63,8 @@ Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lo
 - **PR #30:** ujednolicone dokumenty systemowe i fikcyjne załączniki chorobowe, ikony akcji z opisami, skrypt ostrożnej podmiany wyłącznie rozpoznanych załączników demo. Nie oznacza automatycznej zmiany wszystkich wcześniej zapisanych plików.
 - **PR #31:** przebudowany frontend portalu HTML/CSS/JavaScript, wspólny system kolorów, jasny/ciemny motyw, uproszczone widoki, responsywna nawigacja.
 - Automatyczne workflow dla commitów trzech PR zostały sprawdzone przed scaleniem i zakończyły się sukcesem. Nie zastępuje to powtórnego testowania wersji końcowej na `main`.
-- **Testy zespołowe** zostały przekazane do oddzielnej realizacji. Wyniki, liczby zaliczonych testów i błędy są do uzupełnienia w [checkliście](team-qa-checklist.md) przez wykonujących, nie dopisujemy z góry pozytywnych rezultatów.
-- **GHCR + Cloudflare:** publiczna demonstracja nie została jeszcze uruchomiona. Wymaga odrębnego Compose opartego na obrazach, przeglądu Keycloak/OIDC dla domeny, zabezpieczeń, kopii zapasowych i decyzji GO/NO-GO. [Plan wydania](ops/ghcr-cloudflare-demo-release-plan.md).
+- **Testy zespołowe** zostały przekazane do oddzielnej realizacji. Wyniki, liczby zaliczonych testów i błędy są do uzupełnienia w [checkliście](testing/team-qa-checklist.md) przez wykonujących, nie dopisujemy z góry pozytywnych rezultatów.
+- **GHCR + Cloudflare:** publiczna demonstracja nie została jeszcze uruchomiona. Wymaga odrębnego Compose opartego na obrazach, przeglądu Keycloak/OIDC dla domeny, zabezpieczeń, kopii zapasowych i decyzji GO/NO-GO. [Plan wydania](deployment/ghcr-cloudflare-demo-release-plan.md).
 
 ## 5. Co działa w końcowej wersji
 
@@ -78,9 +78,9 @@ Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lo
 
 ## 6. Co zostało do zrobienia
 
-Testy automatyczne, w tym odrębny Keycloak/Chromium, zostały wykonane na wskazanych powyżej commitach. **Do wykonania pozostały testy manualne** dla ról EMPLOYEE, MANAGER i ADMIN według [planu testów](acceptance-test-plan.md). Nie przypisujemy im wyników PASS bez sprawdzenia na lokalnej instalacji.
+Testy automatyczne, w tym odrębny Keycloak/Chromium, zostały wykonane na wskazanych powyżej commitach. **Do wykonania pozostały testy manualne** dla ról EMPLOYEE, MANAGER i ADMIN według [planu testów](testing/acceptance-test-plan.md). Nie przypisujemy im wyników PASS bez sprawdzenia na lokalnej instalacji.
 
-**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](ops/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
+**Wdrożenie w chmurze:** instrukcja uczelniana wymaga, aby aplikacja działała w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](deployment/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
 
 Pozostałe ograniczenia:
 - Sprawdzanie PDF jest podstawowe; nie ma pełnego skanowania AV/CDR.
