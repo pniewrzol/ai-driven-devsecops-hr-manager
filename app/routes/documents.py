@@ -5,7 +5,7 @@ PDF powstaje w pamięci, bez zapisywania w wolumenie uploads.
 """
 from io import BytesIO
 from pathlib import Path
-from xml.sax.saxutils import escape
+from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
