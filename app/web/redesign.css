@@ -201,7 +201,7 @@ dialog::backdrop{background:#10182088}
  .nav-backdrop{position:fixed;inset:0;background:#0d19268a;z-index:45}
  .shell.nav-open .nav-backdrop{display:block}
  .mobile-nav-toggle{display:inline-flex}
- .sidebar .brand-copy,.sidebar .nav span,.sidebar .navtitle,.sidebar .sidefoot{display:block}
+ .sidebar .brand > span.brand-copy,.sidebar .nav span,.sidebar .navtitle,.sidebar .sidefoot{display:block}
  .navigation .nav{justify-content:flex-start;font-size:12.5px}
  .navigation .nav svg{width:17px;height:17px}
  .brand{padding:0 10px 24px}
