@@ -10,8 +10,8 @@ Ta część repozytorium zawiera dowody historycznych etapów projektu. **Nie na
 
 ## Starsze materiały
 
-- [Bezpieczeństwo fazy SEC](../security/phase-2-final-report.md)
-- [Podsumowanie podatności przed/po](../security/vulnerabilities-before-after.md)
+- [Bezpieczeństwo fazy SEC](security/phase-2-final-report.md)
+- [Podsumowanie podatności przed/po](security/vulnerabilities-before-after.md)
 - [Dawny audyt OPS](ops/devsecops-audit-2026-11-18.md)
 - [Wcześniejszy przegląd implementacji](ops/implementation-review-2026-11-18.md)
 - [Historia dwóch baz przed Keycloak](ops/legacy-split-databases.md)

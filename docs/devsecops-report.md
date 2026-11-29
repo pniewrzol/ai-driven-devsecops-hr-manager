@@ -36,7 +36,7 @@ Najważniejsze problemy i poprawki:
 
 Historyczny raport Fazy 2 potwierdza **15 zaliczonych testów** po naprawach. W późniejszych iteracjach zmieniliśmy sposób logowania: obecnie korzystamy z Keycloak i tokenów dostępu, a role HR są przechowywane w bazie aplikacji. Historyczne sesje aplikacyjne i testy CSRF w dokumentacji Fazy 2 opisują starszą implementację, a nie dzisiejszy mechanizm logowania.
 
-Dokumenty: [raport Fazy 2](security/phase-2-final-report.md), [macierz podatności](security/vulnerabilities-before-after.md), [model STRIDE](../phases/phase-2-audit-deliverable/docs/security/threat-model.md).
+Dokumenty: [raport Fazy 2](archive/security/phase-2-final-report.md), [macierz podatności](archive/security/vulnerabilities-before-after.md), [model STRIDE](../phases/phase-2-audit-deliverable/docs/security/threat-model.md).
 
 ## 4. Faza OPS — kontenery i automatyzacja
 
