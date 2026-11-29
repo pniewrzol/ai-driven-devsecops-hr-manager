@@ -30,7 +30,7 @@ flowchart LR
     Keycloak -->|Konta i hasła| IdentityDB[("PostgreSQL Keycloak")]
 ```
 
-Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje porty na komputerze. Bardziej szczegółowy [diagram architektury](docs/ops/architecture.svg) znajduje się w dokumentacji.
+Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje porty na komputerze. Bardziej szczegółowy [diagram architektury](docs/architecture/architecture.svg) znajduje się w dokumentacji.
 
 ## Co można zrobić w portalu
 
@@ -41,7 +41,7 @@ Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje por
 - Portal ma przebudowany, responsywny interfejs z jasnym i ciemnym motywem, ikonami akcji i polskimi komunikatami formularzy.
 - Fikcyjne załączniki wygenerowane dla nowego zestawu demo są wyraźnie oznaczone jako demonstracyjne, nie stanowią zaświadczeń e-ZLA; starsze zapisane PDF-y nie zmieniają się samoczynnie po aktualizacji aplikacji.
 
-Zasady urlopowe są uproszczone do demonstracji: poniedziałek–piątek, 8 godzin dziennie i domyślnie 26 dni w roku. Nie jest to pełne naliczanie urlopów zgodne z indywidualnym grafikiem pracy. Szczegóły: [kalendarz i limity](docs/leave-calendar-and-limits.md).
+Zasady urlopowe są uproszczone do demonstracji: poniedziałek–piątek, 8 godzin dziennie i domyślnie 26 dni w roku. Nie jest to pełne naliczanie urlopów zgodne z indywidualnym grafikiem pracy. Szczegóły: [kalendarz i limity](docs/features/leave-calendar-and-limits.md).
 
 ## Uruchomienie lokalne
 
@@ -74,7 +74,7 @@ Skrypt przygotowuje potrzebne lokalne sekrety, certyfikat Caddy i usługi. Przy 
 docker compose exec app python -m alembic current
 ```
 
-Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](docs/ops/local-operations.md), używając konta właściciela bazy i pliku sekretu. Obecna wersja schematu powinna być na rewizji `20261127_04`. Przed zmianami istniejących danych robimy kopię zapasową.
+Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](docs/operations/local-operations.md), używając konta właściciela bazy i pliku sekretu. Obecna wersja schematu powinna być na rewizji `20261127_04`. Przed zmianami istniejących danych robimy kopię zapasową.
 
 ### 4. Logowanie
 
@@ -83,7 +83,7 @@ Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](doc
 - Administrator techniczny Keycloak działa w realmie `master`. Jego nazwa to domyślnie `kc-admin`, a hasło startowe znajduje się lokalnie w `deploy/secrets/keycloak-bootstrap-admin-password`. Nie publikujemy go w repozytorium.
 - Użytkownicy portalu są w realmie `hr` i muszą mieć konto powiązane z odpowiednim rekordem HR.
 
-Instrukcja zakładania i wiązania kont: [panel HR i Keycloak](docs/ops/keycloak-hr-administration.md). Dane demonstracyjne: [opis generatora](docs/ops/keycloak-postgres-demo.md).
+Instrukcja zakładania i wiązania kont: [panel HR i Keycloak](docs/operations/keycloak-hr-administration.md). Dane demonstracyjne: [opis generatora](docs/operations/keycloak-postgres-demo.md).
 
 ## Aktualizacja działającej instalacji
 
@@ -107,7 +107,7 @@ docker compose logs --tail=80 app
 
 Metadane `/health` i Swagger opisują bieżącą wersję DevSecOps. `/health` jest testem działania procesu, a nie pełną kontrolą gotowości bazy i Keycloak.
 
-W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny workflow `Isolated Keycloak browser E2E` uruchamia test logowania i przepływu Keycloak w Chromium. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/acceptance-test-plan.md).
+W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny workflow `Isolated Keycloak browser E2E` uruchamia test logowania i przepływu Keycloak w Chromium. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/testing/acceptance-test-plan.md).
 
 Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawnienia do danych, kontrolę dostępu do PDF, limit 5 MiB na plik i zablokowanie historycznej trasy Path Traversal. Weryfikacja PDF jest podstawowa — nie zastępuje antywirusa ani pełnej analizy dokumentów.
 

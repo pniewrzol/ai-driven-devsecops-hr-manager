@@ -1,6 +1,6 @@
 # Architektura
 
-- [Schemat bieżących usług](../ops/architecture.svg)
+- [Schemat bieżących usług](architecture.svg)
 - [Aktualny model zagrożeń STRIDE](../security/keycloak-threat-model.md)
 - [README — opis usług i przepływów](../../README.md#jak-zbudowana-jest-aplikacja)
 
