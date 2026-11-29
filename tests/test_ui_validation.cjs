@@ -81,3 +81,15 @@ test('native invalid handler preserves custom date-order validation',()=>{
   assert.equal(field.validationMessage,'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.');
   assert.equal(field.classList.contains('field-invalid'),true);
 });
+
+// Regression: search filters and the actual new-request form have separate selects.
+test('new leave request form offers remote work, not only the search filter', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../app/web/index.html'), 'utf8');
+  const form = html.match(/<form id="leaveForm">([\s\S]*?)<\/form>/);
+  assert.ok(form, 'New request form must be present');
+  const select = form[1].match(/<select name="leave_type" required>([\s\S]*?)<\/select>/);
+  assert.ok(select, 'New request type selector must be present');
+  const values = [...select[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)];
+  assert.ok(values.some(([, kind, label]) => kind === 'REMOTE_WORK' && label === 'Praca zdalna'));
+  assert.equal(values.filter(([, kind]) => kind === 'REMOTE_WORK').length, 1);
+});

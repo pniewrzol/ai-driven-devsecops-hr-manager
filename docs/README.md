@@ -18,6 +18,7 @@ Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-D
 | [Architektura](ops/architecture.svg) | Schemat bieżących usług i przepływów |
 | [Obsługa systemu](ops/local-operations.md) | Start, diagnostyka, kopie zapasowe, odtwarzanie |
 | [Kalendarz i limity](leave-calendar-and-limits.md) | Uproszczone zasady urlopowe i API |
+| [Praca zdalna i zespół](remote-work-team-availability.md) | Typ REMOTE_WORK, zasady widoczności i panel managera |
 | [Konta HR](ops/keycloak-hr-administration.md) | Różnica między administracją w Keycloak a rolami HR |
 | [Dane demo](ops/keycloak-postgres-demo.md) | Tworzenie fikcyjnych danych wyłącznie w nowym środowisku testowym |
 | [Bezpieczeństwo obrazów](security/image-scan-remediation.md) | Historia skanów i aktualny sposób weryfikacji |

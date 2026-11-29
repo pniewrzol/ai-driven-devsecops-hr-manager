@@ -14,7 +14,7 @@ function calendarEventClass(events){
  if(types.size>1||statuses.size>1)return 'has-mixed';
  if(active[0].status==='PENDING')return 'has-pending';
  const kind=active[0].leave_type;
- return kind==='VACATION'?'has-approved-vacation':kind==='SICK'?'has-approved-sick':'has-approved-other';
+ return kind==='VACATION'?'has-approved-vacation':kind==='SICK'?'has-approved-sick':kind==='REMOTE_WORK'?'has-approved-remote':'has-approved-other';
 }
 function holidayTileLabel(name){
  if(name==='Wigilia Bożego Narodzenia')return 'Wigilia';
@@ -25,7 +25,7 @@ export function createLeaveUI(deps) {
  const el = id => document.getElementById(id);
  const {api, notice, render, getAccount, getEmployees, getCurrentEmployee, dateText} = deps;
  const statuses={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
- const types={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne'};
+ const types={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
  const labels=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
  const weekdays=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
  let leavePage=1,approvalPage=1,historyPage=1;

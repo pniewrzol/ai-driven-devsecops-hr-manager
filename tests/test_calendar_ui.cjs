@@ -26,6 +26,7 @@ test('Calendar colors distinguish approved vacation, sick leave, other and pendi
   assert.equal(calendarEventClass([event('VACATION', 'APPROVED')]), 'has-approved-vacation');
   assert.equal(calendarEventClass([event('SICK', 'APPROVED')]), 'has-approved-sick');
   assert.equal(calendarEventClass([event('OTHER', 'APPROVED')]), 'has-approved-other');
+  assert.equal(calendarEventClass([event('REMOTE_WORK', 'APPROVED')]), 'has-approved-remote');
   assert.equal(calendarEventClass([event('VACATION', 'PENDING')]), 'has-pending');
   assert.equal(calendarEventClass([event('VACATION', 'REJECTED')]), '');
   assert.equal(calendarEventClass([]), '');
@@ -45,7 +46,7 @@ test('Calendar mixed tile is shown when multiple active event types or statuses 
 
 test('Day-off mark and colored tiles are supported in light and dark themes', () => {
   const css = fs.readFileSync('app/web/style.css', 'utf8');
-  for (const cls of ['has-approved-vacation','has-approved-sick','has-approved-other','has-pending','has-mixed']) {
+  for (const cls of ['has-approved-vacation','has-approved-sick','has-approved-other','has-approved-remote','has-pending','has-mixed']) {
     assert.match(css, new RegExp('\\.calendar-day\\.' + cls + '\\{background:'));
     assert.match(css, new RegExp(':root\\[data-theme="dark"\\] \\.calendar-day\\.' + cls + '\\{background:'));
   }
