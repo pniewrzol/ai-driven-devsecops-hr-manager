@@ -153,6 +153,28 @@ async function main() {
   assert(downloadedPdf.equals(pdf), `Displayed PDF differs from uploaded fixture (received ${downloadedPdf.length} bytes, expected ${pdf.length})`);
   await popup.close();
 
+  stage = 'server-generated request PDF';
+  const generatedPopupPromise = page.waitForEvent('popup');
+  const generatedResponsePromise = page.waitForResponse(response =>
+    /\/leaves\/\d+\/document$/.test(new URL(response.url()).pathname)
+    && response.request().method() === 'GET'
+  );
+  await page.locator('#allRequests').getByRole('button', { name: 'Pobierz wniosek PDF' }).first().click();
+  const generatedPopup = await generatedPopupPromise;
+  const generatedResponse = await generatedResponsePromise;
+  console.log('Generated PDF response:', generatedResponse.status(), generatedResponse.headers()['content-type'] || 'no content type');
+  assert.equal(generatedResponse.status(), 200, 'Generated PDF endpoint returned a non-success status');
+  assert.match(generatedResponse.headers()['content-type'] || '', /^application\/pdf/, 'Generated document must be PDF');
+  assert.equal(generatedResponse.headers()['cache-control'], 'private, no-store');
+  assert(/^Bearer /.test(generatedResponse.request().headers().authorization || ''));
+  await generatedPopup.waitForURL(/^blob:/);
+  const generatedBytes = Buffer.from(await page.evaluate(async () =>
+    Array.from(new Uint8Array(await window.__browserSmokePdf.arrayBuffer()))
+  ));
+  assert.equal(generatedBytes.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert(generatedBytes.includes(Buffer.from('%%EOF')));
+  await generatedPopup.close();
+
   stage = 'token refresh';
   await page.waitForTimeout(20000);
   const refreshed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token') && new URLSearchParams(response.request().postData() || '').get('grant_type') === 'refresh_token');
@@ -163,10 +185,24 @@ async function main() {
   assert.equal(employeesResponse.status(), 200, 'API request after refresh failed');
   assert(/^Bearer /.test(employeesResponse.request().headers().authorization || ''));
 
-  stage = 'logout and confirmation';
+  stage = 'Keycloak logout without confirmation, token-free navigation';
+  const logoutPost = page.waitForRequest(request =>
+    new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout')
+    && request.method() === 'POST'
+  );
   await page.locator('#logoutButton').click();
-  await page.locator('#kc-logout').waitFor({ timeout: 30000 });
-  await page.locator('#kc-logout').click();
+  const logoutRequest = await logoutPost;
+  const logoutBody = new URLSearchParams(logoutRequest.postData() || '');
+  assert(logoutBody.get('id_token_hint'), 'Logout POST must include ID token in request body');
+  assert.equal(logoutBody.get('client_id'), 'hr-portal');
+  assert.equal(logoutBody.get('post_logout_redirect_uri'), origin + '/portal');
+  assert(!new URL(logoutRequest.url()).search, 'Logout URL must not contain tokens');
+  await page.locator('#loginSubmit').waitFor({ state: 'visible', timeout: 30000 });
+  assert.equal(await page.locator('#appShell').isVisible(), false);
+  assert(!visitedUrls.some(url => new URL(url).pathname.endsWith('/logout-confirm')),
+      'Logout must not require a separate confirmation screen');
+  stage = 'logout persists across full reload';
+  await page.reload();
   await page.locator('#loginSubmit').waitFor({ state: 'visible', timeout: 30000 });
   assert.equal(await page.locator('#appShell').isVisible(), false);
 
