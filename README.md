@@ -111,19 +111,16 @@ W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skano
 
 Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawnienia do danych, kontrolę dostępu do PDF, limit 5 MiB na plik i zablokowanie historycznej trasy Path Traversal. Weryfikacja PDF jest podstawowa — nie zastępuje antywirusa ani pełnej analizy dokumentów.
 
-## Dokumentacja projektu
+## Dokumentacja i dalsze etapy
 
-Najlepiej zacząć od [sprawozdania końcowego](docs/devsecops-report.md) i [spisu dokumentacji](docs/README.md).
+**[Otwórz centralny spis dokumentacji](docs/README.md)** — jeden punkt startowy dla programistów, operatorów i testerów.
 
-- [Faza 1 — podatne MVP](phases/phase-1/phase-1-report.md)
-- [Faza 2 — raport bezpieczeństwa](docs/security/phase-2-final-report.md)
-- [Faza 3 — uruchomienie, backup i odzyskiwanie](docs/ops/local-operations.md)
-- [Historia poprawek i dokumenty archiwalne](docs/README.md)
-- [Aktualny model zagrożeń STRIDE](docs/security/keycloak-threat-model.md)
-- [Plan dotychczasowych testów](docs/acceptance-test-plan.md)
-- [Checklista testów zespołowych — wizualne, funkcjonalne, bezpieczeństwa](docs/team-qa-checklist.md)
-- [PR #31 — przebudowa interfejsu](docs/pr-31-frontend-redesign.md)
-- [Plan wydania GHCR i Cloudflare po testach](docs/ops/ghcr-cloudflare-demo-release-plan.md)
-- [Proxmox VM i Cloudflare Tunnel — propozycja, nie wdrożenie](docs/ops/proxmox-cloudflare-deployment-option.md)
+- [Architektura](docs/architecture/README.md)
+- [Instrukcje operacyjne](docs/operations/README.md)
+- [Funkcjonalności i kalendarz](docs/features/README.md)
+- [Testy zespołowe](docs/testing/README.md)
+- [Bezpieczeństwo](docs/security/README.md)
+- [Przygotowanie publikacji GHCR/Cloudflare](docs/deployment/README.md)
+- [Sprawozdanie i materiały historyczne](docs/archive/README.md)
 
-**Chmura:** wymaganie uczelniane pozostaje niezrealizowane. Nie mamy potwierdzenia wdrożenia na GCE ani innym środowisku chmurowym. Nie przedstawiamy publikacji obrazu do GHCR jako wdrożenia aplikacji.
+**Status:** zmiany funkcjonalne i interfejs scalone. Testy zespołowe pozostają do udokumentowania. Cloudflare to następny etap po decyzji GO/NO-GO.

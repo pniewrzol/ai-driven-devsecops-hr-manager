@@ -1,51 +1,41 @@
-# Jak czytać dokumentację projektu
+# Dokumentacja HR Leave Manager
 
-Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-Driven DevSecOps. Część plików powstała podczas wcześniejszych faz, kiedy system miał inną architekturę. Zostawiliśmy je jako dowód wykonanej pracy, a nie aktualne instrukcje instalacji.
+Bieżąca wersja projektu: **FastAPI, Keycloak, dwie bazy PostgreSQL, Caddy i frontend HTML/CSS/JavaScript**. Wszystkie dane w demonstracji są fikcyjne. Korzystaj z poniższych sekcji — materiały archiwalne są wyraźnie oddzielone od aktualnych instrukcji.
 
-## Standard nazw plików
+## Najczęstsze zadania
 
-- Dokumenty i diagramy: **angielskie nazwy**, małe litery, wyrazy rozdzielone myślnikami (`kebab-case`), np. `keycloak-threat-model.md`.
-- Pliki indeksowe zachowują `README.md`; pliki wymagane przez Docker, Python, Alembic i GitHub Actions zachowują konwencje swoich narzędzi (`Dockerfile`, `test_*.py`, `*.yml`).
-- Polskie pozostają **treści dokumentów**, nazwy katalogów i plików są techniczne i angielskie.
-- Dawne nazwy i lokalizacje są nadal odtwarzalne z historii Git, ale bieżące linki prowadzą do nowych ścieżek.
-
-## Aktualna wersja
-
-| Dokument | Zawartość |
+| Potrzebuję… | Przejdź do |
 | --- | --- |
-| [Sprawozdanie](devsecops-report.md) | Podsumowanie wymagań, trzech faz, wyników i braków |
-| [README główne](../README.md) | Funkcje, architektura i lokalny start |
-| [Architektura](ops/architecture.svg) | Schemat bieżących usług i przepływów |
-| [Obsługa systemu](ops/local-operations.md) | Start, diagnostyka, kopie zapasowe, odtwarzanie |
-| [Kalendarz i limity](leave-calendar-and-limits.md) | Uproszczone zasady urlopowe i API |
-| [Praca zdalna i zespół](remote-work-team-availability.md) | Typ REMOTE_WORK, zasady widoczności i panel managera |
-| [Konta HR](ops/keycloak-hr-administration.md) | Różnica między administracją w Keycloak a rolami HR |
-| [Dane demo](ops/keycloak-postgres-demo.md) | Tworzenie fikcyjnych danych wyłącznie w nowym środowisku testowym |
-| [Bezpieczeństwo obrazów](security/image-scan-remediation.md) | Historia skanów i aktualny sposób weryfikacji |
-| [Aktualny model zagrożeń](security/keycloak-threat-model.md) | STRIDE dla Keycloak, Caddy, dwóch PostgreSQL i PDF |
-| [Plan historycznych testów](acceptance-test-plan.md) | Udokumentowany wcześniejszy przebieg i scenariusze bazowe |
-| [Checklista zespołu QA](team-qa-checklist.md) | Scenariusze do wykonania: UI/UX, funkcje, bezpieczeństwo, CI, statusy i dowody |
-| [Redesign portalu — PR #31](pr-31-frontend-redesign.md) | Zmiany w jasnym i ciemnym motywie, responsywność i nawigacja |
-| [GHCR + Cloudflare — plan wydania](ops/ghcr-cloudflare-demo-release-plan.md) | Etap wdrożeniowy po akceptacji testów zespołowych |
-| [Proxmox + Cloudflare — propozycja](ops/proxmox-cloudflare-deployment-option.md) | Niewdrożony wariant przyszłej publikacji aplikacji |
+| Uruchomić aplikację i poznać jej funkcje | [README główne](../README.md) |
+| Zrozumieć architekturę i przepływy | [Architektura](architecture/README.md) |
+| Zarządzać serwerem, Keycloak i bazami | [Instrukcje operacyjne](operations/README.md) |
+| Poznać zasady wniosków i kalendarza | [Funkcjonalności](features/README.md) |
+| Przetestować system ze swoim zespołem | [Testy i checklista](testing/README.md) |
+| Sprawdzić model zagrożeń i kontrole | [Bezpieczeństwo](security/README.md) |
+| Zaplanować GHCR i Cloudflare | [Publikacja demonstracyjna](deployment/README.md) |
+| Znaleźć raporty faz i stare PR-y | [Archiwum](archive/README.md) |
 
-## Materiały historyczne — nie stosować jako instrukcji obecnego systemu
+## Aktualna dokumentacja
 
-- `phases/phase-1/` — pierwszy działający, celowo podatny prototyp FastAPI/SQLite.
-- `phases/phase-2-audit-deliverable/` — audyt i model STRIDE przygotowane dla prototypu.
-- `phases/legacy-tools/seed-demo-sqlite.py.txt` — archiwalny generator SQLite, zachowany jako plik tekstowy. **Nie jest częścią obecnego środowiska**; używamy `scripts/provision-demo.py`.
-- `docs/security/automated-baseline-results.md`, `sec-r1-implementation.md`, `phase-2-final-report.md`, `ai-red-team-methodology.md`, `vulnerabilities-before-after.md` — wyniki, dowody i opis zmian w Fazie 2.
-- `docs/ops/legacy-demo-data.md`, `legacy-split-databases.md`, `implementation-review-2026-11-18.md`, `devsecops-audit-2026-11-18.md` — wcześniejsza Faza 3, gdy wykorzystywano SQLite HR i osobny PostgreSQL do logowania.
-- `docs/ops/evidence/` — zachowane wyniki skanów z określonych dni. Nie świadczą o stanie dzisiejszych obrazów.
+- [Sprawozdanie trzech faz DevSecOps](devsecops-report.md)
+- [Diagram usług](ops/architecture.svg)
+- [Kalendarz i limity](leave-calendar-and-limits.md)
+- [Praca zdalna i dostępność zespołu](remote-work-team-availability.md)
+- [Uruchamianie, aktualizacja, logi, backup](ops/local-operations.md)
+- [Keycloak: zarządzanie kontami HR](ops/keycloak-hr-administration.md)
+- [Generator fikcyjnego środowiska](ops/keycloak-postgres-demo.md)
+- [Checklista do wypełnienia przez zespół](team-qa-checklist.md)
+- [Aktualny model zagrożeń STRIDE](security/keycloak-threat-model.md)
+- [Plan wydania GHCR + Cloudflare](ops/ghcr-cloudflare-demo-release-plan.md)
 
-Skrypty `scripts/migrate_auth_db.py` i `scripts/reset_demo_dataset.py` były przygotowane dla starej architektury. Usunęliśmy je z bieżącego drzewa projektu, ponieważ nie działają z aktualnym Keycloak. Ich historyczne wersje są dostępne w historii Git; nie należy ich uruchamiać na obecnych bazach.
+## Co jest historyczne?
 
-**Obecnie** logowaniem zajmuje się Keycloak, baza HR działa w PostgreSQL, a Keycloak ma drugą bazę PostgreSQL. Historyczne wyniki testów i skanów pozostają wynikami historycznymi. Nie zastępujemy ich nowymi liczbami.
+Dokumenty z faz DEV/SEC/OPS, zapisane wyniki skanów, dawne schematy SQLite/Auth oraz notatki po zamkniętych PR-ach to **materiały dowodowe, nie aktualne instrukcje uruchamiania**. Są opisane w [archiwum](archive/README.md). Pełna historia kodu pozostaje dostępna w Git.
 
-## Stan po scaleniu PR #29–#31 (29.11.2026)
+## Zasady dla nowych zmian
 
-Połączenie gałęzi PDF/Keycloak, dokumentów demonstracyjnych i nowego frontendu zostało zakończone. Automatyczne workflow na commitach PR przeszły, ale nowa wersja wymaga **osobnej walidacji zespołu na docelowym SHA**. Testy są rozdzielone na wizualne, funkcjonalne i bezpieczeństwa w [checkliście](team-qa-checklist.md). Nowe funkcje dotyczą m.in. pracy zdalnej i planowanej dostępności, trzech szablonów PDF, załączników demonstracyjnych i responsywnego UI. Wdrożenie GHCR/Cloudflare pozostaje w planie.
-
-## Czego jeszcze brakuje
-
-Aplikacja działa lokalnie i ma CI/CD. Izolowany test Keycloak/Chromium przeszedł w [GitHub Actions PR #24](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46157138433). Testy manualne i pełna akceptacja zespołu pozostają [do wykonania](team-qa-checklist.md); nie wolno uznawać ich za zaliczone bez dowodów. **Wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
+1. Aktualny przewodnik umieszczamy w odpowiedniej sekcji: architektura, funkcje, operacje, testy, bezpieczeństwo lub wydanie.
+2. Historii i notatek po zakończonych PR-ach nie mieszamy z instrukcjami bieżącej aplikacji.
+3. Nie kopiujemy identycznych poleceń do wielu plików: podstawowa instrukcja operacyjna jest jedna.
+4. Nazwy plików Markdown pozostają angielskie, małymi literami, w `kebab-case`; treść piszemy po polsku.
+5. Testy zespołu dotyczą konkretnego SHA, a wystawienie demonstracji przez Cloudflare następuje dopiero po ich akceptacji.

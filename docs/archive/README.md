@@ -19,8 +19,8 @@ Ta część repozytorium zawiera dowody historycznych etapów projektu. **Nie na
 
 ## Zamknięte PR-y
 
-- [PR #29 — sesje i PDF](../pr-29-pdf-logout-plan.md)
-- [PR #30 — formularze i załączniki](../pr-30-documents-ux.md)
-- [PR #31 — nowy frontend](../pr-31-frontend-redesign.md)
+- [PR #29 — sesje i PDF](change-notes/pr-29-pdf-logout-plan.md)
+- [PR #30 — formularze i załączniki](change-notes/pr-30-documents-ux.md)
+- [PR #31 — nowy frontend](change-notes/pr-31-frontend-redesign.md)
 
 Wyniki skanerów w `docs/security/evidence` i `docs/ops/evidence` są zapisami historycznych przebiegów, a nie bieżącą gwarancją bezpieczeństwa.
