@@ -26,10 +26,15 @@ def test_roster_and_unique_identity_validation():
 
 
 def test_demo_pdf_has_valid_header_and_footer():
-    content = demo.fake_pdf()
-    assert content.startswith(b"%PDF-1.4")
-    assert b"%%EOF" in content
-    assert b"FIKCYJNY" in content
+    from datetime import date
+    from scripts.demo_sick_pdf import build_demo_sick_attachment, legacy_fake_pdf
+    leave = LeaveRequest(id=75, leave_type="SICK", start_date=date(2027, 4, 19), end_date=date(2027, 4, 20))
+    employee = Employee(first_name="Szymon", last_name="Czarnecki", email="szymon@example.test")
+    content = build_demo_sick_attachment(leave, employee)
+    assert content.startswith(b"%PDF-")
+    assert b"%%EOF" in content[-128:]
+    assert len(content) > 1600
+    assert content != legacy_fake_pdf()
 
 
 def test_exact_demo_dataset_and_role_hierarchy(tmp_path, monkeypatch):
@@ -64,7 +69,7 @@ def test_exact_demo_dataset_and_role_hierarchy(tmp_path, monkeypatch):
 def test_demo_provisioner_syntax():
     # Admin-side host script is not executed during CI: do not contact Keycloak.
     root = Path(__file__).resolve().parents[1]
-    for script in ("scripts/provision-demo.py", "scripts/seed_hr_postgres_demo.py", "scripts/demo_people.py"):
+    for script in ("scripts/provision-demo.py", "scripts/seed_hr_postgres_demo.py", "scripts/demo_people.py", "scripts/demo_sick_pdf.py", "scripts/upgrade_demo_sick_attachments.py"):
         path = root / script
         compile(path.read_text(encoding="utf-8"), str(path), "exec")
 
