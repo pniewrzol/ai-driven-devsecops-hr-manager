@@ -53,3 +53,21 @@ Uwaga: uruchomienie może wymagać korekty uprawnień katalogu kopii dla UID 100
 - Po testach należy osobno zweryfikować scenariusze logowania i wylogowania z PR #29.
 
 **Nie wykonano podmiany w bazie ani wolumenie użytkownika podczas tworzenia PR.**
+
+
+## Wspólny szablon PDF — aktualizacja wizualna
+
+Pliki `app/routes/documents.py` i `scripts/demo_sick_pdf.py` korzystają teraz
+z jednego komponentu `app/pdf_layout.py`. Dzięki temu numeracja, tytuły,
+typografia, tabela, stopka i podpisy pozostają zgodne dla formularzy HR oraz
+załączników demonstracyjnych.
+
+**Ważne:** PDF-y wniosków są generowane przy każdym otwarciu, dlatego po
+aktualizacji obrazu zmieniają wygląd automatycznie. Natomiast załączniki
+w wolumenie `uploads` są zapisanymi plikami. Dokumenty już podmienione
+wcześniejszą wersją PR #30 **nie zostaną przepisane przez sam update obrazu**.
+Skrypt `upgrade_demo_sick_attachments.py` celowo rozpoznaje wyłącznie
+pierwotny minimalistyczny seed, a nie dowolne załączniki PDF.
+Nie używaj ponownie `--apply` w celu wymuszenia ponownego wygenerowania.
+Bezpieczna aktualizacja tych załączników wymaga osobnego, zweryfikowanego
+procesu zastępowania plików lub ponownego dodania fikcyjnych plików.
