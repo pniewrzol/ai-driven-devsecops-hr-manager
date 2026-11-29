@@ -1,6 +1,6 @@
 # Pakiet audytu bazowego — Faza 2 SEC
 
-> **Archiwalny artefakt audytu sprzed remediacji.** Poniższe kroki były instrukcją z chwili rozpoczęcia Fazy 2. Faza 2 została później ukończona i scalona do `main` przez PR #1. Raport końcowy Fazy 2: [phase-2-final-report.md](../../docs/security/phase-2-final-report.md). Aktualny model Keycloak: [keycloak-threat-model.md](../../docs/security/keycloak-threat-model.md).
+> **Archiwalny artefakt audytu sprzed remediacji.** Poniższe kroki były instrukcją z chwili rozpoczęcia Fazy 2. Faza 2 została później ukończona i scalona do `main` przez PR #1. Raport końcowy Fazy 2: [phase-2-final-report.md](../../docs/archive/security/phase-2-final-report.md). Aktualny model Keycloak: [keycloak-threat-model.md](../../docs/security/keycloak-threat-model.md).
 
 Pakiet zawiera **dokumentację i dowód testów**, nie zmienia kodu aplikacji i nie zawiera bazy/załączników użytkownika.
 

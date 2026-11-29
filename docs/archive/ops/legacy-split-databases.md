@@ -27,6 +27,6 @@ W aktualnej wersji:
 - FastAPI weryfikuje tokeny i dostęp do danych;
 - pliki PDF nadal są w osobnym wolumenie.
 
-Aktualne instrukcje znajdziesz w [README](../../README.md) i [obsłudze systemu](local-operations.md).
+Aktualne instrukcje znajdziesz w [README](../../../README.md) i [obsłudze systemu](../../ops/local-operations.md).
 
 **Nie uruchamiamy już historycznych skryptów migracji lub resetu SQLite/Auth na obecnym środowisku testowym.** Starsze szczegółowe polecenia można odtworzyć z historii Git, ale nie powinny być używane do bieżącego uruchamiania portalu.
