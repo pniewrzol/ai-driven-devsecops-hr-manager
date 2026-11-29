@@ -163,10 +163,24 @@ async function main() {
   assert.equal(employeesResponse.status(), 200, 'API request after refresh failed');
   assert(/^Bearer /.test(employeesResponse.request().headers().authorization || ''));
 
-  stage = 'logout and confirmation';
+  stage = 'Keycloak logout without confirmation, token-free navigation';
+  const logoutPost = page.waitForRequest(request =>
+    new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout')
+    && request.method() === 'POST'
+  );
   await page.locator('#logoutButton').click();
-  await page.locator('#kc-logout').waitFor({ timeout: 30000 });
-  await page.locator('#kc-logout').click();
+  const logoutRequest = await logoutPost;
+  const logoutBody = new URLSearchParams(logoutRequest.postData() || '');
+  assert(logoutBody.get('id_token_hint'), 'Logout POST must include ID token in request body');
+  assert.equal(logoutBody.get('client_id'), 'hr-portal');
+  assert.equal(logoutBody.get('post_logout_redirect_uri'), origin + '/portal');
+  assert(!new URL(logoutRequest.url()).search, 'Logout URL must not contain tokens');
+  await page.locator('#loginSubmit').waitFor({ state: 'visible', timeout: 30000 });
+  assert.equal(await page.locator('#appShell').isVisible(), false);
+  assert(!visitedUrls.some(url => new URL(url).pathname.endsWith('/logout-confirm')),
+      'Logout must not require a separate confirmation screen');
+  stage = 'logout persists across full reload';
+  await page.reload();
   await page.locator('#loginSubmit').waitFor({ state: 'visible', timeout: 30000 });
   assert.equal(await page.locator('#appShell').isVisible(), false);
 
