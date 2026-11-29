@@ -107,6 +107,26 @@ async function main() {
   const unauth = await page.evaluate(async () => (await fetch('/auth/me')).status);
   assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
 
+  stage = 'responsive portal navigation and UI design';
+  assert.equal(await page.locator('#primarySidebar .nav').count(), 7);
+  assert.equal(await page.locator('#dashboard').isVisible(), true);
+  assert(await page.locator('link[href="/portal/static/redesign.css"]').count() === 1);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.locator('#mobileNavToggle').waitFor({state: 'visible'});
+  assert.equal(await page.locator('#mobileNavToggle').getAttribute('aria-expanded'), 'false');
+  await page.locator('#mobileNavToggle').click();
+  assert.equal(await page.locator('#mobileNavToggle').getAttribute('aria-expanded'), 'true');
+  await page.locator('#primarySidebar [data-section=requests]').click();
+  await page.locator('#requests').waitFor({state:'visible'});
+  assert.equal(await page.locator('#mobileNavToggle').getAttribute('aria-expanded'), 'false');
+  await page.locator('#mobileNavToggle').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#mobileNavToggle').getAttribute('aria-expanded'), 'false');
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.locator('#primarySidebar [data-section=dashboard]').click();
+  await page.locator('#dashboard').waitFor({state:'visible'});
+  assert.equal(await page.locator('#primarySidebar [data-section=dashboard]').getAttribute('aria-current'),'page');
+
   stage = 'SSO continuity after full page reload';
   await page.reload();
   await page.locator('#appShell').waitFor({ state: 'visible', timeout: 45000 });
