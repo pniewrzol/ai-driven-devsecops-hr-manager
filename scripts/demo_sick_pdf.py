@@ -4,80 +4,40 @@ To oświadczenie demonstracyjne, nie dokument medyczny ani e-ZLA.
 Generator nie przyjmuje dowolnego HTML; każda wartość jest escapowana.
 """
 from io import BytesIO
-from html import escape
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 
-from app.routes.documents import _register_font
+from app.pdf_layout import make_document
 
 
 def build_demo_sick_attachment(leave, employee) -> bytes:
-    """Generuj PDF na podstawie fikcyjnego pracownika i istniejącego wniosku."""
+    """Fikcyjne oświadczenie pracownika w tym samym stylu co PDF wniosku."""
     if leave.leave_type != "SICK":
         raise ValueError("Załącznik demonstracyjny jest dostępny wyłącznie dla SICK")
-    _register_font()
     output = BytesIO()
-    document = SimpleDocTemplate(
-        output, pagesize=A4, leftMargin=56, rightMargin=56,
-        topMargin=68, bottomMargin=65,
+    make_document(
+        output,
         title=f"DEMO - oświadczenie o nieobecności - {leave.id}",
-        author="HR Leave Manager - fikcyjne dane",
-    )
-    ink = colors.HexColor("#202b36")
-    muted = colors.HexColor("#5c6872")
-    line = colors.HexColor("#d5dbe0")
-    label = ParagraphStyle("demo-label", fontName="HrUnicode", fontSize=8, leading=12, textColor=muted)
-    text = ParagraphStyle("demo-text", fontName="HrUnicode", fontSize=10, leading=17, textColor=ink)
-    small = ParagraphStyle("demo-small", parent=text, fontSize=8, leading=13, textColor=muted)
-    heading = ParagraphStyle("demo-heading", parent=text, fontSize=16, leading=23, spaceAfter=12)
-    subheading = ParagraphStyle("demo-section", parent=text, fontSize=10, leading=15, spaceBefore=19, spaceAfter=10)
-    name = f"{employee.first_name} {employee.last_name}"
-    row_data = [
-        ("Pracownik", name),
-        ("Numer zgłoszenia", f"HR/{leave.id:05d}"),
-        ("Początek nieobecności", leave.start_date.strftime("%d.%m.%Y")),
-        ("Koniec nieobecności", leave.end_date.strftime("%d.%m.%Y")),
-    ]
-    table = Table([
-        [Paragraph(escape(key), label), Paragraph(escape(value), text)]
-        for key, value in row_data
-    ], colWidths=[160, 310], hAlign="LEFT")
-    table.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.45, line),
-        ("TOPPADDING", (0, 0), (-1, -1), 12),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-    ]))
-    story = [
-        Paragraph("DOKUMENT DEMONSTRACYJNY · DANE FIKCYJNE", label),
-        Spacer(1, 21),
-        Paragraph("Oświadczenie o zgłoszeniu nieobecności", heading),
-        Paragraph("Załącznik pracownika do zgłoszenia nieobecności chorobowej", small),
-        Spacer(1, 24),
-        table,
-        Paragraph("Oświadczenie", subheading),
-        Paragraph(
+        heading="Oświadczenie o zgłoszeniu nieobecności",
+        subtitle="Załącznik pracownika do zgłoszenia nieobecności chorobowej",
+        number=leave.id,
+        rows=[
+            ("Numer zgłoszenia", f"HR/{leave.id:05d}"),
+            ("Pracownik", f"{employee.first_name} {employee.last_name}"),
+            ("Data od", leave.start_date.strftime("%d.%m.%Y")),
+            ("Data do", leave.end_date.strftime("%d.%m.%Y")),
+        ],
+        paragraph=(
             "Zgłaszam nieobecność w pracy w podanym okresie. Niniejsze "
-            "oświadczenie zostało przygotowane wyłącznie na potrzeby "
-            "demonstracji działania systemu HR. Nie zawiera informacji "
-            "o stanie zdrowia, rozpoznaniu ani rzeczywistych danych medycznych.",
-            text,
+            "oświadczenie jest fikcyjnym załącznikiem demonstracyjnym. "
+            "Nie zawiera diagnozy ani danych medycznych."
         ),
-        Spacer(1, 33),
-        Paragraph("........................................................", text),
-        Paragraph("Podpis pracownika (pole demonstracyjne)", small),
-        Spacer(1, 55),
-        Paragraph(
-            "FIKCYJNY ZAŁĄCZNIK TESTOWY — nie stanowi zwolnienia lekarskiego "
-            "ani zaświadczenia e-ZLA. Nie należy używać do celów kadrowych.",
-            small,
+        section_label="Oświadczenie pracownika",
+        signature_labels=("Podpis pracownika (demo)", ""),
+        footer_note=(
+            "Fikcyjny załącznik testowy. Nie stanowi zwolnienia lekarskiego "
+            "ani zaświadczenia e-ZLA i nie może służyć do celów kadrowych."
         ),
-    ]
-    document.build(story)
+    )
     return output.getvalue()
 
 
