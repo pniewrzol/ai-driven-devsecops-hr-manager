@@ -2,7 +2,7 @@
 
 **Projekt:** HR Leave Manager — portal do obsługi wniosków o nieobecność  
 **Scenariusz:** 1 — Portal Kadrowy  
-**Stan na:** 28 listopada 2026 r.  
+**Stan na:** 29 listopada 2026 r. (aktualizacja po PR #29–#31; akceptacja zespołowa w toku)  
 **Środowisko:** lokalny Docker Compose; wdrożenie w chmurze odłożone
 
 ## 1. Cel projektu
@@ -56,6 +56,15 @@ W GitHub Actions potwierdziliśmy zielony przebieg dla `main` na commicie `11bb6
 PR #19–25 obejmowały m.in. porządkowanie dokumentacji i nazw, diagram README, optymalizację salda, poprawkę równoczesnych decyzji oraz automatyczne E2E. Wyniki dotyczą wskazanych commitów i **nie zastępują testów manualnych ani wdrożenia w chmurze**. Bieżące zestawienie dowodów: [plan testów](acceptance-test-plan.md).
 
 Schemat: [architektura systemu](ops/architecture.svg). Szczegóły: [obsługa lokalna](ops/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
+
+## 4a. Aktualizacja po scaleniach PR #29–#31 (29.11.2026)
+
+- **PR #29:** generowanie osobnych PDF dla VACATION, SICK i REMOTE_WORK, poprawiony przepływ wylogowania OIDC Keycloak.
+- **PR #30:** ujednolicone dokumenty systemowe i fikcyjne załączniki chorobowe, ikony akcji z opisami, skrypt ostrożnej podmiany wyłącznie rozpoznanych załączników demo. Nie oznacza automatycznej zmiany wszystkich wcześniej zapisanych plików.
+- **PR #31:** przebudowany frontend portalu HTML/CSS/JavaScript, wspólny system kolorów, jasny/ciemny motyw, uproszczone widoki, responsywna nawigacja.
+- Automatyczne workflow dla commitów trzech PR zostały sprawdzone przed scaleniem i zakończyły się sukcesem. Nie zastępuje to powtórnego testowania wersji końcowej na `main`.
+- **Testy zespołowe** zostały przekazane do oddzielnej realizacji. Wyniki, liczby zaliczonych testów i błędy są do uzupełnienia w [checkliście](team-qa-checklist.md) przez wykonujących, nie dopisujemy z góry pozytywnych rezultatów.
+- **GHCR + Cloudflare:** publiczna demonstracja nie została jeszcze uruchomiona. Wymaga odrębnego Compose opartego na obrazach, przeglądu Keycloak/OIDC dla domeny, zabezpieczeń, kopii zapasowych i decyzji GO/NO-GO. [Plan wydania](ops/ghcr-cloudflare-demo-release-plan.md).
 
 ## 5. Co działa w końcowej wersji
 
