@@ -23,7 +23,10 @@ Dokumentacja opisuje projekt **HR Leave Manager** wykonany w ramach zajęć AI-D
 | [Dane demo](ops/keycloak-postgres-demo.md) | Tworzenie fikcyjnych danych wyłącznie w nowym środowisku testowym |
 | [Bezpieczeństwo obrazów](security/image-scan-remediation.md) | Historia skanów i aktualny sposób weryfikacji |
 | [Aktualny model zagrożeń](security/keycloak-threat-model.md) | STRIDE dla Keycloak, Caddy, dwóch PostgreSQL i PDF |
-| [Plan testów](acceptance-test-plan.md) | Testy automatyczne i manualne, kryteria akceptacji i miejsce na wyniki |
+| [Plan historycznych testów](acceptance-test-plan.md) | Udokumentowany wcześniejszy przebieg i scenariusze bazowe |
+| [Checklista zespołu QA](team-qa-checklist.md) | Scenariusze do wykonania: UI/UX, funkcje, bezpieczeństwo, CI, statusy i dowody |
+| [Redesign portalu — PR #31](pr-31-frontend-redesign.md) | Zmiany w jasnym i ciemnym motywie, responsywność i nawigacja |
+| [GHCR + Cloudflare — plan wydania](ops/ghcr-cloudflare-demo-release-plan.md) | Etap wdrożeniowy po akceptacji testów zespołowych |
 | [Proxmox + Cloudflare — propozycja](ops/proxmox-cloudflare-deployment-option.md) | Niewdrożony wariant przyszłej publikacji aplikacji |
 
 ## Materiały historyczne — nie stosować jako instrukcji obecnego systemu
@@ -39,6 +42,10 @@ Skrypty `scripts/migrate_auth_db.py` i `scripts/reset_demo_dataset.py` były prz
 
 **Obecnie** logowaniem zajmuje się Keycloak, baza HR działa w PostgreSQL, a Keycloak ma drugą bazę PostgreSQL. Historyczne wyniki testów i skanów pozostają wynikami historycznymi. Nie zastępujemy ich nowymi liczbami.
 
+## Stan po scaleniu PR #29–#31 (29.11.2026)
+
+Połączenie gałęzi PDF/Keycloak, dokumentów demonstracyjnych i nowego frontendu zostało zakończone. Automatyczne workflow na commitach PR przeszły, ale nowa wersja wymaga **osobnej walidacji zespołu na docelowym SHA**. Testy są rozdzielone na wizualne, funkcjonalne i bezpieczeństwa w [checkliście](team-qa-checklist.md). Nowe funkcje dotyczą m.in. pracy zdalnej i planowanej dostępności, trzech szablonów PDF, załączników demonstracyjnych i responsywnego UI. Wdrożenie GHCR/Cloudflare pozostaje w planie.
+
 ## Czego jeszcze brakuje
 
-Aplikacja działa lokalnie i ma CI/CD. Izolowany test Keycloak/Chromium przeszedł w [GitHub Actions PR #24](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46157138433). Testy manualne pozostają [do wykonania](acceptance-test-plan.md); nie wolno uznawać ich za zaliczone bez dowodów. **Wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
+Aplikacja działa lokalnie i ma CI/CD. Izolowany test Keycloak/Chromium przeszedł w [GitHub Actions PR #24](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46157138433). Testy manualne i pełna akceptacja zespołu pozostają [do wykonania](team-qa-checklist.md); nie wolno uznawać ich za zaliczone bez dowodów. **Wdrożenie w chmurze zostało odłożone**. Instrukcja uczelniana wymaga również działającej aplikacji w chmurze. Na razie opisujemy ten warunek jako niespełniony.
