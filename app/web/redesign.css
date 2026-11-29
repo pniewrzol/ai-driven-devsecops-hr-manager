@@ -195,9 +195,9 @@ dialog::backdrop{background:#10182088}
  .sidebar,:root[data-theme="dark"] .sidebar{
   position:fixed;left:0;top:0;bottom:0;height:100dvh;width:260px;max-width:82vw;
   z-index:50;transform:translateX(-105%);transition:transform .18s ease;
-  padding:24px 12px;
+  visibility:hidden;padding:24px 12px;
  }
- .shell.nav-open .sidebar{transform:translateX(0)}
+ .shell.nav-open .sidebar{transform:translateX(0);visibility:visible}
  .nav-backdrop{position:fixed;inset:0;background:#0d19268a;z-index:45}
  .shell.nav-open .nav-backdrop{display:block}
  .mobile-nav-toggle{display:inline-flex}
@@ -233,3 +233,17 @@ dialog::backdrop{background:#10182088}
 }
 @media(max-width:390px){.filter-form{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none!important}}
+
+/* Preserve interaction affordances across the entire application. */
+input::placeholder,textarea::placeholder{color:var(--ui-subtle);opacity:1}
+:root[data-theme="dark"] input::placeholder,:root[data-theme="dark"] textarea::placeholder{color:var(--ui-subtle)}
+:root[data-theme="dark"] .calendar-details,:root[data-theme="dark"] .calendar-balance{color:var(--ui-ink)}
+:root[data-theme="dark"] .calendar-legend{color:var(--ui-muted)}
+:root[data-theme="dark"] .empty,:root[data-theme="dark"] .history-hint{color:var(--ui-muted)}
+:root[data-theme="dark"] .dialogbody p{color:var(--ui-muted)}
+#adminEmployees .table td,#adminAccounts .table td{line-height:1.55}
+#calendarGrid{margin-top:8px}
+.calendar-legend{gap:9px 16px}
+:root[data-theme="dark"] .calendar-controls button.secondary{background:var(--ui-control);color:var(--ui-ink)}
+.mobile-nav-toggle:hover{background:var(--ui-nav-hover)}
+@media(max-width:560px){.team-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
