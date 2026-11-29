@@ -308,14 +308,40 @@ $('loginForm').addEventListener('submit',async e=>{
  }catch(error){$('loginError').textContent=error.message;}
 });
 $('logoutButton').addEventListener('click',async()=>{
+ // OIDC RP-Initiated Logout via POST: id_token_hint stays in the request BODY,
+ // never in a URL, query string, navigation history or access logs.
+ const idToken=identityAuth?.idToken;
  const message='Wylogowano lokalnie; wylogowanie z Keycloak nie zostało potwierdzone.';
+ const redirectUri=`${window.location.origin}/portal`;
  let url;
  try{
   url=new URL(`${issuer}/protocol/openid-connect/logout`);
-  if(url.origin!==window.location.origin||!clientId)throw Error('Invalid logout endpoint');
-  url.searchParams.set('client_id',clientId);
-  url.searchParams.set('post_logout_redirect_uri',`${window.location.origin}/portal`);
+  if(url.origin!==window.location.origin||url.username||url.password||url.search||url.hash||!clientId)throw Error('Invalid logout endpoint');
  }catch{url=null;}
  await signOutLocally(message);
- if(url)try{window.location.assign(url.href);}catch{}
+ if(!url)return;
+ try{
+  if(idToken){
+   const form=document.createElement('form');
+   form.method='POST';
+   form.action=url.href;
+   form.style.display='none';
+   for(const [name,value] of [
+    ['client_id',clientId],
+    ['post_logout_redirect_uri',redirectUri],
+    ['id_token_hint',idToken],
+   ]){
+    const field=document.createElement('input');
+    field.type='hidden';field.name=name;field.value=value;
+    form.append(field);
+   }
+   document.body.append(form);
+   form.submit();
+  }else{
+   // When the ID token is unavailable Keycloak may require confirmation.
+   window.location.assign(url.href+'?client_id='+encodeURIComponent(clientId)+'&post_logout_redirect_uri='+encodeURIComponent(redirectUri));
+  }
+ }catch{
+  $('loginError').textContent=message;
+ }
 });
