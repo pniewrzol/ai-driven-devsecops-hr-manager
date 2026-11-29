@@ -239,3 +239,14 @@ input.field-invalid:focus,select.field-invalid:focus,textarea.field-invalid:focu
 :root[data-theme="dark"] .team-status.ABSENT_OTHER{background:#4b381d;color:#ffe2ae}
 :root[data-theme="dark"] .team-status.DAY_OFF{background:#582b34;color:#ffd9df}
 @media(max-width:600px){.team-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* PR #30: czytelne, dostępne akcje w tabelach bez przepełniania kolumny. */
+.table-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:132px}
+.action-icon{display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;transition:background .12s,border-color .12s}
+.action-icon:hover{background:rgba(80,140,200,.12);border-color:rgba(80,140,200,.22)}
+.action-icon:focus-visible{outline:2px solid #3279c7;outline-offset:2px}
+.action-icon[data-action="Usuń PDF"],.action-icon[data-action="Odrzuć"]{color:#bd5050}
+.action-icon[data-action="Zatwierdź"]{color:#268358}
+.action-icon svg{pointer-events:none}
+@media (prefers-reduced-motion: reduce){.action-icon{transition:none}}
