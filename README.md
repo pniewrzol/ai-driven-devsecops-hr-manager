@@ -92,7 +92,7 @@ Najpierw sprawdzamy zmiany Git i stan bazy. Polecenia poniżej dotyczą istniej�
 ```bash
 git status
 git pull --ff-only origin main
-export COMPOSE_PROJECT_NAME=<nazwa-istniejacego-projektu>
+export COMPOSE_PROJECT_NAME=hr-leave-manager
 docker compose config --quiet
 docker compose exec app python -m alembic current
 docker compose build app
@@ -101,7 +101,7 @@ docker compose ps
 docker compose logs --tail=80 app
 ```
 
-W poleceniu powyżej wpisujemy **rzeczywistą nazwę** dotychczas działającego projektu z `docker compose ls` (bez nawiasów ostrych). Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy `docker compose down -v` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
+`hr-leave-manager` jest tylko przykładem. W poleceniu powyżej wpisujemy **rzeczywistą nazwę** dotychczas działającego projektu z `docker compose ls`. Zmiana nazwy projektu może uruchomić inne kontenery i wolumeny. Nie używamy `docker compose down -v` i nie uruchamiamy ponownie generatora danych na istniejącej bazie.
 
 ## Testy i bezpieczeństwo
 
