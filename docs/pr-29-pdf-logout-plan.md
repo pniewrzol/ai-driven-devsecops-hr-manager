@@ -30,6 +30,20 @@ Oczekiwany proces:
 - Testy Python/JS, test przeglądarkowy Keycloak, kontrole bezpieczeństwa i Docker CI zielone.
 - Sprawdzenie ręczne na istniejącym stosie bez resetowania PostgreSQL, Keycloak lub wolumenów.
 
-## Stan
+## Implementacja PR #29
 
-Plan zadań — nie jest to potwierdzenie wdrożenia. PR ma pozostać wersją roboczą do czasu implementacji i testów.
+- `GET /leaves/{id}/document`: trzy szablony generowane przez ReportLab (PDF, w pamięci, z polskimi znakami i `Cache-Control: private, no-store`). Dostęp kontroluje `ensure_leave_access`. Nie obejmuje załączników ani prywatnych notatek.
+- Przycisk **Pobierz wniosek PDF** na liście wniosków otwiera dokument przez autoryzowany `fetch` z tokenem Bearer.
+- `font-liberation` jest instalowany w obrazie runtime, używany do polskich znaków. Nie są kopiowane prywatne czcionki.
+- Wylogowanie RP-Initiated Logout wysyła `id_token_hint` w **treści formularza POST** do tego samego originu Keycloak, a nie w adresie URL. Przed wysłaniem czyści dane, PDF-y i tokeny w JS. Bez ID tokenu pozostaje zgodny z Keycloak wariant GET z potwierdzeniem.
+- Testy: `tests/test_generated_pdf.py`, `tests/test_portal.cjs`, `tests/test_keycloak_browser.cjs`.
+
+## Procedura lokalnej weryfikacji
+
+1. Pobierz gałąź `feature/pr-29-pdf-logout-ux` i wykonaj `docker compose up -d --build` przy zachowaniu istniejącego `compose.override.yaml` i wolumenów.
+2. Jako pracownik pobierz PDF wniosku urlopowego, chorobowego i pracy zdalnej; sprawdź nazwisko, daty, status, polskie znaki i rozróżnienie między dokumentem a załącznikiem.
+3. Jako inny pracownik sprawdź brak dostępu do dokumentów zespołu (404); manager ma dostęp tylko do swojego zespołu.
+4. Odśwież zalogowaną aplikację, upewnij się, że nie żąda hasła; kliknij Wyloguj, sprawdź automatyczny powrót na ekran `Zaloguj się` bez strony potwierdzenia Keycloak.
+5. F5 i Wstecz nie mogą przywracać widoku HR. Sprawdź również, że logowanie po wylogowaniu wymaga uwierzytelnienia.
+
+**Stan:** kod został zaimplementowany na gałęzi PR #29; testy CI i testy manualne są warunkiem scalenia.
