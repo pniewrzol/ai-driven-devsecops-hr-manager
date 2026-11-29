@@ -64,17 +64,17 @@ def build_document(leave, employee: Employee) -> bytes:
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, rightMargin=46, leftMargin=46,
-        topMargin=54, bottomMargin=48,
+        topMargin=67, bottomMargin=56,
         title=f"HR Leave Manager - wniosek {leave.id}",
         author="HR Leave Manager (demo)",
     )
     title_style = ParagraphStyle(
-        "hr-title", fontName="HrUnicode", fontSize=16, leading=24,
-        textColor=colors.HexColor("#15375d"), alignment=TA_CENTER, spaceAfter=25,
+        "hr-title", fontName="HrUnicode", fontSize=15, leading=22,
+        textColor=colors.HexColor("#202b36"), spaceAfter=12,
     )
     body_style = ParagraphStyle("hr-body", fontName="HrUnicode", fontSize=10.5, leading=17)
     info_style = ParagraphStyle(
-        "hr-info", parent=body_style, fontSize=8.5,
+        "hr-info", parent=body_style, fontSize=8,
         textColor=colors.HexColor("#596879"),
     )
     name = f"{employee.first_name} {employee.last_name}"
@@ -94,17 +94,21 @@ def build_document(leave, employee: Employee) -> bytes:
     )
     table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eaf1f8")),
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f3f5")),
         ("ROWBACKGROUNDS", (1, 0), (1, -1), [
-            colors.white, colors.HexColor("#f8fafc"),
+            colors.white, colors.white,
         ]),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#dce4ec")),
-        ("TOPPADDING", (0, 0), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#d5dbe0")),
+        ("TOPPADDING", (0, 0), (-1, -1), 12),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
         ("LEFTPADDING", (0, 0), (-1, -1), 10),
     ]))
     story = [
+        Paragraph("DOKUMENT WEWNĘTRZNY · WERSJA DEMONSTRACYJNA", info_style),
+        Spacer(1, 18),
         Paragraph(escape(heading), title_style),
+        Paragraph("Nr HR/%05d   |   Dokument wygenerowany z danych zgłoszenia" % leave.id, info_style),
+        Spacer(1, 22),
         table,
         Spacer(1, 24),
     ]
@@ -124,7 +128,10 @@ def build_document(leave, employee: Employee) -> bytes:
             "Ostateczna decyzja wynika ze statusu w systemie HR.", body_style,
         ))
     story.extend([
-        Spacer(1, 22),
+        Spacer(1, 40),
+        Paragraph("........................................                   ........................................", body_style),
+        Paragraph("Podpis pracownika                                            Potwierdzenie przełożonego", info_style),
+        Spacer(1, 48),
         Paragraph(
             "Wygenerowano w systemie demonstracyjnym HR Leave Manager. "
             "Dokument nie zastępuje dokumentacji kadrowej ani medycznej.",
