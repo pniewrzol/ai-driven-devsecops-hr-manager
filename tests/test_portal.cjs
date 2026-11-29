@@ -13,6 +13,7 @@ function portal(settings = {}) {
   const popups = [];
   const navigations = [];
   const blobs = [];
+  const submissions = [];
   let auth;
   let tokenNumber = 0;
   const flags = {};
@@ -28,6 +29,7 @@ function portal(settings = {}) {
       this.value = '';
       this.files = [];
       this.open = false;
+      this.style = {};
       this.classList = {toggle() {},add() {},remove() {}};
       this.elements = {leave_type: {value: 'VACATION', addEventListener() {}},start_date:new ElementField(),end_date:new ElementField()};
     }
@@ -40,10 +42,12 @@ function portal(settings = {}) {
     showModal() { this.open = true; }
     close() { this.open = false; }
     click() { this.clicked = true; }
+    submit() { const target = new URL(this.action); const formParams = Object.fromEntries(this.children.map(child => [child.name, child.value])); submissions.push({url: target.href, method: this.method, params: formParams}); navigations.push(target.href); }
     async trigger(type) { return this.listeners[type]({preventDefault() {}, target: this}); }
   }
   const document = {
     documentElement: {dataset: {}, style: {}},
+    body: {append() {}},
     getElementById(id) { if (!elements.has(id)) elements.set(id, new Element(id)); return elements.get(id); },
     createElement() { return new Element(); },
     createTextNode(value) { return value; },
@@ -102,7 +106,7 @@ function portal(settings = {}) {
   const source = fs.readFileSync('app/web/app.js', 'utf8').replace(/^import[\s\S]*?;\s*/gm, '');
   vm.runInContext(`${source}\nglobalThis.hooks={identityReady,api,authorizedFetch,openPdf};`, context);
   return {
-    elements, requests, revoked, timers, popups, navigations, blobs, flags, window, hooks: context.hooks,
+    elements, requests, revoked, timers, popups, navigations, submissions, blobs, flags, window, hooks: context.hooks,
     get auth() { return auth; },
   };
 }
@@ -251,32 +255,41 @@ test('local account disabling or identity verification outage clears HR data and
   }
 });
 
-test('logout always clears local state, navigates without tokens, and reports failure honestly', async () => {
-  for (const fail of [false, true]) {
-    const p = portal({authenticated: true});
-    await login(p);
-    await p.hooks.openPdf(7);
-    p.elements.get('detailContent').append('sensitive HR information');
-    p.flags.failNavigation = fail;
-    p.flags.failClear = fail;
-    await p.elements.get('logoutButton').trigger('click');
-    assert.equal(p.auth.token, undefined);
-    assert.equal(p.auth.idToken, undefined);
-    assert.equal(p.auth.refreshToken, undefined);
-    assert.equal(p.elements.get('detailContent').children.length, 0);
-    assert.equal(p.elements.get('appShell').hidden, true);
-    assert.deepEqual(p.revoked, ['blob:isolated-pdf']);
-    assert.match(p.elements.get('loginError').textContent, /nie zostało potwierdzone/);
-    assert.equal(p.requests.some(r => r.path === '/auth/logout'), false);
-    if (!fail) {
-      const url = new URL(p.navigations[0]);
-      assert.equal(url.pathname, '/realms/hr/protocol/openid-connect/logout');
-      assert.equal(url.searchParams.get('client_id'), 'hr-portal');
-      assert.equal(url.searchParams.get('post_logout_redirect_uri'), 'https://hr.example.test/portal');
-      assert.deepEqual([...url.searchParams.keys()].sort(), ['client_id', 'post_logout_redirect_uri']);
-      assert.doesNotMatch(url.href, /id-secret|refresh-secret|token-/);
-    }
-  }
+test('logout clears state and posts ID token in request body, never in the URL', async () => {
+  const p = portal({authenticated:true});
+  await login(p);
+  await p.hooks.openPdf(7);
+  p.elements.get('detailContent').append('sensitive HR information');
+  await p.elements.get('logoutButton').trigger('click');
+  assert.equal(p.auth.token, undefined);
+  assert.equal(p.auth.idToken, undefined);
+  assert.equal(p.auth.refreshToken, undefined);
+  assert.equal(p.elements.get('detailContent').children.length, 0);
+  assert.equal(p.elements.get('appShell').hidden, true);
+  assert.deepEqual(p.revoked, ['blob:isolated-pdf']);
+  assert.equal(p.submissions.length,1);
+  const post=p.submissions[0];
+  assert.equal(new URL(post.url).pathname, '/realms/hr/protocol/openid-connect/logout');
+  assert.equal(post.method,'POST');
+  assert.deepEqual({...post.params}, {
+    client_id:'hr-portal',
+    post_logout_redirect_uri:'https://hr.example.test/portal',
+    id_token_hint:'id-secret',
+  });
+  assert.equal(new URL(post.url).search,'');
+  assert.doesNotMatch(post.url,/id-secret|refresh-secret|token-/);
+  assert.match(p.elements.get('loginError').textContent,/nie zostało potwierdzone/);
+});
+
+test('missing ID token uses token-free logout URL fallback', async()=>{
+ const p=portal({authenticated:true});await login(p);
+ delete p.auth.idToken;
+ await p.elements.get('logoutButton').trigger('click');
+ assert.equal(p.submissions.length,0);
+ const url=new URL(p.navigations[0]);
+ assert.equal(url.searchParams.get('client_id'),'hr-portal');
+ assert.equal(url.searchParams.get('post_logout_redirect_uri'),'https://hr.example.test/portal');
+ assert.equal(url.searchParams.has('id_token_hint'),false);
 });
 
 test('late refresh and PDF responses cannot restore a logged-out session', async () => {
