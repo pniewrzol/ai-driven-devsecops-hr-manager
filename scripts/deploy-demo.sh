@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# First-time bootstrap and idempotent restart of a LOCAL disposable demo.
+set -Eeuo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+die() { printf 'BŁĄD: %s\n' "$*" >&2; exit 1; }
+log() { printf '\n==> %s\n' "$*"; }
+for cmd in docker python3 openssl setfacl git; do command -v "$cmd" >/dev/null || die "Brak: $cmd"; done
+docker compose version >/dev/null || die "Wymagany Docker Compose v2."
+[[ -f .env ]] || cp .env.example .env
+python3 - <<'PY'
+from pathlib import Path
+lines = Path(".env").read_text().splitlines()
+env = dict(x.split("=", 1) for x in lines if x and not x.lstrip().startswith("#") and "=" in x)
+expected = {"HR_DOMAIN": "hr.localhost", "HR_HTTP_BIND": "127.0.0.1",
+            "HR_HTTPS_BIND": "127.0.0.1", "HR_HTTP_PORT": "80", "HR_HTTPS_PORT": "443"}
+for key, value in expected.items():
+    if env.get(key) != value:
+        raise SystemExit(f"BŁĄD: {key} musi wynosić {value!r} (wyłącznie lokalne demo).")
+PY
+export COMPOSE_PROJECT_NAME="$(basename "$PWD")"
+if [[ -n "$HR_DEMO_PROJECT_OVERRIDE" ]]; then
+    export COMPOSE_PROJECT_NAME="$HR_DEMO_PROJECT_OVERRIDE"
+fi
+case "$COMPOSE_PROJECT_NAME" in
+  ai-driven-devsecops-hr-manager|hr-calendar-test) ;;
+  *) die "Niedozwolona nazwa projektu Compose ($COMPOSE_PROJECT_NAME)." ;;
+esac
+export COMPOSE_FILE=compose.demo.yaml
+if [[ -z "$HR_IMAGE_TAG" ]]; then export HR_IMAGE_TAG="$(git rev-parse --verify HEAD)"; fi
+[[ "$HR_IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || die "HR_IMAGE_TAG musi być pełnym 40-znakowym SHA."
+compose() { docker compose "$@"; }
+log "Weryfikacja Compose GHCR"
+compose config --quiet
+compose config --format json | python3 -c '
+import json,sys
+c=json.load(sys.stdin)
+assert set(c["services"])=={"app","db","identity-db","keycloak","caddy"}
+assert all("build" not in v and v.get("pull_policy")=="always" for v in c["services"].values())
+assert all(p["host_ip"]=="127.0.0.1" for p in c["services"]["caddy"]["ports"])
+' || die "Niebezpieczna lub niepoprawna konfiguracja Compose."
+log "Sekrety lokalne"
+sh ./scripts/create-local-secrets.sh
+# Non-root API uses UID 10001; do not make secrets world-readable.
+setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret
+log "Pobieranie czterech wersjonowanych obrazów GHCR"
+compose pull app db identity-db keycloak caddy || die "GHCR niedostępny, brak pakietów lub wymagane docker login ghcr.io."
+log "Lokalny certyfikat Caddy"
+compose up -d caddy
+mkdir -p deploy/local-ca
+ok=false
+for attempt in $(seq 1 50); do
+  if compose cp caddy:/data/caddy/pki/authorities/local/root.crt deploy/local-ca/root.crt >/dev/null 2>&1 &&
+     [[ -s deploy/local-ca/root.crt ]]; then ok=true; break; fi
+  sleep 2
+done
+[[ "$ok" == true ]] || die "Caddy nie wygenerował CA."
+chmod 644 deploy/local-ca/root.crt
+log "PostgreSQL HR i Keycloak"
+compose up -d --wait db identity-db
+log "Rola hr_app i ograniczone uprawnienia"
+compose exec -T db sh -eu -c '
+app_password=$(cat /run/secrets/db_app_password)
+export PGPASSWORD="$(cat /run/secrets/db_owner_password)"
+psql -h 127.0.0.1 -U hr_owner -d hr -v ON_ERROR_STOP=1 \
+  -v app_password="$app_password" <<'\''SQL'\''
+SELECT format('\''CREATE ROLE hr_app LOGIN PASSWORD %L'\'', :'\''app_password'\'')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='\''hr_app'\'') \gexec
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CONNECT ON DATABASE hr TO hr_app;
+GRANT USAGE ON SCHEMA public TO hr_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE hr_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO hr_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE hr_owner IN SCHEMA public
+  GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO hr_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hr_app;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO hr_app;
+SQL
+' || die "Nie można skonfigurować hr_app. Nie zmieniono hasła istniejącej roli."
+table_count=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
+  "SELECT COUNT(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version';" | tr -d '[:space:]')
+[[ "$table_count" =~ ^[0-9]+$ ]] || die "Nie można sprawdzić schematu."
+if [[ "$table_count" -eq 0 ]]; then
+  log "Jednorazowa migracja nowej, pustej bazy"
+  compose run --rm --no-deps --user 0:0 \
+    -v "$PWD/deploy/secrets/hr-db-owner-password:/run/secrets/migration_password:ro" \
+    -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password \
+    app alembic upgrade head || die "Migracja nieudana — nie kasuj wolumenów."
+else
+  log "Istniejąca baza — automatyczne migracje zablokowane"
+fi
+version=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
+  'SELECT version_num FROM alembic_version;' | tr -d '[:space:]') || die "Brak wersji Alembic."
+[[ "$version" == 20261127_04 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
+log "Keycloak"
+compose up -d keycloak
+sh scripts/configure-keycloak-client.sh || die "Błąd konfiguracji klienta Keycloak."
+log "Aplikacja"
+compose up -d --force-recreate app
+compose exec -T app python -c '
+from sqlalchemy import text
+from app.database import engine
+with engine.connect() as conn:
+    assert conn.execute(text("SELECT 1")).scalar_one()==1
+' || die "Aplikacja nie łączy się z bazą. Zweryfikuj hasło istniejącego hr_app."
+log "Dane demonstracyjne"
+count=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
+  'SELECT count(*) FROM accounts;' | tr -d '[:space:]')
+if [[ "$count" == "0" ]]; then
+  [[ ! -e deploy/secrets/demo-credentials.csv ]] || die "Istnieje plik demo-credentials.csv, ale baza jest pusta — odmowa nadpisania."
+  python3 scripts/provision_demo.py --check
+  python3 scripts/provision_demo.py --apply
+elif [[ "$count" == "19" && -f deploy/secrets/demo-credentials.csv ]]; then
+  leaves=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
+    'SELECT count(*) FROM leave_requests;' | tr -d '[:space:]')
+  [[ "$leaves" == "96" ]] || die "Niekompletny zestaw demo ($leaves wniosków)."
+  log "Istniejące dane (19 kont, 96 wniosków): importer pominięty"
+else
+  die "W bazie jest $count kont i brak bezpiecznego scenariusza importu. Nie zmieniono danych."
+fi
+compose ps
+printf '\nPortal: https://hr.localhost/portal\nHasła: deploy/secrets/demo-credentials.csv\nCA: deploy/local-ca/root.crt\n'
