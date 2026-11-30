@@ -42,7 +42,7 @@ assert all(p["host_ip"]=="127.0.0.1" for p in c["services"]["caddy"]["ports"])
 log "Sekrety lokalne"
 sh ./scripts/create-local-secrets.sh
 # Non-root API uses UID 10001; do not make secrets world-readable.
-setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret
+setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret deploy/secrets/hr-db-owner-password
 log "Pobieranie czterech wersjonowanych obrazów GHCR"
 compose pull app db identity-db keycloak caddy || die "GHCR niedostępny, brak pakietów lub wymagane docker login ghcr.io."
 log "Lokalny certyfikat Caddy"
@@ -82,7 +82,7 @@ table_count=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
 [[ "$table_count" =~ ^[0-9]+$ ]] || die "Nie można sprawdzić schematu."
 if [[ "$table_count" -eq 0 ]]; then
   log "Jednorazowa migracja nowej, pustej bazy"
-  compose run --rm --no-deps --user 0:0 \
+  compose run --rm --no-deps \
     -v "$PWD/deploy/secrets/hr-db-owner-password:/run/secrets/migration_password:ro" \
     -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password \
     app alembic upgrade head || die "Migracja nieudana — nie kasuj wolumenów."
