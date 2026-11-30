@@ -111,10 +111,18 @@ if [[ "$count" == "0" ]]; then
   python3 scripts/provision_demo.py --check
   python3 scripts/provision_demo.py --apply
 elif [[ "$count" == "19" && -f deploy/secrets/demo-credentials.csv ]]; then
-  leaves=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
-    'SELECT count(*) FROM leave_requests;' | tr -d '[:space:]')
-  [[ "$leaves" == "96" ]] || die "Niekompletny zestaw demo ($leaves wniosków)."
-  log "Istniejące dane (19 kont, 96 wniosków): importer pominięty"
+  complete=$(compose exec -T db psql -X -U hr_owner -d hr -tAc '
+    SELECT (
+      (SELECT count(*) FROM employees) = 18 AND
+      (SELECT count(*) FROM leave_requests) = 96 AND
+      (SELECT count(*) FROM leave_requests WHERE leave_type = '\''REMOTE_WORK'\'') = 15 AND
+      (SELECT count(*) FROM attachments) = 30 AND
+      (SELECT count(*) FROM extra_days_off) = 3 AND
+      (SELECT count(*) FROM leave_entitlements) = 8 AND
+      (SELECT count(*) FROM accounts WHERE identity_uid IS NOT NULL AND identity_issuer = '\''https://hr.localhost/identity/realms/hr'\'') = 19
+    );' | tr -d '[:space:]')
+  [[ "$complete" == "t" ]] || die "Istniejące dane nie odpowiadają pełnemu zestawowi demo. Nie modyfikuję ich."
+  log "Istniejący kompletny zestaw demonstracyjny: importer pominięty"
 else
   die "W bazie jest $count kont i brak bezpiecznego scenariusza importu. Nie zmieniono danych."
 fi
