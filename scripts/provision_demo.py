@@ -192,7 +192,7 @@ def main():
     print("Tworzę 19 użytkowników Keycloak; nie przerywaj procesu.", flush=True)
     try:
         links = create_users(base, ctx, token, PEOPLE, passwords)
-        print("Tworzę 18 pracowników i 81 wniosków w PostgreSQL HR...", flush=True)
+        print("Tworzę 18 pracowników, 96 wniosków, dni wolne i limity w PostgreSQL HR...", flush=True)
         result = compose(["--apply"], json.dumps(links))
     except Exception:
         print("UWAGA: możliwe częściowe utworzenie kont Keycloak. "
