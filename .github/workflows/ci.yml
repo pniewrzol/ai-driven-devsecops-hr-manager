@@ -226,13 +226,13 @@ jobs:
       - name: Push all four validated images to GHCR
         run: |
           docker load --input "$RUNNER_TEMP/validated/image.tar.gz"
-          repository="ghcr.io/\${GITHUB_REPOSITORY,,}"
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '### Validated GHCR images\n\n' >> "$GITHUB_STEP_SUMMARY"
           for entry in "hr-leave-manager:ci|" "hr-postgres:local|-postgres" \
                        "hr-keycloak:local|-keycloak" "hr-caddy:local|-caddy"; do
-            source_image="\${entry%%|*}"
-            suffix="\${entry#*|}"
-            target="\${repository}\${suffix}:$GITHUB_SHA"
+            source_image="${entry%%|*}"
+            suffix="${entry#*|}"
+            target="${repository}${suffix}:$GITHUB_SHA"
             docker tag "$source_image" "$target"
             docker push "$target"
             digest=$(docker image inspect "$target" --format '{{index .RepoDigests 0}}')
