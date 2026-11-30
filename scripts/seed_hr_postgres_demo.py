@@ -118,7 +118,8 @@ def insert_demo(db: Session, uploads: Path, identities: dict[str, str], *, today
             create(email, "OTHER", -70, -69, "REJECTED", "Odrzucony wniosek testowy")
             create(email, "VACATION", 25 + index * 2, 28 + index * 2, "PENDING", "Planowany urlop")
             create(email, "SICK", 100 + index * 3, 101 + index * 3, "PENDING", "Fikcyjny PDF", pdf=True)
-            remote_status = ("APPROVED", "PENDING", "REJECTED")[index % 3]
+            remote_status = ("APPROVED" if index in (0, 5, 6, 10, 11) else
+                             "PENDING" if index in (1, 3, 7, 8, 12) else "REJECTED")
             remote_offset = (showcase_offset if remote_status == "APPROVED" else
                              12 + index * 2 if remote_status == "PENDING" else -25 - index)
             create(email, "REMOTE_WORK", remote_offset, remote_offset, remote_status,
