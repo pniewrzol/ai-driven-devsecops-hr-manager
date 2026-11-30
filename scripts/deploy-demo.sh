@@ -29,6 +29,24 @@ esac
 export COMPOSE_FILE=compose.demo.yaml
 if [[ -z "${HR_IMAGE_TAG:-}" ]]; then export HR_IMAGE_TAG="$(git rev-parse --verify HEAD)"; fi
 [[ "$HR_IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || die "HR_IMAGE_TAG musi być pełnym 40-znakowym SHA."
+python3 - "$HR_IMAGE_TAG" <<'PY'
+from pathlib import Path
+import sys
+path = Path(".env")
+tag = sys.argv[1]
+lines = path.read_text(encoding="utf-8").splitlines()
+updated = []
+seen = False
+for line in lines:
+    if line.startswith("HR_IMAGE_TAG="):
+        updated.append("HR_IMAGE_TAG=" + tag)
+        seen = True
+    else:
+        updated.append(line)
+if not seen:
+    updated.append("HR_IMAGE_TAG=" + tag)
+path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+PY
 compose() { docker compose "$@"; }
 log "Weryfikacja Compose GHCR"
 compose config --quiet
