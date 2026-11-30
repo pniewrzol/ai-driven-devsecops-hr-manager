@@ -108,3 +108,36 @@ def test_showcase_day_skips_weekends_and_public_holidays():
     assert demo.next_workday(date(2026, 11, 28)) == date(2026, 11, 30)
     assert demo.next_workday(date(2026, 12, 24)) == date(2026, 12, 28)
     assert demo.demo_day_off(date(2026, 11, 30), 14) == date(2026, 12, 14)
+
+
+
+def test_vm_provisioner_requires_explicit_local_ghcr_compose(tmp_path, monkeypatch):
+    """Known VM name alone cannot bypass guardrails or allow public hosts."""
+    import provision_demo as provision
+    root = tmp_path
+    (root / "deploy" / "local-ca").mkdir(parents=True)
+    (root / "deploy" / "local-ca" / "root.crt").write_text("fictional CA for preflight")
+    (root / ".env").write_text(
+        "HR_DOMAIN=hr.localhost\n"
+        "HR_HTTP_BIND=127.0.0.1\n"
+        "HR_HTTPS_BIND=127.0.0.1\n"
+        "HR_HTTPS_PORT=443\n"
+        "HR_HTTP_PORT=80\n"
+    )
+    monkeypatch.setattr(provision, "ROOT", root)
+    monkeypatch.setattr(provision, "CREDS", root / "deploy" / "secrets" / "demo-credentials.csv")
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "ai-driven-devsecops-hr-manager")
+    monkeypatch.delenv("COMPOSE_FILE", raising=False)
+    with pytest.raises(RuntimeError, match="compose.demo.yaml"):
+        provision.require_isolated_environment()
+    monkeypatch.setenv("COMPOSE_FILE", "compose.demo.yaml")
+    ca, config = provision.require_isolated_environment()
+    assert ca == root / "deploy" / "local-ca" / "root.crt"
+    assert config["HR_DOMAIN"] == "hr.localhost"
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "production")
+    with pytest.raises(RuntimeError):
+        provision.require_isolated_environment()
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "ai-driven-devsecops-hr-manager")
+    (root / ".env").write_text("HR_DOMAIN=example.com\nHR_HTTPS_BIND=0.0.0.0\n")
+    with pytest.raises(RuntimeError):
+        provision.require_isolated_environment()
