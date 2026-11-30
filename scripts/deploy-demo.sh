@@ -19,7 +19,7 @@ for key, value in expected.items():
         raise SystemExit(f"BŁĄD: {key} musi wynosić {value!r} (wyłącznie lokalne demo).")
 PY
 export COMPOSE_PROJECT_NAME="$(basename "$PWD")"
-if [[ -n "$HR_DEMO_PROJECT_OVERRIDE" ]]; then
+if [[ -n "${HR_DEMO_PROJECT_OVERRIDE:-}" ]]; then
     export COMPOSE_PROJECT_NAME="$HR_DEMO_PROJECT_OVERRIDE"
 fi
 case "$COMPOSE_PROJECT_NAME" in
@@ -27,7 +27,7 @@ case "$COMPOSE_PROJECT_NAME" in
   *) die "Niedozwolona nazwa projektu Compose ($COMPOSE_PROJECT_NAME)." ;;
 esac
 export COMPOSE_FILE=compose.demo.yaml
-if [[ -z "$HR_IMAGE_TAG" ]]; then export HR_IMAGE_TAG="$(git rev-parse --verify HEAD)"; fi
+if [[ -z "${HR_IMAGE_TAG:-}" ]]; then export HR_IMAGE_TAG="$(git rev-parse --verify HEAD)"; fi
 [[ "$HR_IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || die "HR_IMAGE_TAG musi być pełnym 40-znakowym SHA."
 compose() { docker compose "$@"; }
 log "Weryfikacja Compose GHCR"
