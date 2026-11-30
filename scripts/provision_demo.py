@@ -12,11 +12,13 @@ import os
 from pathlib import Path
 import secrets
 import ssl
+import socket
 import subprocess
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, ProxyHandler, HTTPSHandler, build_opener
+from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
 SECRET_DIR = ROOT / "deploy" / "secrets"
@@ -63,6 +65,29 @@ def require_isolated_environment():
     return ca, env
 
 
+@contextmanager
+def force_local_demo_ipv4(hostname: str):
+    """Resolve approved local demo hostname to IPv4 loopback only.
+
+    TLS still verifies hostname/SNI; only DNS resolution is pinned so Debian
+    cannot choose ::1 while Caddy is intentionally bound to 127.0.0.1.
+    """
+    if hostname != "hr.localhost":
+        raise RuntimeError("Resolver override is allowed only for hr.localhost")
+    original = socket.getaddrinfo
+
+    def local_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        if host == hostname:
+            return original("127.0.0.1", port, socket.AF_INET, type, proto, flags)
+        return original(host, port, family, type, proto, flags)
+
+    socket.getaddrinfo = local_getaddrinfo
+    try:
+        yield
+    finally:
+        socket.getaddrinfo = original
+
+
 def request(base: str, ctx, path: str, method="GET", body=None, token=None, form=False):
     headers = {"Accept": "application/json"}
     if token:
@@ -77,9 +102,10 @@ def request(base: str, ctx, path: str, method="GET", body=None, token=None, form
             headers["Content-Type"] = "application/json"
     req = Request(base + path, data=data, method=method, headers=headers)
     try:
-        with build_opener(ProxyHandler({}), HTTPSHandler(context=ctx)).open(req, timeout=15) as result:
-            raw = result.read()
-            return result.status, json.loads(raw) if raw else None, result.headers.get("Location")
+        with force_local_demo_ipv4("hr.localhost"):
+            with build_opener(ProxyHandler({}), HTTPSHandler(context=ctx)).open(req, timeout=15) as result:
+                raw = result.read()
+                return result.status, json.loads(raw) if raw else None, result.headers.get("Location")
     except HTTPError as exc:
         # Nie wypisujemy tokenów, haseł ani treści odpowiedzi serwera.
         raise RuntimeError(f"Keycloak: HTTP {exc.code} przy operacji {method} {path.split('?')[0]}") from exc
