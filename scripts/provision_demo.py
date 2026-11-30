@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Wprowadza 19 fikcyjnych użytkowników do Keycloak hr i bazę demonstracyjną HR.
 
-Domyślnie działa wyłącznie preflight. --apply na jawnie nazwanym projekcie
-hr-calendar-test, pustej bazie HR i pustym realmie hr. Nie usuwa danych.
+Domyślnie działa wyłącznie preflight. --apply wyłącznie w lokalnym, odizolowanym
+demo: hr-calendar-test lub compose.demo.yaml na znanej VM; wymagane puste HR i realm hr.
 Hasła generowane losowo i zapisywane lokalnie chmod 600; nie trafiają do Git.
 """
 import argparse
@@ -38,8 +38,11 @@ def read_env() -> dict[str, str]:
 
 def require_isolated_environment():
     env = read_env()
-    if os.environ.get("COMPOSE_PROJECT_NAME") != EXPECTED_PROJECT:
-        raise RuntimeError("Ustaw COMPOSE_PROJECT_NAME=hr-calendar-test; inne projekty są zablokowane")
+    project = os.environ.get("COMPOSE_PROJECT_NAME")
+    if project != EXPECTED_PROJECT:
+        if not (project == "ai-driven-devsecops-hr-manager"
+                and os.environ.get("COMPOSE_FILE") == "compose.demo.yaml"):
+            raise RuntimeError("Dozwolone: hr-calendar-test albo zweryfikowany compose.demo.yaml na VM")
     checks = {
         "HR_DOMAIN": "hr.localhost",
         "HR_HTTPS_BIND": "127.0.0.1",

@@ -43,6 +43,10 @@ Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje por
 
 Zasady urlopowe są uproszczone do demonstracji: poniedziałek–piątek, 8 godzin dziennie i domyślnie 26 dni w roku. Nie jest to pełne naliczanie urlopów zgodne z indywidualnym grafikiem pracy. Szczegóły: [kalendarz i limity](docs/features/leave-calendar-and-limits.md).
 
+## Demonstracja z gotowych obrazów GHCR
+
+Na dedykowanej VM Debian użyj [instrukcji jednopoleceniowego wdrożenia GHCR](docs/deployment/ghcr-demo.md). Po instalacji pakietu `acl` i udostępnieniu zatwierdzonych obrazów w GHCR wystarczy `bash scripts/deploy-demo.sh`. Skrypt wykonuje kontrolowaną inicjalizację nowej bazy, migracje, konfigurację Keycloak i jednokrotny import fikcyjnych danych HR. Istniejące dane pozostają w wolumenach; nie obsługujemy automatycznego resetu. Nadal wymagana jest lokalna domena `hr.localhost`.
+
 ## Uruchomienie lokalne
 
 Potrzebne są Docker z Compose, Git i OpenSSL. Polecenia wykonujemy w katalogu repozytorium.
