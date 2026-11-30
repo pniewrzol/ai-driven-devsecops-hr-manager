@@ -141,3 +141,18 @@ def test_vm_provisioner_requires_explicit_local_ghcr_compose(tmp_path, monkeypat
     (root / ".env").write_text("HR_DOMAIN=example.com\nHR_HTTPS_BIND=0.0.0.0\n")
     with pytest.raises(RuntimeError):
         provision.require_isolated_environment()
+
+
+
+def test_local_demo_resolver_pins_only_hr_localhost_to_ipv4():
+    import socket
+    import provision_demo as provision
+
+    with provision.force_local_demo_ipv4("hr.localhost"):
+        resolved = socket.getaddrinfo("hr.localhost", 443, type=socket.SOCK_STREAM)
+        assert resolved
+        assert {entry[4][0] for entry in resolved} == {"127.0.0.1"}
+
+    with pytest.raises(RuntimeError, match="hr.localhost"):
+        with provision.force_local_demo_ipv4("example.com"):
+            pass
