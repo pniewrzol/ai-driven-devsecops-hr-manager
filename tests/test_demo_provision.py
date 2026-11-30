@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import demo_people
 import seed_hr_postgres_demo as demo
 from app.database import Base
-from app.models import Account, Employee, LeaveRequest, Attachment
+from app.models import Account, Employee, LeaveRequest, Attachment, ExtraDayOff, LeaveEntitlement
+from app.routes.team import team_availability
 
 
 def test_roster_and_unique_identity_validation():
@@ -48,12 +49,12 @@ def test_exact_demo_dataset_and_role_hierarchy(tmp_path, monkeypatch):
         stats = demo.insert_demo(db, tmp_path, identities, today=__import__("datetime").date(2026, 11, 28))
         assert stats["accounts"] == 19
         assert stats["employees"] == 18
-        assert stats["leave_requests"] == 81
+        assert stats["leave_requests"] == 96
         assert stats["attachments"] == 30
-        assert stats["statuses"] == {"PENDING": 33, "APPROVED": 33, "REJECTED": 15}
+        assert stats["statuses"] == {"PENDING": 38, "APPROVED": 38, "REJECTED": 20}
         assert db.scalar(select(func.count()).select_from(Account)) == 19
         assert db.scalar(select(func.count()).select_from(Employee)) == 18
-        assert db.scalar(select(func.count()).select_from(LeaveRequest)) == 81
+        assert db.scalar(select(func.count()).select_from(LeaveRequest)) == 96
         assert db.scalar(select(func.count()).select_from(Attachment)) == 30
         admin = db.scalar(select(Account).where(Account.email == "admin@example.test"))
         assert admin.role == "ADMIN" and admin.employee_id is None
@@ -63,6 +64,28 @@ def test_exact_demo_dataset_and_role_hierarchy(tmp_path, monkeypatch):
         assert all(x.identity_issuer.endswith("/realms/hr") and x.identity_uid
                    for x in db.scalars(select(Account)))
         assert len(list(tmp_path.glob("*.pdf"))) == 30
+        assert db.scalar(select(func.count()).select_from(ExtraDayOff)) == 3
+        assert db.scalar(select(func.count()).select_from(LeaveEntitlement)) == 8
+        assert stats["extra_days_off"] == 3 and stats["leave_entitlements"] == 8
+        for kind, expected in (("VACATION", 36), ("SICK", 30), ("OTHER", 15),
+                               ("REMOTE_WORK", 15)):
+            assert db.scalar(select(func.count()).select_from(LeaveRequest).where(
+                LeaveRequest.leave_type == kind)) == expected
+        for status in ("PENDING", "APPROVED", "REJECTED"):
+            assert db.scalar(select(func.count()).select_from(LeaveRequest).where(
+                LeaveRequest.leave_type == "REMOTE_WORK", LeaveRequest.status == status)) == 5
+        from datetime import date
+        showcase = date.fromisoformat(stats["showcase_day"])
+        assert showcase.weekday() < 5
+        assert showcase not in demo.polish_public_holidays(showcase.year)
+        day = team_availability(day=showcase, db=db, account=manager)
+        assert day["total"] == 5
+        assert day["summary"]["REMOTE_PLANNED"] == 1
+        assert day["summary"]["ABSENT_SICK"] == 1
+        assert day["summary"]["ABSENT_VACATION"] == 1
+        assert day["summary"]["ON_SITE_PLANNED"] == 2
+        assert len({x.day for x in db.scalars(select(ExtraDayOff))}) == 3
+        assert {x.days for x in db.scalars(select(LeaveEntitlement))} == {20, 24, 30, 35}
     engine.dispose()
 
 
@@ -78,3 +101,10 @@ def test_seeder_can_be_imported_as_package_module():
     import importlib
     module = importlib.import_module("scripts.seed_hr_postgres_demo")
     assert len(module.PEOPLE) == 19
+
+
+def test_showcase_day_skips_weekends_and_public_holidays():
+    from datetime import date
+    assert demo.next_workday(date(2026, 11, 28)) == date(2026, 11, 30)
+    assert demo.next_workday(date(2026, 12, 24)) == date(2026, 12, 28)
+    assert demo.demo_day_off(date(2026, 11, 30), 14) == date(2026, 12, 14)
