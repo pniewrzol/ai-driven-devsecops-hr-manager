@@ -75,7 +75,11 @@ done
 [[ "$ok" == true ]] || die "Caddy nie wygenerował CA."
 chmod 644 deploy/local-ca/root.crt
 log "PostgreSQL HR i Keycloak"
-compose up -d --wait db identity-db
+if ! compose up -d --wait db identity-db; then
+  printf '\n=== LOGI POSTGRESQL PO NIEUDANYM STARCIE ===\n' >&2
+  compose logs --no-color --tail=160 db identity-db >&2 || true
+  die "PostgreSQL nie osiągnął stanu healthy. Logi wypisano powyżej."
+fi
 log "Rola hr_app i ograniczone uprawnienia"
 compose exec -T db sh -eu -c '
 app_password=$(cat /run/secrets/db_app_password)
