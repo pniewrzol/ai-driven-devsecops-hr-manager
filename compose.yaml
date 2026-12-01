@@ -46,6 +46,7 @@ services:
     build:
       context: .
       dockerfile: deploy/keycloak.Dockerfile
+    user: "0:0"
     entrypoint: ["/bin/sh", "/opt/keycloak/bin/local-entrypoint.sh"]
     command: ["start", "--import-realm"]
     environment:
