@@ -23,5 +23,5 @@ ENV PATH=/usr/lib/jvm/java-21-openjdk/bin:$PATH \
     KC_RUN_IN_CONTAINER=true
 EXPOSE 8080 8443 9000
 WORKDIR /opt/keycloak
-USER 0:0
+USER 1000:0
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
