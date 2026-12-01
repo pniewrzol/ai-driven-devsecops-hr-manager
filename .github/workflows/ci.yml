@@ -216,6 +216,9 @@ jobs:
             psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;' | tr -d '[:space:]')
           test "$accounts" = 19
           test "$requests" = 96
+          keycloak_uid=$(docker compose -f compose.demo.yaml exec -T keycloak \
+            sh -c "awk '/^Uid:/{print \$2}' /proc/1/status")
+          test "$keycloak_uid" = 1000
 
           # A second run must reuse the same volumes and skip duplicate seeding.
           bash scripts/deploy-demo.sh
