@@ -10,5 +10,6 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 GOARCH="$TARGETARCH" go build -trimpath -o /out/caddy .
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+RUN apk upgrade --no-cache
 COPY --from=builder /out/caddy /usr/bin/caddy
 RUN setcap cap_net_bind_service=p /usr/bin/caddy
