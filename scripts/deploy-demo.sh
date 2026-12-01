@@ -117,8 +117,16 @@ version=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
   'SELECT version_num FROM alembic_version;' | tr -d '[:space:]') || die "Brak wersji Alembic."
 [[ "$version" == 20261127_04 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
 log "Keycloak"
-compose up -d keycloak
-sh scripts/configure-keycloak-client.sh || die "Błąd konfiguracji klienta Keycloak."
+if ! compose up -d --wait keycloak; then
+  printf '\n=== LOGI KEYCLOAK PO NIEUDANYM STARCIE ===\n' >&2
+  compose logs --no-color --tail=200 keycloak identity-db >&2 || true
+  die "Keycloak nie osiągnął stanu healthy. Logi wypisano powyżej."
+fi
+if ! sh scripts/configure-keycloak-client.sh; then
+  printf '\n=== LOGI KEYCLOAK PO BŁĘDZIE KONFIGURACJI ===\n' >&2
+  compose logs --no-color --tail=200 keycloak identity-db >&2 || true
+  die "Błąd konfiguracji klienta Keycloak."
+fi
 log "Aplikacja"
 compose up -d --force-recreate app
 compose exec -T app python -c '
