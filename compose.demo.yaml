@@ -15,7 +15,6 @@ services:
       - db_app_password
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./deploy/init-database.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
     networks: [database]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hr_owner -d hr"]
