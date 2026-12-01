@@ -68,6 +68,12 @@ services:
     depends_on:
       identity-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:9000/health/ready >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
     restart: unless-stopped
   app:
     image: ${HR_IMAGE_REPOSITORY:-ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager}:${HR_IMAGE_TAG:?Set HR_IMAGE_TAG}
