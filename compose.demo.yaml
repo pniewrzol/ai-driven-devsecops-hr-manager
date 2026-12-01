@@ -40,6 +40,7 @@ services:
   keycloak:
     image: ${HR_IMAGE_REPOSITORY:-ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager}-keycloak:${HR_IMAGE_TAG:?Set HR_IMAGE_TAG}
     pull_policy: always
+    user: "0:0"
     entrypoint: ["/bin/sh", "/opt/keycloak/bin/local-entrypoint.sh"]
     command: ["start", "--import-realm"]
     environment:
