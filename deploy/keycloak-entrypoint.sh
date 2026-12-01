@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+if [ "$(id -u)" -ne 0 ]; then
+    printf 'Keycloak bootstrap entrypoint must start as root to read Docker secrets\n' >&2
+    exit 1
+fi
+
 read_secret() {
     if [ ! -r "$1" ]; then
         printf 'Required secret file is not readable: %s\n' "$1" >&2
@@ -46,4 +51,5 @@ sed -e "s/__HR_DOMAIN__/${HR_DOMAIN}/g" \
     /opt/keycloak/data/import-template/hr-realm.template.json \
     > /opt/keycloak/data/import/hr-realm.json
 
-exec /opt/keycloak/bin/kc.sh "$@"
+chown 1000:0 /opt/keycloak/data/import/hr-realm.json
+exec su-exec 1000:0 /opt/keycloak/bin/kc.sh "$@"
