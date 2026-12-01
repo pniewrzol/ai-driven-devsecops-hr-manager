@@ -59,7 +59,9 @@ assert all(p["host_ip"]=="127.0.0.1" for p in c["services"]["caddy"]["ports"])
 ' || die "Niebezpieczna lub niepoprawna konfiguracja Compose."
 log "Sekrety lokalne"
 sh ./scripts/create-local-secrets.sh
-# Non-root API uses UID 10001; do not make secrets world-readable.
+# Keep secrets 0600 for the operator. FastAPI runs as UID 10001 and needs
+# explicit access to its bind-mounted files. Keycloak reads secrets only in
+# its root bootstrap entrypoint and immediately drops to UID 1000.
 setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret deploy/secrets/hr-db-owner-password
 log "Pobieranie czterech wersjonowanych obrazów GHCR"
 compose pull app db identity-db keycloak caddy || die "GHCR niedostępny, brak pakietów lub wymagane docker login ghcr.io."
@@ -75,7 +77,11 @@ done
 [[ "$ok" == true ]] || die "Caddy nie wygenerował CA."
 chmod 644 deploy/local-ca/root.crt
 log "PostgreSQL HR i Keycloak"
-compose up -d --wait db identity-db
+if ! compose up -d --wait db identity-db; then
+  printf '\n=== LOGI POSTGRESQL PO NIEUDANYM STARCIE ===\n' >&2
+  compose logs --no-color --tail=160 db identity-db >&2 || true
+  die "PostgreSQL nie osiągnął stanu healthy. Logi wypisano powyżej."
+fi
 log "Rola hr_app i ograniczone uprawnienia"
 compose exec -T db sh -eu -c '
 app_password=$(cat /run/secrets/db_app_password)
@@ -111,8 +117,16 @@ version=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
   'SELECT version_num FROM alembic_version;' | tr -d '[:space:]') || die "Brak wersji Alembic."
 [[ "$version" == 20261127_04 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
 log "Keycloak"
-compose up -d keycloak
-sh scripts/configure-keycloak-client.sh || die "Błąd konfiguracji klienta Keycloak."
+if ! compose up -d --wait keycloak; then
+  printf '\n=== LOGI KEYCLOAK PO NIEUDANYM STARCIE ===\n' >&2
+  compose logs --no-color --tail=200 keycloak identity-db >&2 || true
+  die "Keycloak nie osiągnął stanu healthy. Logi wypisano powyżej."
+fi
+if ! sh scripts/configure-keycloak-client.sh; then
+  printf '\n=== LOGI KEYCLOAK PO BŁĘDZIE KONFIGURACJI ===\n' >&2
+  compose logs --no-color --tail=200 keycloak identity-db >&2 || true
+  die "Błąd konfiguracji klienta Keycloak."
+fi
 log "Aplikacja"
 compose up -d --force-recreate app
 compose exec -T app python -c '

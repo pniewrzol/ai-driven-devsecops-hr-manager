@@ -15,7 +15,6 @@ services:
       - db_app_password
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./deploy/init-database.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
     networks: [database]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hr_owner -d hr"]
@@ -41,6 +40,7 @@ services:
   keycloak:
     image: ${HR_IMAGE_REPOSITORY:-ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager}-keycloak:${HR_IMAGE_TAG:?Set HR_IMAGE_TAG}
     pull_policy: always
+    user: "0:0"
     entrypoint: ["/bin/sh", "/opt/keycloak/bin/local-entrypoint.sh"]
     command: ["start", "--import-realm"]
     environment:
@@ -52,6 +52,7 @@ services:
       KC_HOSTNAME_STRICT: "true"
       KC_HTTP_ENABLED: "true"
       KC_HTTP_RELATIVE_PATH: /identity
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_PROXY_HEADERS: xforwarded
       KC_PROXY_TRUSTED_ADDRESSES: ${HR_CADDY_IP:-172.30.0.2}
       KC_HEALTH_ENABLED: "true"
@@ -69,6 +70,12 @@ services:
     depends_on:
       identity-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:9000/health/ready >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
     restart: unless-stopped
   app:
     image: ${HR_IMAGE_REPOSITORY:-ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager}:${HR_IMAGE_TAG:?Set HR_IMAGE_TAG}

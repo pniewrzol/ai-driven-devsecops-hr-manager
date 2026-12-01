@@ -1,7 +1,7 @@
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS distribution
 
 FROM cgr.dev/chainguard/wolfi-base@sha256:1f6b749929164c3d9e7cad0289254f39b2ba51e1dddaeb0fa57532ea03f2db31
-RUN apk upgrade --no-cache && apk add --no-cache openjdk-21-jre bash coreutils ca-certificates-bundle curl && \
+RUN apk upgrade --no-cache && apk add --no-cache openjdk-21-jre bash coreutils ca-certificates-bundle curl su-exec && \
     adduser -D -u 1000 -G root -h /opt/keycloak keycloak
 COPY --from=distribution --chown=1000:0 /opt/keycloak /opt/keycloak
 # Fail on a distribution layout change. Quarkus references this filename.

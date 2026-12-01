@@ -183,6 +183,51 @@ jobs:
       - name: Verify health, permissions and persistent volumes
         if: ${{ !cancelled() && steps.build_image.outcome == 'success' }}
         run: bash scripts/ci-smoke.sh hr-leave-manager:ci
+      - name: Test full clean demo bootstrap and idempotent rerun
+        if: ${{ !cancelled() && steps.build_image.outcome == 'success' }}
+        env:
+          HR_IMAGE_REPOSITORY: localhost:5000/hr-demo
+          HR_IMAGE_TAG: ${{ github.sha }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y acl
+          docker run -d --name hr-demo-registry -p 127.0.0.1:5000:5000 registry:2
+          cleanup() {
+            HR_IMAGE_REPOSITORY="$HR_IMAGE_REPOSITORY" HR_IMAGE_TAG="$HR_IMAGE_TAG" \
+              docker compose -f compose.demo.yaml down -v --remove-orphans || true
+            docker rm -f hr-demo-registry >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker tag hr-leave-manager:ci "$HR_IMAGE_REPOSITORY:$HR_IMAGE_TAG"
+          docker tag hr-postgres:local "$HR_IMAGE_REPOSITORY-postgres:$HR_IMAGE_TAG"
+          docker tag hr-keycloak:local "$HR_IMAGE_REPOSITORY-keycloak:$HR_IMAGE_TAG"
+          docker tag hr-caddy:local "$HR_IMAGE_REPOSITORY-caddy:$HR_IMAGE_TAG"
+          docker push "$HR_IMAGE_REPOSITORY:$HR_IMAGE_TAG"
+          docker push "$HR_IMAGE_REPOSITORY-postgres:$HR_IMAGE_TAG"
+          docker push "$HR_IMAGE_REPOSITORY-keycloak:$HR_IMAGE_TAG"
+          docker push "$HR_IMAGE_REPOSITORY-caddy:$HR_IMAGE_TAG"
+
+          bash scripts/deploy-demo.sh
+
+          accounts=$(docker compose -f compose.demo.yaml exec -T db \
+            psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM accounts;' | tr -d '[:space:]')
+          requests=$(docker compose -f compose.demo.yaml exec -T db \
+            psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;' | tr -d '[:space:]')
+          test "$accounts" = 19
+          test "$requests" = 96
+          keycloak_uid=$(docker compose -f compose.demo.yaml exec -T keycloak \
+            sh -c "awk '/^Uid:/{print \$2}' /proc/1/status")
+          test "$keycloak_uid" = 1000
+
+          # A second run must reuse the same volumes and skip duplicate seeding.
+          bash scripts/deploy-demo.sh
+          accounts_after=$(docker compose -f compose.demo.yaml exec -T db \
+            psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM accounts;' | tr -d '[:space:]')
+          requests_after=$(docker compose -f compose.demo.yaml exec -T db \
+            psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;' | tr -d '[:space:]')
+          test "$accounts_after" = 19
+          test "$requests_after" = 96
       - name: Keep image scan report even on failure
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
