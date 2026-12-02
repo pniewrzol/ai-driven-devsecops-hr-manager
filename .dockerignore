@@ -8,8 +8,6 @@
 !migrations/**
 !create_account.py
 !scripts/
-!deploy/
-!deploy/postgres-entrypoint.sh
 !scripts/demo_people.py
 !scripts/seed_hr_postgres_demo.py
 !app/
