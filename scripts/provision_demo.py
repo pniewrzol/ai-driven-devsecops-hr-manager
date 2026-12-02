@@ -16,7 +16,7 @@ import socket
 import subprocess
 import sys
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, ProxyHandler, HTTPSHandler, build_opener
 from contextlib import contextmanager
 
@@ -41,12 +41,15 @@ def read_env() -> dict[str, str]:
 def require_isolated_environment():
     env = read_env()
     project = os.environ.get("COMPOSE_PROJECT_NAME")
-    if project != EXPECTED_PROJECT:
+    remote = (project == "hr-manager-remote-demo"
+              and os.environ.get("COMPOSE_FILE") == "compose.remote-demo.yaml"
+              and ROOT.name == "hr-manager-remote-demo")
+    if project != EXPECTED_PROJECT and not remote:
         if not (project == "ai-driven-devsecops-hr-manager"
                 and os.environ.get("COMPOSE_FILE") == "compose.demo.yaml"):
             raise RuntimeError("Dozwolone: hr-calendar-test albo zweryfikowany compose.demo.yaml na VM")
     checks = {
-        "HR_DOMAIN": "hr.localhost",
+        "HR_DOMAIN": "hr-manager.pn-it-services.eu" if remote else "hr.localhost",
         "HR_HTTPS_BIND": "127.0.0.1",
         "HR_HTTPS_PORT": "443",
         "HR_HTTP_BIND": "127.0.0.1",
@@ -72,7 +75,11 @@ def force_local_demo_ipv4(hostname: str):
     TLS still verifies hostname/SNI; only DNS resolution is pinned so Debian
     cannot choose ::1 while Caddy is intentionally bound to 127.0.0.1.
     """
-    if hostname != "hr.localhost":
+    remote = (hostname == "hr-manager.pn-it-services.eu"
+              and os.environ.get("COMPOSE_PROJECT_NAME") == "hr-manager-remote-demo"
+              and os.environ.get("COMPOSE_FILE") == "compose.remote-demo.yaml"
+              and ROOT.name == "hr-manager-remote-demo")
+    if hostname != "hr.localhost" and not remote:
         raise RuntimeError("Resolver override is allowed only for hr.localhost")
     original = socket.getaddrinfo
 
@@ -102,7 +109,7 @@ def request(base: str, ctx, path: str, method="GET", body=None, token=None, form
             headers["Content-Type"] = "application/json"
     req = Request(base + path, data=data, method=method, headers=headers)
     try:
-        with force_local_demo_ipv4("hr.localhost"):
+        with force_local_demo_ipv4(urlsplit(base).hostname):
             with build_opener(ProxyHandler({}), HTTPSHandler(context=ctx)).open(req, timeout=15) as result:
                 raw = result.read()
                 return result.status, json.loads(raw) if raw else None, result.headers.get("Location")
@@ -229,7 +236,7 @@ def main():
               file=sys.stderr)
         raise
     print("Import gotowy:", result)
-    print("Logowanie: https://hr.localhost/portal; konta i hasła: deploy/secrets/demo-credentials.csv")
+    print(f"Logowanie: {base}/portal; konta i hasła: deploy/secrets/demo-credentials.csv")
 
 
 if __name__ == "__main__":
