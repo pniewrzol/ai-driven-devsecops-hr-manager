@@ -1,0 +1,17 @@
+# Import this site into the CHR Caddy configuration. Only cloudflared should
+# reach this HTTP listener (shared private container network).
+http://hr-manager.pn-it-services.eu:8080 {
+    @admin path /identity/admin* /identity/realms/master*
+    handle @admin {
+        respond 403
+    }
+    handle {
+        reverse_proxy https://10.77.30.10:443 {
+            header_up Host hr-manager.pn-it-services.eu
+            transport http {
+                tls_server_name hr-manager.pn-it-services.eu
+                tls_trust_pool file /etc/caddy/hr-origin-ca.crt
+            }
+        }
+    }
+}
