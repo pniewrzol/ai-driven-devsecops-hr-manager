@@ -44,7 +44,7 @@ jobs:
       - run: python -m pytest -q
       - name: Check installer syntax and GHCR-only Compose contract
         run: |
-          bash -n scripts/deploy-demo.sh
+          bash -n scripts/deploy-demo.sh scripts/deploy-remote-demo.sh
           HR_IMAGE_TAG="$GITHUB_SHA" docker compose --env-file .env.example -f compose.demo.yaml config --format json > /tmp/demo-compose.json
           python - <<'PY'
           import json, os
@@ -228,6 +228,8 @@ jobs:
             psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;' | tr -d '[:space:]')
           test "$accounts_after" = 19
           test "$requests_after" = 96
+          docker compose -f compose.demo.yaml stop caddy
+          bash scripts/ci-remote-demo.sh
       - name: Keep image scan report even on failure
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
