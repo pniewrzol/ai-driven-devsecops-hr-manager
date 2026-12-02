@@ -6,6 +6,21 @@ FROM postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c
 RUN apk upgrade --no-cache
 COPY --from=gosu-builder /go/bin/gosu /usr/local/bin/gosu
 RUN gosu nobody true
-COPY deploy/postgres-entrypoint.sh /usr/local/bin/hr-postgres-entrypoint
-RUN chmod 0755 /usr/local/bin/hr-postgres-entrypoint
-ENTRYPOINT ["/usr/local/bin/hr-postgres-entrypoint"]
+
+# File-backed Compose secrets keep host ownership/mode. Before the official
+# entrypoint drops privileges, stage only the HR application password into a
+# private runtime file owned by postgres. Keep the upstream ENTRYPOINT intact.
+RUN python3 - <<'PY'
+from pathlib import Path
+path = Path("/usr/local/bin/docker-entrypoint.sh")
+text = path.read_text()
+needle = 'exec gosu postgres "$BASH_SOURCE" "$@"'
+replacement = '''if [ -r /run/secrets/db_app_password ]; then
+			install -d -o postgres -g postgres -m 0700 /run/hr-secrets
+			install -o postgres -g postgres -m 0600 /run/secrets/db_app_password /run/hr-secrets/db_app_password
+		fi
+		''' + needle
+if needle not in text:
+    raise SystemExit("Expected privilege-drop line not found in postgres entrypoint")
+path.write_text(text.replace(needle, replacement, 1))
+PY
