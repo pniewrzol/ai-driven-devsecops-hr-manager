@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 umask 077
 die() { printf 'BŁĄD: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==> %s\n' "$*"; }
-for cmd in docker python3 openssl setfacl git; do command -v "$cmd" >/dev/null || die "Brak: $cmd"; done
+for cmd in docker python3 openssl setfacl git curl; do command -v "$cmd" >/dev/null || die "Brak: $cmd"; done
 docker compose version >/dev/null || die "Wymagany Docker Compose v2."
 [[ "$(basename "$PWD")" == "hr-manager-remote-demo" ]] || die "Użyj osobnego checkoutu hr-manager-remote-demo; nie modyfikuj Local Demo."
 [[ -f .env ]] || cp deploy/remote-demo.env.example .env
@@ -24,7 +24,7 @@ export COMPOSE_PROJECT_NAME=hr-manager-remote-demo
 export COMPOSE_FILE=compose.remote-demo.yaml
 # Pin every public setting and secret path to the reviewed example, even when
 # the caller has exported stale Local Demo variables.
-while IFS='=' read -r key value; do
+while IFS='=' read -r key value || [[ -n "$key" ]]; do
   case "$key" in HR_*) export "$key=$value" ;; esac
 done < deploy/remote-demo.env.example
 if [[ -z "${HR_IMAGE_TAG:-}" ]]; then export HR_IMAGE_TAG="$(git rev-parse --verify HEAD)"; fi
@@ -159,5 +159,11 @@ elif [[ "$count" == "19" && -f deploy/secrets/demo-credentials.csv ]]; then
 else
   die "W bazie jest $count kont i brak bezpiecznego scenariusza importu. Nie zmieniono danych."
 fi
+log "Weryfikacja publicznego origin (bez Cloudflare)"
+curl_origin() { curl --noproxy '*' --cacert deploy/local-ca/root.crt --resolve hr-manager.pn-it-services.eu:443:10.77.30.10 "$@"; }
+curl_origin --fail --silent --show-error https://hr-manager.pn-it-services.eu/identity/realms/hr/.well-known/openid-configuration | python3 -c 'import json,sys; assert json.load(sys.stdin)["issuer"]=="https://hr-manager.pn-it-services.eu/identity/realms/hr"'
+for path in /identity/admin/ /identity/realms/master/.well-known/openid-configuration; do
+  [[ "$(curl_origin -sS -o /dev/null -w '%{http_code}' "https://hr-manager.pn-it-services.eu$path")" == 403 ]] || die "Publiczne API administracyjne nie jest zablokowane."
+done
 compose ps
 printf '\nPortal: https://hr-manager.pn-it-services.eu/portal\nHasła: deploy/secrets/demo-credentials.csv\nCA origin dla CHR: deploy/local-ca/root.crt\n'
