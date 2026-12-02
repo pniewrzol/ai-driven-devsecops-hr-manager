@@ -6,15 +6,3 @@ FROM postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c
 RUN apk upgrade --no-cache
 COPY --from=gosu-builder /go/bin/gosu /usr/local/bin/gosu
 RUN gosu nobody true
-
-# File-backed Compose secrets keep host ownership/mode. Before the official
-# entrypoint drops privileges, stage only the HR application password into a
-# private runtime file owned by postgres. Keep the upstream ENTRYPOINT intact.
-RUN set -eux; \
-    script=/usr/local/bin/docker-entrypoint.sh; \
-    grep -F 'exec gosu postgres "$BASH_SOURCE" "$@"' "$script" >/dev/null; \
-    sed -i '/exec gosu postgres "\$BASH_SOURCE" "\$@"/i\
-		if [ -r /run/secrets/db_app_password ]; then\
-			install -d -o postgres -g postgres -m 0700 /run/hr-secrets\
-			install -o postgres -g postgres -m 0600 /run/secrets/db_app_password /run/hr-secrets/db_app_password\
-		fi' "$script"
