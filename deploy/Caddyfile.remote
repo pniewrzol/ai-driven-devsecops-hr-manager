@@ -1,0 +1,36 @@
+{
+    auto_https disable_redirects
+}
+
+# Internal Docker DNS and loopback-only host provisioning. Never publish this
+# listener on the VM's project interface.
+https://hr-manager.pn-it-services.eu {
+    tls internal
+    handle /identity/* {
+        reverse_proxy keycloak:8080
+    }
+    handle {
+        reverse_proxy app:8080
+    }
+}
+
+# Public-facing origin, mapped to 10.77.30.10:443. Do not authorize admin
+# requests by remote_ip: all incoming requests may be from the CHR proxy.
+https://hr-manager.pn-it-services.eu:8443 {
+    tls internal
+    @public_identity path /identity/realms/hr/protocol/openid-connect/* /identity/realms/hr/login-actions/* /identity/realms/hr/.well-known/* /identity/resources/*
+    handle @public_identity {
+        reverse_proxy keycloak:8080 {
+            header_up Host hr-manager.pn-it-services.eu
+            header_up X-Forwarded-Host hr-manager.pn-it-services.eu
+            header_up X-Forwarded-Port 443
+            header_up X-Forwarded-Proto https
+        }
+    }
+    handle /identity* {
+        respond "Identity endpoint not available publicly" 403
+    }
+    handle {
+        reverse_proxy app:8080
+    }
+}

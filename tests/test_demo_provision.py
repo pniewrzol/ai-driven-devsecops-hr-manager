@@ -156,3 +156,29 @@ def test_local_demo_resolver_pins_only_hr_localhost_to_ipv4():
     with pytest.raises(RuntimeError, match="hr.localhost"):
         with provision.force_local_demo_ipv4("example.com"):
             pass
+
+
+def test_remote_demo_provisioner_is_explicit_and_pinned(tmp_path, monkeypatch):
+    import socket
+    import provision_demo as provision
+    root = tmp_path / "hr-manager-remote-demo"
+    (root / "deploy" / "local-ca").mkdir(parents=True)
+    (root / "deploy" / "local-ca" / "root.crt").write_text("fictional CA")
+    (root / ".env").write_text(
+        "HR_DOMAIN=hr-manager.pn-it-services.eu\n"
+        "HR_HTTPS_BIND=127.0.0.1\nHR_HTTPS_PORT=443\nHR_HTTP_BIND=127.0.0.1\n"
+    )
+    monkeypatch.setattr(provision, "ROOT", root)
+    monkeypatch.setattr(provision, "CREDS", root / "deploy" / "secrets" / "demo-credentials.csv")
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "hr-manager-remote-demo")
+    monkeypatch.setenv("COMPOSE_FILE", "compose.remote-demo.yaml")
+    _, env = provision.require_isolated_environment()
+    assert env["HR_DOMAIN"] == "hr-manager.pn-it-services.eu"
+    with provision.force_local_demo_ipv4(env["HR_DOMAIN"]):
+        assert {entry[4][0] for entry in socket.getaddrinfo(env["HR_DOMAIN"], 443)} == {"127.0.0.1"}
+    monkeypatch.setenv("COMPOSE_FILE", "compose.demo.yaml")
+    with pytest.raises(RuntimeError):
+        provision.require_isolated_environment()
+    with pytest.raises(RuntimeError):
+        with provision.force_local_demo_ipv4(env["HR_DOMAIN"]):
+            pass

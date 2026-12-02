@@ -47,6 +47,10 @@ Zasady urlopowe są uproszczone do demonstracji: poniedziałek–piątek, 8 godz
 
 Na dedykowanej VM Debian użyj [instrukcji jednopoleceniowego wdrożenia GHCR](docs/deployment/ghcr-demo.md). Po instalacji pakietu `acl` i udostępnieniu zatwierdzonych obrazów w GHCR wystarczy `bash scripts/deploy-demo.sh`. Skrypt wykonuje kontrolowaną inicjalizację nowej bazy, migracje, konfigurację Keycloak i jednokrotny import fikcyjnych danych HR. Istniejące dane pozostają w wolumenach; nie obsługujemy automatycznego resetu. Nadal wymagana jest lokalna domena `hr.localhost`.
 
+## Demonstracja zdalna
+
+Osobny wariant GHCR dla VM 10.77.30.10 i domeny hr-manager.pn-it-services.eu: [Remote Demo](docs/deployment/remote-demo.md). Nie zmienia lokalnego trybu demo.
+
 ## Uruchomienie lokalne
 
 Potrzebne są Docker z Compose, Git i OpenSSL. Polecenia wykonujemy w katalogu repozytorium.
