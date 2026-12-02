@@ -1,5 +1,5 @@
 DO $$
-DECLARE secret text := rtrim(pg_read_file('/run/hr-secrets/db_app_password'), E'\r\n');
+DECLARE secret text := rtrim(pg_read_file('/run/secrets/db_app_password'), E'\r\n');
 BEGIN
   IF length(secret) < 20 THEN
     RAISE EXCEPTION 'Application database password must have at least 20 characters';
