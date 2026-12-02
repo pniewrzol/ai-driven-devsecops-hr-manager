@@ -10,17 +10,11 @@ RUN gosu nobody true
 # File-backed Compose secrets keep host ownership/mode. Before the official
 # entrypoint drops privileges, stage only the HR application password into a
 # private runtime file owned by postgres. Keep the upstream ENTRYPOINT intact.
-RUN python3 - <<'PY'
-from pathlib import Path
-path = Path("/usr/local/bin/docker-entrypoint.sh")
-text = path.read_text()
-needle = 'exec gosu postgres "$BASH_SOURCE" "$@"'
-replacement = '''if [ -r /run/secrets/db_app_password ]; then
-			install -d -o postgres -g postgres -m 0700 /run/hr-secrets
-			install -o postgres -g postgres -m 0600 /run/secrets/db_app_password /run/hr-secrets/db_app_password
-		fi
-		''' + needle
-if needle not in text:
-    raise SystemExit("Expected privilege-drop line not found in postgres entrypoint")
-path.write_text(text.replace(needle, replacement, 1))
-PY
+RUN set -eux; \
+    script=/usr/local/bin/docker-entrypoint.sh; \
+    grep -F 'exec gosu postgres "$BASH_SOURCE" "$@"' "$script" >/dev/null; \
+    sed -i '/exec gosu postgres "\$BASH_SOURCE" "\$@"/i\
+		if [ -r /run/secrets/db_app_password ]; then\
+			install -d -o postgres -g postgres -m 0700 /run/hr-secrets\
+			install -o postgres -g postgres -m 0600 /run/secrets/db_app_password /run/hr-secrets/db_app_password\
+		fi' "$script"
