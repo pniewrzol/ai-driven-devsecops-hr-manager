@@ -1,6 +1,6 @@
 # Uruchomienie i obsługa lokalnej aplikacji
 
-Ten dokument dotyczy obecnego HR Leave Manager: **FastAPI + Keycloak + dwie bazy PostgreSQL + Caddy**. Używamy go do lokalnych testów na fikcyjnych danych. Chmura nie została jeszcze wdrożona.
+Ten dokument dotyczy obecnego HR Leave Manager: **FastAPI + Keycloak + dwie bazy PostgreSQL + Caddy**. Używamy go do lokalnych testów na fikcyjnych danych. Dla osobnego wdrożenia zdalnego korzystamy z [instrukcji Remote Demo](../deployment/remote-demo.md).
 
 ## 1. Usługi i dostęp
 
@@ -74,4 +74,4 @@ Gdy logowanie działa, ale portal odmawia dostępu, sprawdzamy aktywność konta
 
 ## 7. Ograniczenia
 
-Wykorzystujemy fikcyjne dane. Nie mamy jeszcze wdrożenia w chmurze ani potwierdzonych backupów poza maszyną demonstracyjną. Dostęp publiczny wymagałby osobnych reguł sieciowych, poprawnych certyfikatów, ochrony panelu Keycloak, monitorowania, bezpiecznego zarządzania sekretami i dalszych testów.
+Wykorzystujemy fikcyjne dane. Nie mamy potwierdzonego odtworzenia kopii rzeczywistej VM z backupu poza maszyną. Publiczny wariant Remote Demo ma osobną konfigurację sieci, TLS i blokady administracji IAM. Jego wyniki i ograniczenia są w [raporcie infrastruktury](../deployment/remote-infrastructure-security.md).

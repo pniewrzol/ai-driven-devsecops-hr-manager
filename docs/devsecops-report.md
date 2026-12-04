@@ -3,7 +3,7 @@
 **Projekt:** HR Leave Manager — portal do obsługi wniosków o nieobecność  
 **Scenariusz:** 1 — Portal Kadrowy  
 **Stan na:** 29 listopada 2026 r. (testy zespołowe są jeszcze planowane)  
-**Środowisko:** lokalny Docker Compose; wdrożenie w chmurze odłożone
+**Środowisko:** lokalny Docker Compose oraz Remote Demo na VM Debian/Proxmox z Cloudflare Tunnel (aktualizacja 4 grudnia 2026 r.)
 
 ## 1. Cel projektu
 
@@ -53,6 +53,8 @@ W GitHub Actions automatycznie wykonujemy:
 
 W GitHub Actions potwierdziliśmy zielony przebieg dla `main` na commicie `11bb65c78f3c76ff0419d481fbd95a903e1125d4`: [workflow 46159334130](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46159334130). Pytest: **124 zaliczone, 1 pominięty** (opcjonalny test żywego Keycloak); Node: **22 zaliczone, 0 błędów**. Zaliczone zostały Semgrep, pip-audit, budowanie obrazów, skan Trivy, kontenerowy smoke-test oraz publikacja obrazu do GHCR. Osobny test Keycloak/Chromium także zakończył się sukcesem ([workflow 46158531616](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/46158531616)).
 
+Nowszy przebieg `main` dla `f9e95816f7fb5569eebebdbba1890a8021066208` ([CI #170](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/47405138612)) zakończył się wynikiem 151 testów Python zaliczonych, 1 pominiętym oraz 32 testami Node zaliczonymi. Skanowanie, testy obrazów i publikacja czterech obrazów GHCR zakończyły się sukcesem. Osobny [E2E #76](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/47402719226) przeszedł dla PR #46 przed scaleniem. PR #46 przypiął zgodne wersje FastAPI i OpenTelemetry po błędzie wywołania funkcji telemetrycznej. Nie jest to pełny lockfile.
+
 Wyniki CI dotyczą konkretnych commitów. Nie zastępują ręcznego sprawdzenia aplikacji. Scenariusze do wykonania zapisaliśmy w [checkliście](testing/team-qa-checklist.md).
 
 Schemat: [architektura systemu](architecture/architecture.svg). Szczegóły: [obsługa lokalna](operations/local-operations.md). Aktualny [model zagrożeń STRIDE](security/keycloak-threat-model.md) dotyczy Keycloak i dwóch PostgreSQL; historyczny model Fazy 2 pozostaje osobnym dowodem.
@@ -74,7 +76,7 @@ Załączniki tworzone dla demonstracji są fikcyjne i nie są prawdziwymi zwolni
 
 Testy automatyczne, w tym odrębny Keycloak/Chromium, zostały wykonane na wskazanych powyżej commitach. **Do wykonania pozostały testy manualne** dla ról EMPLOYEE, MANAGER i ADMIN według [checklisty zespołu](testing/team-qa-checklist.md). Nie przypisujemy im wyników PASS bez sprawdzenia na lokalnej instalacji.
 
-**Wdrożenie w chmurze:** w wymaganiach uczelnianych jest również uruchomienie aplikacji w chmurze. Na dzień sporządzenia tego sprawozdania nie mamy takiego wdrożenia ani dowodów jego działania. Na razie świadomie odkładamy ten etap. Obrazy w GHCR i lokalny Docker Compose nie zastępują chmurowej instancji. Rozważamy [VM na Proxmox i Cloudflare Tunnel](deployment/proxmox-cloudflare-deployment-option.md), ale to wyłącznie wariant planowany; nie został uruchomiony i wymaga potwierdzenia u prowadzącego, czy spełnia wymóg chmury.
+**Wdrożenie zdalne:** uruchomiliśmy Remote Demo na VM Debian w Proxmox. MikroTik CHR oddziela sieć projektu, łącznik tunelu i centralny Caddy. Cloudflare Tunnel zapewnia publiczny dostęp bez przekierowania portów z Internetu do VM. Centralny Caddy sprawdza certyfikat prywatnego CA originu; panel administracyjny Keycloak pozostaje lokalny. Raport odbioru z 4 grudnia potwierdza HTTP 200 dla health i discovery realmu HR, HTTP 403 dla publicznej administracji oraz izolację na badanych ścieżkach. Szczegóły: [infrastruktura i bezpieczeństwo](deployment/remote-infrastructure-security.md). Jest to prywatna infrastruktura z publiczną usługą, nie wdrożenie w publicznym IaaS; spełnienie uczelnianego wymagania chmury wymaga potwierdzenia prowadzącego.
 
 Pozostałe ograniczenia:
 - Sprawdzanie PDF jest podstawowe; nie ma pełnego skanowania AV/CDR.
@@ -101,4 +103,4 @@ Pozostałe ograniczenia:
 
 Udało nam się przejść od podatnego prototypu do działającej lokalnej aplikacji z kontrolą dostępu, osobnym systemem logowania i automatycznymi testami bezpieczeństwa. Najwięcej nauczyliśmy się o weryfikowaniu odpowiedzi AI, zasadzie najmniejszych uprawnień oraz oddzielaniu testów od dowodów faktycznego wdrożenia.
 
-Aplikację możemy pokazać lokalnie. Nie uznajemy jeszcze Fazy OPS za zakończoną, ponieważ nie uruchomiliśmy jej w chmurze i czekamy na testy zespołu.
+Aplikację możemy pokazać lokalnie i przez Remote Demo. Etap infrastrukturalny ma udokumentowany odbiór; pozostaje udokumentowanie pełnych testów zespołu oraz potwierdzenie wymogu chmury przez prowadzącego.
