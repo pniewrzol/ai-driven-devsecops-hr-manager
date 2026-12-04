@@ -1,4 +1,7 @@
-fastapi>=0.115,<1.0
+# Known-good pair from successful CI on 2026-12-02.
+# Revisit together when upstream telemetry API compatibility is verified.
+fastapi==0.165.0
+opentelemetry-api==1.45.3
 uvicorn>=0.30,<1.0
 sqlalchemy>=2.0,<3.0
 alembic>=1.13,<2.0
