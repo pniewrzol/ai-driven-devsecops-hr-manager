@@ -1,6 +1,14 @@
-# Publikacja demonstracyjna — plan
+# Publikacja demonstracyjna
+
+## Aktualne wdrożenie
+
+- [Remote Demo — instrukcja operatora](remote-demo.md)
+- [Infrastruktura i bezpieczeństwo — architektura i wyniki odbioru](remote-infrastructure-security.md)
+- [Lokalne demo GHCR](ghcr-demo.md)
+
+## Materiały planistyczne
 
 - [GHCR + Cloudflare: kryteria i kolejność prac](ghcr-cloudflare-demo-release-plan.md)
 - [Wariant Proxmox + Cloudflare Tunnel](proxmox-cloudflare-deployment-option.md)
 
-Dokumenty planistyczne, nie potwierdzenie wdrożenia. Publiczną demonstrację uruchamiamy dopiero po testach zespołu i decyzji GO/NO-GO.
+Materiały planistyczne nie potwierdzają wdrożenia ani decyzji GO/NO-GO. Wyniki odbioru infrastruktury opisano osobno; nie zastępują pełnych testów zespołowych.
