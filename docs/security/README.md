@@ -6,3 +6,5 @@
 - [Wyniki historyczne i dawne raporty SEC](../archive/README.md#starsze-materiały)
 
 **Ważne:** materiały w `evidence/` pochodzą z wcześniejszych uruchomień skanerów; nie stanowią aktualnego raportu podatności.
+
+- [Kontrola łańcucha dostaw i CI](ci-supply-chain.md)

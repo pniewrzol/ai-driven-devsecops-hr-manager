@@ -1,7 +1,7 @@
 name: Isolated Keycloak browser E2E
 
 on:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
