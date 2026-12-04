@@ -119,7 +119,7 @@ docker compose logs --tail=80 app
 
 Adres `/health` informuje, czy proces aplikacji działa. Nie potwierdza jednak samodzielnie działania bazy danych ani logowania Keycloak.
 
-W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Oddzielny workflow `Isolated Keycloak browser E2E` uruchamia test logowania i przepływu Keycloak w Chromium. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/testing/acceptance-test-plan.md).
+W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skanowanie Semgrep i pip-audit, a następnie buduje obrazy, sprawdza je Trivy i wykonuje test kontenerowy. Workflow `Isolated Keycloak browser E2E` jest wywoływany przez Phase 3 CI i może być uruchomiony ręcznie. Sprawdza logowanie i przepływ Keycloak w Chromium; jego sukces jest wymagany przed publikacją GHCR. CI skanuje również bieżący checkout pod kątem sekretów i zapisuje SBOM obrazów. **Nie uruchamiamy go na działającej instalacji z danymi** — tworzy i usuwa odizolowany projekt Compose z własnymi wolumenami. Zasady i lista testów: [plan testów](docs/testing/acceptance-test-plan.md).
 
 Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawnienia do danych, kontrolę dostępu do PDF, limit 5 MiB na plik i zablokowanie historycznej trasy Path Traversal. Weryfikacja PDF jest podstawowa — nie zastępuje antywirusa ani pełnej analizy dokumentów.
 

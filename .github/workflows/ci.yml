@@ -131,6 +131,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  browser-e2e:
+    name: Browser E2E gate
+    uses: ./.github/workflows/browser-e2e.yml
+
   image:
     name: Build, scan and smoke-test image
     needs: [tests, security]
@@ -159,6 +163,11 @@ jobs:
         with:
           version: v0.76.2
           cache: false
+      - name: Scan tracked checkout for secrets
+        run: |
+          mkdir -p reports
+          trivy fs --scanners secret --exit-code 1 --format json \
+            --output reports/trivy-secrets.json .
       - name: Scan image (including vulnerabilities without fixes)
         run: |
           mkdir -p reports
@@ -232,6 +241,13 @@ jobs:
           test "$requests_after" = 96
           docker compose -f compose.demo.yaml stop caddy
           bash scripts/ci-remote-demo.sh
+      - name: Export CycloneDX SBOM for all four images
+        run: |
+          mkdir -p reports
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-app.cdx.json hr-leave-manager:ci
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-postgres.cdx.json hr-postgres:local
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-keycloak.cdx.json hr-keycloak:local
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-caddy.cdx.json hr-caddy:local
       - name: Keep image scan report even on failure
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -255,7 +271,7 @@ jobs:
 
   publish:
     name: Publish approved main image to GHCR
-    needs: image
+    needs: [image, browser-e2e]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
