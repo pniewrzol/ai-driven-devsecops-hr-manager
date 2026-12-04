@@ -95,7 +95,9 @@ Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](doc
 
 Instrukcja zakładania i wiązania kont: [panel HR i Keycloak](docs/operations/keycloak-hr-administration.md). Dane demonstracyjne: [opis generatora](docs/operations/keycloak-postgres-demo.md).
 
-## Aktualizacja działającej instalacji
+## Aktualizacja działającej instalacji lokalnej
+
+Dla obrazów GHCR używamy osobnej [procedury aktualizacji i wycofania Remote Demo](docs/deployment/remote-demo.md#aktualizacja-i-wycofanie). Poniższe polecenia dotyczą wyłącznie wariantu budowanego lokalnie.
 
 Najpierw sprawdzamy zmiany Git i stan bazy. Polecenia poniżej dotyczą istniejącej instalacji z poprawnie wykonanymi migracjami:
 
@@ -130,7 +132,7 @@ Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawn
 - [Funkcjonalności i kalendarz](docs/features/README.md)
 - [Testy zespołowe](docs/testing/README.md)
 - [Bezpieczeństwo](docs/security/README.md)
-- [Przygotowanie publikacji GHCR/Cloudflare](docs/deployment/README.md)
+- [Publikacja GHCR/Cloudflare](docs/deployment/README.md)
 - [Sprawozdanie i materiały historyczne](docs/archive/README.md)
 
 **Status:** zmiany funkcjonalne i interfejs scalone; infrastruktura Remote Demo opisana wraz z wynikami odbioru. Pełne testy zespołowe pozostają do udokumentowania.

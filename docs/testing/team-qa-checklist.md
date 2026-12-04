@@ -19,7 +19,7 @@
 | ID | Test | Oczekiwany rezultat | Status | Dowód / SHA |
 | --- | --- | --- | --- | --- |
 | A01 | `python -m pytest -q` na testowej bazie PostgreSQL | Brak FAIL; wszystkie SKIP opisane | ☐ | |
-| A02 | Testy Node `node --test tests/*.cjs` | Brak FAIL | ☐ | |
+| A02 | Testy Node Testy offline Node (polecenie poniżej tabeli) | Brak FAIL | ☐ | |
 | A03 | Workflow `Phase 3 CI` | Wszystkie wymagane joby zielone | ☐ | |
 | A04 | Workflow `Isolated Keycloak browser E2E` | Logowanie, odświeżanie SSO, PDF, logout, TLS działają | ☐ | |
 | A05 | Semgrep + pip-audit | Brak niezaakceptowanych ustaleń | ☐ | |
@@ -28,6 +28,16 @@
 | A08 | Testy walidacji załączników (rozmiar, format, treść) | Złe pliki odrzucane, poprawne odczytywane | ☐ | |
 | A09 | Testy kontroli uprawnień API (RBAC/IDOR) | Wgląd tylko we własne lub uprawnione zasoby | ☐ | |
 | A10 | Testy statyczne UI / docs | Brak błędów, linki działają | ☐ | |
+
+Testy offline Node, bez osobnego E2E:
+
+```bash
+tests=()
+for file in tests/test_*.cjs; do
+  [[ "$file" == tests/test_keycloak_browser.cjs ]] || tests+=("$file")
+done
+node --test "${tests[@]}"
+```
 
 **Uwaga:** `tests/keycloak-browser-smoke.sh` uruchamia kontenery i wolumeny testowe; nie uruchamiać na projekcie z danymi użytkownika.
 

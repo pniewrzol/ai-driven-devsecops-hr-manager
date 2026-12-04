@@ -13,6 +13,7 @@ Bieżąca wersja projektu: **FastAPI, Keycloak, dwie bazy PostgreSQL, Caddy i fr
 | Przetestować system ze swoim zespołem | [Testy i checklista](testing/README.md) |
 | Sprawdzić model zagrożeń i kontrole | [Bezpieczeństwo](security/README.md) |
 | Poznać wdrożoną infrastrukturę i wyniki odbioru | [Infrastruktura i bezpieczeństwo Remote Demo](deployment/remote-infrastructure-security.md) |
+| Zainstalować lub aktualizować Remote Demo | [Instrukcja Remote Demo](deployment/remote-demo.md) |
 | Zaplanować GHCR i Cloudflare | [Publikacja demonstracyjna](deployment/README.md) |
 | Znaleźć raporty faz i stare PR-y | [Archiwum](archive/README.md) |
 
@@ -39,4 +40,4 @@ Dokumenty z faz DEV/SEC/OPS, zapisane wyniki skanów, dawne schematy SQLite/Auth
 2. Historii i notatek po zakończonych PR-ach nie mieszamy z instrukcjami bieżącej aplikacji.
 3. Nie kopiujemy identycznych poleceń do wielu plików: podstawowa instrukcja operacyjna jest jedna.
 4. Nazwy plików Markdown pozostają angielskie, małymi literami, w `kebab-case`; treść piszemy po polsku.
-5. Testy zespołu dotyczą konkretnego SHA, a wystawienie demonstracji przez Cloudflare następuje dopiero po ich akceptacji.
+5. Wyniki testów zespołu i infrastruktury odnosimy do konkretnej wersji. Publiczne demo korzysta tylko z fikcyjnych danych; zakres i czas publikacji zatwierdza operator. Pełne testy zespołowe pozostają do udokumentowania.

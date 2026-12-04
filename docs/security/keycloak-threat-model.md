@@ -1,4 +1,4 @@
-# Model zagrożeń STRIDE — aktualna wersja lokalna
+# Model zagrożeń STRIDE — Local Demo i Remote Demo
 
 **Zakres:** wersja z `main` (FastAPI, Keycloak, Caddy, dwie bazy PostgreSQL i wolumen PDF). Jest to przegląd architektury i kodu, nie wynik testu penetracyjnego ani deklaracja pełnego bezpieczeństwa. Historyczny model podatnego prototypu znajduje się w [Fazie 2](../../phases/phase-2-audit-deliverable/docs/security/threat-model.md).
 
@@ -29,11 +29,25 @@ Występują granice zaufania: użytkownik/przeglądarka → reverse proxy; proxy
 | **D — Odmowa usługi** | Duże PDF, nadmiar zapytań lub awaria Keycloak | Limit 5 MiB PDF, ograniczenia kontenera, timeouty żądań do IdP | PDF powyżej limitu, niedostępność IdP, limity/rate limiting przed publikacją |
 | **E — Podniesienie uprawnień** | Pracownik próbuje stworzyć ADMIN albo zatwierdzić własny wniosek | Rola HR na serwerze i `require_manager_of` | Próby modyfikacji kont, managera i statusu |
 
+## Dodatkowe granice zaufania Remote Demo
+
+Publiczny ruch przechodzi przez Cloudflare, szyfrowany tunel, centralny Caddy i origin Caddy na VM. Łącznik i proxy znajdują się w wydzielonych strefach; CHR ogranicza ruch między nimi oraz do projektu. Centralny Caddy weryfikuje prywatne CA i nazwę originu. Odcinek łącznik–proxy korzysta z HTTP, podobnie jak wewnętrzny ruch Caddy do aplikacji i IAM. Nie jest to TLS end-to-end.
+
+| STRIDE | Dodatkowe zagrożenie | Kontrola / ryzyko pozostałe |
+| --- | --- | --- |
+| S | Podszycie się pod origin | Weryfikacja CA i nazwy; ochrona kluczy |
+| T / I | Przechwycenie ruchu lokalnego lub zmiana routingu | Segmentacja CHR; brak TLS na odcinku łącznik–proxy |
+| R | Brak powiązania zdarzeń w warstwach proxy i HR | Logi proxy nie zastępują dziennika decyzji HR |
+| D | Awaria tunelu, proxy lub nadmiar żądań | Możliwość wyłączenia publikacji; limity i monitoring do dalszej weryfikacji |
+| E | Publiczny dostęp do administracji IAM | Blokada w centralnym proxy i allowlista originu; prywatny listener tylko na loopback hosta |
+
+Wyniki odbioru i ograniczenia testów: [infrastruktura Remote Demo](../deployment/remote-infrastructure-security.md). Nie potwierdzają one wszystkich możliwych ścieżek ataku.
+
 ## Ryzyka pozostałe
 
 - Walidacja plików PDF jest podstawowa i nie stanowi skanowania AV/CDR.
 - Brakuje pełnego dziennika audytowego decyzji i zmian uprawnień.
-- Publiczne udostępnienie wymaga odrębnych testów konfiguracji HTTPS, OIDC, nagłówków proxy, ograniczania żądań, Keycloak i odporności na DoS.
+- Publiczne demo ma udokumentowane podstawowe testy HTTPS, discovery i izolacji. Kompleksowe testy nagłówków proxy, cache, ograniczania żądań i odporności na DoS pozostają otwarte.
 - `/health` weryfikuje proces HTTP, **nie** dostępność baz i Keycloak; aktualnie nie ma `/ready`.
 - Historyczne opisy sesji cookie/CSRF z Fazy 2 nie dotyczą obecnego API opartego o Bearer token.
 

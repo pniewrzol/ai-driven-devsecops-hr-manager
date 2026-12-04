@@ -56,3 +56,11 @@ def test_no_new_remote_stylesheets_or_client_side_dependencies():
     assert "unpkg.com" not in HTML
     assert 'https://' not in CSS
     assert "innerHTML" not in (WEB / "redesign.css").read_text(encoding="utf-8")
+
+
+def test_favicon_is_local_and_present():
+    from xml.etree import ElementTree
+    assert 'rel="icon" type="image/svg+xml" href="/portal/static/favicon.svg"' in HTML
+    root = ElementTree.parse(WEB / "favicon.svg").getroot()
+    assert root.tag == "{http://www.w3.org/2000/svg}svg"
+    assert root.attrib["viewBox"] == "0 0 64 64"
