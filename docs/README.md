@@ -12,6 +12,7 @@ Bieżąca wersja projektu: **FastAPI, Keycloak, dwie bazy PostgreSQL, Caddy i fr
 | Poznać zasady wniosków i kalendarza | [Funkcjonalności](features/README.md) |
 | Przetestować system ze swoim zespołem | [Testy i checklista](testing/README.md) |
 | Sprawdzić model zagrożeń i kontrole | [Bezpieczeństwo](security/README.md) |
+| Poznać wdrożoną infrastrukturę i wyniki odbioru | [Infrastruktura i bezpieczeństwo Remote Demo](deployment/remote-infrastructure-security.md) |
 | Zaplanować GHCR i Cloudflare | [Publikacja demonstracyjna](deployment/README.md) |
 | Znaleźć raporty faz i stare PR-y | [Archiwum](archive/README.md) |
 
