@@ -2,7 +2,7 @@
 
 HR Leave Manager to projekt zaliczeniowy. Aplikacja pozwala pracownikom składać wnioski o nieobecność, a przełożonym je zatwierdzać lub odrzucać. Do zwolnienia lekarskiego można dodać plik PDF. Używamy wyłącznie fikcyjnych danych.
 
-**Stan projektu (29.11.2026):** aplikacja działa lokalnie przez Docker Compose. Ma logowanie Keycloak, panel HR, kalendarz, wnioski o pracę zdalną oraz formularze PDF. Zmiany zostały scalone do `main`, ale zespół musi jeszcze sprawdzić aplikację ręcznie. Dopiero po tych testach przygotujemy instalację demonstracyjną z GHCR i dostęp przez Cloudflare. Używamy wyłącznie fikcyjnych danych.
+**Stan projektu (04.12.2026):** aplikacja ma wariant lokalny i Remote Demo z obrazów GHCR. Wdrożenie zdalne oraz wyniki testów infrastruktury opisano w [dokumentacji infrastruktury i bezpieczeństwa](docs/deployment/remote-infrastructure-security.md). Testy infrastruktury nie zastępują pełnych testów funkcjonalnych zespołu.
 
 ## Jak zbudowana jest aplikacja
 
@@ -49,7 +49,9 @@ Na dedykowanej VM Debian użyj [instrukcji jednopoleceniowego wdrożenia GHCR](d
 
 ## Demonstracja zdalna
 
-Osobny wariant GHCR dla VM 10.77.30.10 i domeny hr-manager.pn-it-services.eu: [Remote Demo](docs/deployment/remote-demo.md). Nie zmienia lokalnego trybu demo.
+Osobny wariant GHCR: [instrukcja Remote Demo](docs/deployment/remote-demo.md). Nie zmienia lokalnego trybu demo.
+
+[Infrastruktura i bezpieczeństwo Remote Demo](docs/deployment/remote-infrastructure-security.md) — architektura, segmentacja, TLS, wyniki odbioru z 4 grudnia 2026 r. i ograniczenia.
 
 ## Uruchomienie lokalne
 
@@ -131,4 +133,4 @@ Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawn
 - [Przygotowanie publikacji GHCR/Cloudflare](docs/deployment/README.md)
 - [Sprawozdanie i materiały historyczne](docs/archive/README.md)
 
-**Status:** zmiany funkcjonalne i interfejs scalone. Testy zespołowe pozostają do udokumentowania. Cloudflare to następny etap po zakończeniu testów i decyzji zespołu o publikacji.
+**Status:** zmiany funkcjonalne i interfejs scalone; infrastruktura Remote Demo opisana wraz z wynikami odbioru. Pełne testy zespołowe pozostają do udokumentowania.
