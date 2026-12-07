@@ -136,3 +136,5 @@ Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawn
 - [Sprawozdanie i materiały historyczne](docs/archive/README.md)
 
 **Status:** zmiany funkcjonalne i interfejs scalone; infrastruktura Remote Demo opisana wraz z wynikami odbioru. Pełne testy zespołowe pozostają do udokumentowania.
+
+Testy zespołowe i kontrolowane testy po wdrożeniu: [Remote QA](docs/testing/remote-qa.md).
