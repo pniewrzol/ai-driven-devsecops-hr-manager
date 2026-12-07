@@ -33,7 +33,7 @@ before(async () => {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   if (!ready) throw Error(`Test server did not start: ${errors}`);
-  browser = await chromium.launch({ headless: true, ...(process.env.E2E_BROWSER_PATH ? {executablePath: process.env.E2E_BROWSER_PATH} : {}) });
+  browser = await chromium.launch({ headless: true, ...(process.env.E2E_BROWSER_PATH ? {executablePath: process.env.E2E_BROWSER_PATH} : {channel:'chromium'}) });
   console.log('Browser:', browser.version());
 });
 after(async () => {
@@ -54,8 +54,12 @@ async function open(role, viewport = {width:1280, height:900}) {
   await context.addInitScript(() => {
     const original = URL.createObjectURL.bind(URL);
     URL.createObjectURL = blob => {
-      if (blob instanceof Blob && blob.type === 'application/pdf') window.__qaDisplayedPdf = blob;
-      return original(blob);
+      const url = original(blob);
+      if (blob instanceof Blob && blob.type === 'application/pdf') {
+        window.__qaDisplayedPdf = blob;
+        window.__qaDisplayedPdfUrl = url;
+      }
+      return url;
     };
   });
   const page = await context.newPage();
@@ -178,8 +182,10 @@ test('E11: zwolnienie z PDF i odczyt tego samego załącznika', async () => with
   const result = await download; assert.equal(result.status(), 200);
   assert.match(result.headers()['content-type'], /^application\/pdf/);
   const popup = await popupPromise;
-  await popup.waitForURL(/^blob:/);
   await page.waitForFunction(() => window.__qaDisplayedPdf instanceof Blob);
+  const expectedUrl = await page.evaluate(() => window.__qaDisplayedPdfUrl);
+  // PDF viewer navigation need not dispatch a normal document load event.
+  await popup.waitForURL(url => url.href === expectedUrl, {waitUntil:'commit'});
   const displayed = Buffer.from(await page.evaluate(async () =>
     Array.from(new Uint8Array(await window.__qaDisplayedPdf.arrayBuffer()))));
   assert.deepEqual(displayed, bytes, 'PDF displayed by portal must match uploaded fixture');
