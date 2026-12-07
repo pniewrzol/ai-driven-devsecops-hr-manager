@@ -51,6 +51,13 @@ async function open(role, viewport = {width:1280, height:900}) {
   const context = await browser.newContext({ viewport, locale: 'pl-PL' });
   await context.route('**/portal/static/keycloak-js-26.2.5/lib/keycloak.js', route => route.fulfill({status:200, contentType:'text/javascript', body:adapter}));
   if (role) await context.addInitScript(role => sessionStorage.setItem('e2e-role', role), role);
+  await context.addInitScript(() => {
+    const original = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = blob => {
+      if (blob instanceof Blob && blob.type === 'application/pdf') window.__qaDisplayedPdf = blob;
+      return original(blob);
+    };
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   await page.goto(base + '/portal');
@@ -109,12 +116,13 @@ test('E05: konflikt terminu jest odrzucony', async () => withPage('employee', as
 test('E06: manager zatwierdza wniosek pracownika', async () => withPage('manager', async page => {
   const leave = await seedLeave(page, '2030-03-04', '2030-03-05');
   await navigate(page, 'approvals');
-  await page.locator('#approvalRequests').getByText('Anna Testowa').waitFor();
-  const response = page.waitForResponse(r => /\/leaves\/\d+\/status$/.test(r.url()) && r.request().method() === 'PATCH');
-  await page.locator('#approvalRequests tr').filter({hasText:'Anna Testowa'}).filter({hasText: /4\.0?3\.2030/}).getByRole('button', {name:'Zatwierdź'}).click();
+  const row = page.locator('#approvalRequests tr').filter({hasText:'Anna Testowa'}).filter({hasText: /4\.0?3\.2030/});
+  await row.waitFor();
+  const response = page.waitForResponse(r => r.url() === base+'/leaves/'+leave.id+'/status' && r.request().method() === 'PATCH');
+  await row.getByRole('button', {name:'Zatwierdź'}).click();
   const decided=await response; assert.equal(decided.status(), 200); assert.equal((await decided.json()).id,leave.id);
   await page.locator('#feedback').filter({hasText:'Zmieniono status'}).waitFor();
-  await page.locator('#approvalHistory').getByText('Zaakceptowany').waitFor();
+  await page.locator('#approvalHistory tr').filter({hasText:'Anna Testowa'}).filter({hasText:/4\.0?3\.2030/}).getByText('Zaakceptowany',{exact:true}).waitFor();
 }));
 test('E07: pracownik nie może zmienić statusu wniosku', async () => withPage('employee', async page => {
   const leave = await seedLeave(page, '2030-04-04', '2030-04-04');
@@ -169,6 +177,14 @@ test('E11: zwolnienie z PDF i odczyt tego samego załącznika', async () => with
   await page.locator('#allRequests').getByRole('button', {name:'Pokaż PDF'}).click();
   const result = await download; assert.equal(result.status(), 200);
   assert.match(result.headers()['content-type'], /^application\/pdf/);
-  assert.deepEqual(await result.body(), bytes);
-  const popup = await popupPromise; await popup.waitForURL(/^blob:/); await popup.close();
+  const popup = await popupPromise;
+  await popup.waitForURL(/^blob:/);
+  await page.waitForFunction(() => window.__qaDisplayedPdf instanceof Blob);
+  const displayed = Buffer.from(await page.evaluate(async () =>
+    Array.from(new Uint8Array(await window.__qaDisplayedPdf.arrayBuffer()))));
+  assert.deepEqual(displayed, bytes, 'PDF displayed by portal must match uploaded fixture');
+  const direct = await page.request.get(base+'/attachments/'+attachment.id,{headers:{Authorization:'Bearer employee'}});
+  assert.equal(direct.status(),200);
+  assert.deepEqual(await direct.body(),bytes,'Authenticated API must return the original PDF');
+  await popup.close();
 }));
