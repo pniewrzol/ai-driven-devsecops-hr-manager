@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Remote Demo only. Check or provision fixed QA identities; never reset data."""
 import argparse
+import fcntl
 import json
 import os
 import secrets
@@ -43,7 +44,9 @@ def hr(mode, links):
         cwd=ROOT, input=(ROOT / "scripts/qa_hr_records.py").read_text(),
         text=True, capture_output=True, check=True,
     )
-    print("HR:", result.stdout.strip())
+    counts = json.loads(result.stdout)
+    print("HR:", counts)
+    return counts
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -87,7 +90,7 @@ def main():
             if entry and entry.get("id"):
                 raise RuntimeError("Previously recorded identity missing: " + login)
             missing.append(login)
-    hr("check", links)
+    counts = hr("check", links)
     print("Keycloak QA:", len(links), "existing;", len(missing), "missing")
     if args.check:
         return
@@ -115,7 +118,7 @@ def main():
         hr("apply", links)
         print("QA provisioned. New identities are disabled; use --enable for testing.")
         return
-    if missing or not state:
+    if missing or not state or (args.enable and counts != {"accounts": 6, "employees": 5}):
         raise RuntimeError("Provision QA before changing enabled state")
     for login, subject in links.items():
         endpoint = USERS + "/" + quote(subject, safe="")
@@ -126,7 +129,10 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        lock = STATE.with_name('qa-provision.lock')
+        with os.fdopen(os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+') as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            main()
     except Exception:
         # Never dump HTTP responses, commands with credentials, or manifest contents.
         print("QA operation failed. Inspect state locally; do not delete or adopt unknown accounts.")

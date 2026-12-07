@@ -7,9 +7,32 @@ const origin='https://hr-manager.pn-it-services.eu';
 const full=process.env.QA_MODE==='full';
 const run='QA-'+Date.now();
 let browser, creds;
+function makePdf() {
+  const content = 'BT /F1 18 Tf 72 720 Td (Fictional document) Tj ET\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}endstream`,
+  ];
+  let result = '%PDF-1.4\n';
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(Buffer.byteLength(result));
+    result += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(result);
+  result += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) result += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  result += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(result);
+}
+
 const sessions=new Map();
 const roles={'qa.admin':'ADMIN','qa.manager.a':'MANAGER','qa.manager.b':'MANAGER','qa.emp.1':'EMPLOYEE','qa.emp.2':'EMPLOYEE','qa.emp.3':'EMPLOYEE'};
 before(async()=>{
+  if(process.env.QA_MODE&&!['smoke','full'].includes(process.env.QA_MODE))throw Error('QA_MODE must be smoke or full');
   if(full&&process.env.QA_CONFIRM_WRITES!=='REMOTE_DEMO_ONLY')throw Error('Explicit write confirmation required');
   if(!process.env.QA_CREDENTIALS_FILE)throw Error('QA_CREDENTIALS_FILE required');
   creds=JSON.parse(fs.readFileSync(process.env.QA_CREDENTIALS_FILE,'utf8'));
@@ -136,15 +159,16 @@ test('Full: remote work, sick leave, PDF and access denial',{skip:!full},async()
   assert.equal((await api(manager,'PATCH','/leaves/'+remote.id+'/status',{status:'REJECTED'},200)).status,'REJECTED');
   const sick=await create('SICK',sickDay);
   // Minimal fictional PDF fixture, never a real medical document.
-  const content=Buffer.from('%PDF-1.4\n% QA fictional test fixture\n%%EOF\n');
+  const content=makePdf();
   const upload=await s.context.request.post(origin+'/leaves/'+sick.id+'/attachments',{headers:{Authorization:s.token},multipart:{file:{name:run+'.pdf',mimeType:'application/pdf',buffer:content}},maxRedirects:0});
   assert.equal(upload.status(),201);
   const attachment=await upload.json();
   const got=await api(s,'GET','/attachments/'+attachment.id,undefined,200);
   assert(got.equals(content),'PDF bytes differ');
   await api(other,'GET','/attachments/'+attachment.id,undefined,404);
+  await api(manager,'PATCH','/leaves/'+sick.id+'/status',{status:'APPROVED'},200);
   const team=await api(manager,'GET','/team/availability?day='+sickDay,undefined,200);
-  assert(team.employees.some(e=>e.employee_id===s.me.employee_id));
+  assert(team.employees.some(e=>e.employee_id===s.me.employee_id&&e.status==='ABSENT_SICK'));
   console.log(run+' leave IDs '+remote.id+', '+sick.id+' attachment '+attachment.id);
 });
 test('Full: E08 admin UI regression',{skip:!full},async()=>{
