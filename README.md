@@ -51,7 +51,7 @@ Na dedykowanej VM Debian użyj [instrukcji jednopoleceniowego wdrożenia GHCR](d
 
 Osobny wariant GHCR: [instrukcja Remote Demo](docs/deployment/remote-demo.md). Nie zmienia lokalnego trybu demo.
 
-[Infrastruktura i bezpieczeństwo Remote Demo](docs/deployment/remote-infrastructure-security.md) — architektura, segmentacja, TLS, wyniki odbioru z 4 grudnia 2026 r. i ograniczenia.
+[Infrastruktura i bezpieczeństwo Remote Demo](docs/deployment/remote-infrastructure-security.md) — architektura, segmentacja, TLS, wyniki odbioru z 4 i 11 grudnia 2026 r., incydent IPAM i ograniczenia (źródło v1.3.1).
 
 ## Uruchomienie lokalne
 

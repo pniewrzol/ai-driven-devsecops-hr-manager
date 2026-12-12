@@ -133,6 +133,7 @@ networks:
     ipam:
       config:
         - subnet: ${HR_FRONTEND_SUBNET:-172.30.0.0/24}
+          ip_range: ${HR_FRONTEND_IP_RANGE:-172.30.0.128/25}
   database:
     internal: true
   identity_database:

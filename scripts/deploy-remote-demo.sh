@@ -15,6 +15,8 @@ lines = Path(".env").read_text().splitlines()
 env = dict(x.split("=", 1) for x in lines if x and not x.lstrip().startswith("#") and "=" in x)
 expected = dict(line.split("=", 1) for line in Path("deploy/remote-demo.env.example").read_text().splitlines() if "=" in line and not line.startswith("#"))
 for key, value in expected.items():
+    if key == "HR_FRONTEND_IP_RANGE" and key not in env:
+        raise SystemExit("BŁĄD: brak HR_FRONTEND_IP_RANGE; istniejące wdrożenie: docs/deployment/remote-demo.md#migracja-ipam (nie uruchamiaj ponownie bootstrapu).")
     if env.get(key) != value:
         raise SystemExit(f"BŁĄD: {key} musi wynosić {value!r} (wyłącznie Remote Demo).")
 PY
@@ -50,6 +52,7 @@ PY
 compose() { docker compose "$@"; }
 log "Weryfikacja Compose GHCR"
 compose config --quiet
+compose config --format json | python3 scripts/validate_frontend_ipam.py || die "Niepoprawne IPAM frontend. Sprawdź .env."
 compose config --format json | python3 -c '
 import json,sys
 c=json.load(sys.stdin)

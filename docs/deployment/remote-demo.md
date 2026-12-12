@@ -130,3 +130,34 @@ Jeśli Firefox nadal nie ufa CA, zaimportuj ten sam plik w ustawieniach prywatno
 - Unknown issuer: porównaj SHA256 certyfikatu CA źródła i kopii na proxy; nie wyłączaj TLS.
 - Publiczne 403 dla administracji IAM: oczekiwane zachowanie.
 
+
+## Migracja IPAM
+
+Incydent z 11 grudnia 2026: dynamiczny Keycloak mógł zająć statyczny adres Caddy. CI #187 odrzucił zakres z Local Demo w podsieci Remote Demo. Poprawka wydziela pulę dynamiczną, pozostawia adres Caddy i KC_PROXY_TRUSTED_ADDRESSES bez zmian. Nie jest to migracja SQL. Nie uruchamiaj bootstrapu na zmodyfikowanych danych.
+
+Przed migracją: potwierdź zielony CI na main i publikację czterech obrazów dla docelowego SHA. Wstrzymaj zapisy, zrób pełny spójny backup obu DB, uploads, Caddy, sekretów i konfiguracji; zapisz rzeczywiste tagi wszystkich kontenerów, nazwane wolumeny, checkout, .env i odcisk CA. Sprawdź, czy nie ma obcych kontenerów w sieci projektu. Ustal okno przerwy.
+
+W istniejącym katalogu hr-manager-remote-demo po zatwierdzonym checkout:
+
+```bash
+unset HR_IMAGE_TAG HR_FRONTEND_SUBNET HR_FRONTEND_IP_RANGE HR_CADDY_IP COMPOSE_ENV_FILES COMPOSE_PROFILES
+compose() { docker compose -p hr-manager-remote-demo -f compose.remote-demo.yaml "$@"; }
+# Zachowaj poprzedni .env w prywatnym katalogu backupu.
+# Dla istniejącej standardowej podsieci Remote Demo:
+# HR_FRONTEND_SUBNET=172.30.1.0/24
+# HR_CADDY_IP=172.30.1.2
+# HR_FRONTEND_IP_RANGE=172.30.1.128/25
+# Edytuj .env: jeden wpis każdego klucza, bez zmiany sekretów.
+# Ustaw HR_IMAGE_TAG na zatwierdzony pełny SHA.
+compose config --quiet
+compose config --format json | python3 scripts/validate_frontend_ipam.py
+compose pull
+compose ps -a
+# Po potwierdzeniu kopii i konfiguracji:
+compose down
+compose up -d --wait --wait-timeout 300
+compose ps
+docker network inspect hr-manager-remote-demo_frontend
+```
+
+Nigdy down -v. Nie usuwaj wolumenów ani nie regeneruj CA. Sprawdź IPAM, statyczny adres Caddy, dynamiczne adresy app/Keycloak, odcisk certyfikatu w wolumenie, obie bazy, portal oraz blokady IAM. Po planowanym restarcie VM powtórz sprawdzenie i Remote QA z zewnętrznego klienta. W razie błędu nie kasuj danych; przywróć poprzedni checkout i .env, odtwórz sieć bez -v oraz poprzednie obrazy (jeśli schemat zgodny). Jeśli wcześniejsze obrazy miały różne tagi, odtwórz każdy z zapisanej konfiguracji, nie zakładaj jednego wspólnego tagu. Stary IPAM może ponownie powodować konflikt — doraźnie start Caddy przed usługami dynamicznymi. Backup/restore wymagany przy niezgodności danych.

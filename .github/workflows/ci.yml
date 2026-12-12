@@ -47,6 +47,11 @@ jobs:
           bash -n scripts/deploy-demo.sh
           bash -n scripts/deploy-remote-demo.sh
           bash -n scripts/ci-remote-demo.sh
+          for variant in compose.yaml compose.demo.yaml compose.remote-demo.yaml; do
+            envfile=.env.example
+            if [[ "$variant" == compose.remote-demo.yaml ]]; then envfile=deploy/remote-demo.env.example; fi
+            HR_IMAGE_TAG="$GITHUB_SHA" docker compose --env-file "$envfile" -f "$variant" config --format json | python scripts/validate_frontend_ipam.py
+          done
           HR_IMAGE_TAG="$GITHUB_SHA" docker compose --env-file .env.example -f compose.demo.yaml config --format json > /tmp/demo-compose.json
           python - <<'PY'
           import json, os

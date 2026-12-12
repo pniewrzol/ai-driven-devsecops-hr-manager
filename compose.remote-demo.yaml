@@ -57,7 +57,7 @@ services:
       KC_HTTP_RELATIVE_PATH: /identity
       KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
       KC_PROXY_HEADERS: xforwarded
-      KC_PROXY_TRUSTED_ADDRESSES: ${HR_CADDY_IP:-172.30.0.2}
+      KC_PROXY_TRUSTED_ADDRESSES: ${HR_CADDY_IP:-172.30.1.2}
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${HR_KEYCLOAK_ADMIN_USER:-kc-admin}
     secrets:
@@ -124,7 +124,7 @@ services:
       - caddy_config:/config
     networks:
       frontend:
-        ipv4_address: ${HR_CADDY_IP:-172.30.0.2}
+        ipv4_address: ${HR_CADDY_IP:-172.30.1.2}
         aliases:
           - ${HR_DOMAIN:?Set HR_DOMAIN}
     restart: unless-stopped
@@ -132,8 +132,8 @@ networks:
   frontend:
     ipam:
       config:
-        - subnet: ${HR_FRONTEND_SUBNET:-172.30.0.0/24}
-          ip_range: ${HR_FRONTEND_IP_RANGE:-172.30.0.128/25}
+        - subnet: ${HR_FRONTEND_SUBNET:-172.30.1.0/24}
+          ip_range: ${HR_FRONTEND_IP_RANGE:-172.30.1.128/25}
   database:
     internal: true
   identity_database:
