@@ -1,6 +1,6 @@
 # Infrastruktura i bezpieczeństwo Remote Demo
 
-**Wersja 1.1 — 4 grudnia 2026 r. | Dokumentacja publiczna**
+**Aktualizacja 12 grudnia 2026 r. — na podstawie dokumentacji infrastruktury v1.3.1 | Dokumentacja publiczna**
 
 ## Cel i zakres
 
@@ -36,6 +36,21 @@ flowchart TD
 | Dane | PostgreSQL × 2 | Rozdzielenie danych HR i IAM |
 | Pakowanie | Docker Compose / GHCR | Powtarzalne wdrożenie i healthchecki |
 
+## Segmentacja i zarządzanie
+
+Według raportu operatora v1.3.1 CHR działa na RouterOS 7.25.3. Strefy projektów, DMZ i PROXY są rozdzielone na L3; VM mają rezerwacje DHCP. Router nadrzędny zapewnia routing dla zaufanego LAN/VPN; DHCP Option 121 dostarcza trasy, nie uprawnienia.
+
+| Mechanizm | Realizacja opisana przez operatora |
+|---|---|
+| INPUT | Blokada DMZ/PROXY do routera, established/related, DHCP, administracja i diagnostyka, końcowy drop |
+| FORWARD | Antyspoofing źródła, blokady publikacji przed established/related, wyjątki administracyjne i aplikacyjne, izolacja prywatnych sieci, końcowy drop |
+| NAT | Maskarada projektów i cloudflared tylko do WAN; brak publicznego dst-nat |
+| Hardening | Wyłączone zbędne usługi, domyślny admin, MAC discovery, Fast Path/FastTrack i IPv6 na CHR; trzy blokady IPv6; strict rp-filter; NTP |
+| Zarządzanie | SSH/WinBox z zaufanych zakresów; VM SSH 22 i Portainer 9443 |
+| Granice | IPv4 OUTPUT routera bez restrykcyjnej polityki; zaufane zakresy obejmują całe wskazane podsieci |
+
+DMZ → PROXY TCP 8080, PROXY → HR TCP 443 z weryfikacją CA, LAN/VPN → HR TCP 22/9443/443 i ICMP. HR → WAN do Internetu, prywatne zakresy blokowane; inne projekty → HR bez nowych połączeń. Portainer to osobna usługa administracyjna (publikowane 9443 i 8000, CHR dopuszcza 9443 według raportu). Nie jest składnikiem stosu HR. Reguły nie zostały ponownie zweryfikowane bezpośrednio na routerze.
+
 ## Wdrożenie kontenerowe
 
 Remote Demo korzysta z obrazów GHCR oznaczonych SHA commitu. Tag ułatwia odtworzenie wersji, ale nie jest równoważny przypięciu digestu.
@@ -49,6 +64,14 @@ Remote Demo korzysta z obrazów GHCR oznaczonych SHA commitu. Tag ułatwia odtwo
 | caddy | 443, 8443 | running |
 
 Origin ma dwa listenery: pierwszy mapowany na loopback hosta dla bootstrapu i dostępu technicznego; drugi na interfejs sieci projektu, z dostępem routowanym ograniczonym polityką CHR do dedykowanego proxy. Porty aplikacji, Keycloak i baz nie są publikowane bezpośrednio na hoście.
+
+Sieci database i identity_database są internal: true. Aplikacja jest read-only, cap_drop ALL, no-new-privileges; dane uploads i obie bazy w nazwanych wolumenach; Caddy utrzymuje caddy_data i caddy_config. Statyczny adres Caddy jest zarazem jedynym zaufanym adresem proxy Keycloak. Alias publicznej domeny obsługuje wewnętrzny prywatny listener.
+
+## Incydent IPAM (11 grudnia)
+
+Po restarcie VM Keycloak otrzymał statyczny adres przewidziany dla Caddy, gdy pula dynamiczna obejmowała cały subnet. Caddy zakończył się Exited (128), Address already in use. Doraźnie operator zatrzymał Keycloak, uruchomił Caddy i ponownie Keycloak. Nie była to awaria certyfikatu lub portu hosta. CI #187 (2821d99) potwierdził drugi problem: pula dynamiczna nie należała do podsieci Remote Demo. Publikacja GHCR została pominięta.
+
+Zmiana proponowana w tym PR rozdziela statyczny adres proxy od puli dynamicznej we wszystkich trzech wariantach Compose, ujednolica szablony .env i dodaje walidator oraz test startu dynamicznych usług przed Caddy. Nie rozszerzamy zaufania Keycloak na całą podsieć. Migracja istniejącej sieci wymaga kontrolowanego down bez -v i ponownego up, z zachowaniem nazwanych wolumenów. Wynik CI poprawki i autostart po restarcie rzeczywistej VM wymagają potwierdzenia. [Procedura migracji](remote-demo.md#migracja-ipam).
 
 ## Kontrola dostępu i TLS
 
@@ -102,6 +125,14 @@ curl -sS -o /dev/null -w "%{http_code}\n" \
 ```
 
 Po aktualizacji sprawdź również discovery obu realmów, logowanie i wylogowanie oraz izolację sieci. Nie publikuj plików .env, sekretów ani pełnych eksportów konfiguracji.
+
+## Odbiór uzupełniający i CI
+
+Raport v1.3.1 potwierdza testy LAN/VPN → HR (22, 9443, ICMP) z 11 grudnia oraz doraźne odzyskanie po konflikcie IPAM. Nie potwierdza trwałego autostartu po migracji. Operator odczytał 11–12 grudnia tag a8e4c85; nie należy mylić tego stanu VM z nowszym kodem main. PR #54 dodał 11 scenariuszy portal-e2e (symulowany IAM) i osobny ręczny Remote QA. CI #182 zaliczył bramki PR #54; CI #187 nie opublikował obrazów. Po zatwierdzeniu poprawki należy ponownie wykonać Remote Smoke/Full, sprawdzić TLS, RBAC i restart VM. [Remote QA](../testing/remote-qa.md).
+
+## Kopie i odtwarzanie
+
+Operator potwierdził backupy i eksporty infrastruktury (v1.3.1). Kopia CHR powinna obejmować zaszyfrowany backup, eksport tekstowy oraz pełny backup VM z dodatkowym dyskiem SATA. Eksport RouterOS nie zawiera danych kontenerów, certyfikatów ani plików konfiguracji. Kopia HR obejmuje obie bazy, globalne role PostgreSQL, uploads, Caddy CA i konfigurację, sekrety i wersje obrazów. Wykonać w oknie bez zapisów, szyfrować i przechowywać poza hostem. Odtworzenie w izolowanym środowisku wymaga testów schematu, powiązań IAM, uprawnień plików, zaufania CA i blokad tras; nie uruchamiać sklonowanego tunelu ani identycznego IP równolegle. Test restore nie został udokumentowany.
 
 ## Utrzymanie i ograniczenia
 

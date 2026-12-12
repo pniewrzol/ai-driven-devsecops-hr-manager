@@ -23,6 +23,28 @@ bash scripts/deploy-remote-demo.sh
 compose() { docker compose -p hr-manager-remote-demo -f compose.remote-demo.yaml "$@"; }
 [[ $(compose exec -T db psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM accounts;') == 19 ]]
 [[ $(compose exec -T db psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;') == 96 ]]
+# Regression: release the static endpoint, then allocate dynamic endpoints first.
+# Disposable CI project only; volumes and CA must survive.
+sha256sum deploy/local-ca/root.crt > "$scratch/ca.sha256"
+compose down
+compose up -d --wait db identity-db keycloak app
+compose up -d caddy
+docker network inspect hr-manager-remote-demo_frontend | python3 -c '
+import ipaddress, json, sys
+n=json.load(sys.stdin)[0]
+p=n["IPAM"]["Config"][0]
+assert p["Subnet"]=="172.30.1.0/24" and p["IPRange"]=="172.30.1.128/25"
+ips={v["Name"]:ipaddress.ip_interface(v["IPv4Address"]).ip for v in n["Containers"].values()}
+assert ips["hr-manager-remote-demo-caddy-1"]==ipaddress.ip_address("172.30.1.2")
+for service in ("app","keycloak"):
+    assert ips["hr-manager-remote-demo-"+service+"-1"] in ipaddress.ip_network(p["IPRange"])
+'
+compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$scratch/restarted-root.crt"
+cmp deploy/local-ca/root.crt "$scratch/restarted-root.crt"
+sha256sum -c "$scratch/ca.sha256"
+[[ $(compose exec -T db psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM accounts;') == 19 ]]
+[[ $(compose exec -T db psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;') == 96 ]]
+echo 'IPAM regression: dynamic services started before static Caddy.'
 docker run -d --name hr-remote-ci-proxy --network host \
   -v "$PWD/deploy/Caddyfile.chr.example:/etc/caddy/Caddyfile:ro" \
   -v "$PWD/deploy/local-ca/root.crt:/etc/caddy/hr-origin-ca.crt:ro" \

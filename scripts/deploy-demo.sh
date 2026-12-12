@@ -50,6 +50,7 @@ PY
 compose() { docker compose "$@"; }
 log "Weryfikacja Compose GHCR"
 compose config --quiet
+compose config --format json | python3 scripts/validate_frontend_ipam.py || die "Niepoprawne IPAM frontend. Sprawdź .env."
 compose config --format json | python3 -c '
 import json,sys
 c=json.load(sys.stdin)

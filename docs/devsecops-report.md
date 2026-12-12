@@ -104,3 +104,7 @@ Pozostałe ograniczenia:
 Udało nam się przejść od podatnego prototypu do działającej lokalnej aplikacji z kontrolą dostępu, osobnym systemem logowania i automatycznymi testami bezpieczeństwa. Najwięcej nauczyliśmy się o weryfikowaniu odpowiedzi AI, zasadzie najmniejszych uprawnień oraz oddzielaniu testów od dowodów faktycznego wdrożenia.
 
 Aplikację możemy pokazać lokalnie i przez Remote Demo. Etap infrastrukturalny ma udokumentowany odbiór; pozostaje udokumentowanie pełnych testów zespołu oraz potwierdzenie wymogu chmury przez prowadzącego.
+
+### Uzupełnienie 12 grudnia 2026 r.
+
+PR #54: 11 scenariuszy Playwright z symulowanym IAM, regresja E08 i ręczne Remote QA. CI #182 PR przeszedł, ale nie jest dowodem odbioru VM. Dokumentacja infrastruktury v1.3.1 wskazuje konflikt IPAM podczas restartu 11 grudnia i doraźne odzyskanie. CI #187 na main odrzucił pulę poza podsiecią Remote Demo; GHCR pominięto. Poprawka IPAM, walidacja Compose i regresja startu w odwrotnej kolejności wymagają nowego zielonego CI oraz retestu VM. Backupy operatora potwierdzone w raporcie, restore nieudokumentowany. [Procedura migracji](deployment/remote-demo.md#migracja-ipam).
