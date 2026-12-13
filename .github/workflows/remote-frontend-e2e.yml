@@ -1,0 +1,158 @@
+name: Remote frontend Playwright E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Smoke (read only), Functional (FE01–FE14), Full (adds FE19, FE21 and employee creation)'
+        type: choice
+        options: [smoke, functional, full]
+        default: smoke
+        required: true
+      browser:
+        description: Browser coverage
+        type: choice
+        options: [chromium, firefox, both]
+        default: chromium
+      video:
+        description: Post-login video retention
+        type: choice
+        options: [failures, all, 'off']
+        default: failures
+      screenshots:
+        description: Post-login screenshot retention
+        type: choice
+        options: [failures, all]
+        default: failures
+      deployed_version:
+        description: 'Deployed image digest or commit SHA (not the test checkout SHA)'
+        type: string
+        required: true
+      confirm_writes:
+        description: 'For Functional or Full: fictional demo data, backup checked, lasting records accepted'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# All branches and modes share the same remote accounts and balances.
+concurrency:
+  group: remote-hr-demo-e2e
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  remote-e2e:
+    name: Remote portal and Keycloak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    env:
+      QA_SUITE: ${{ inputs.mode }}
+      QA_BROWSER: ${{ inputs.browser }}
+      QA_VIDEO: ${{ inputs.video }}
+      QA_SCREENSHOTS: ${{ inputs.screenshots }}
+      TZ: Europe/Warsaw
+    steps:
+      - name: Set temporary credentials path
+        run: echo "QA_CREDENTIALS_FILE=$RUNNER_TEMP/hr-qa-ui-credentials.json" >> "$GITHUB_ENV"
+      - name: Validate run scope
+        env:
+          CONFIRM_WRITES: ${{ inputs.confirm_writes }}
+          DEPLOYED_VERSION: ${{ inputs.deployed_version }}
+        run: |
+          if [[ "$QA_SUITE" != smoke && "$QA_SUITE" != functional && "$QA_SUITE" != full ]]; then
+            echo 'Unsupported mode' >&2
+            exit 1
+          fi
+          if [[ ! "$DEPLOYED_VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{6,199}$ ]]; then
+            echo 'Provide a deployment SHA or image digest, without spaces' >&2
+            exit 1
+          fi
+          if [[ "$QA_SUITE" != smoke ]]; then
+            if [[ "$CONFIRM_WRITES" != true ]]; then
+              echo 'Write mode requires acceptance of lasting demo records and backup check' >&2
+              exit 1
+            fi
+            echo 'QA_CONFIRM_WRITES=REMOTE_DEMO_ONLY' >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Install browser dependencies
+        run: |
+          npm ci
+          case "$QA_BROWSER" in
+            chromium|firefox) npx playwright install --with-deps "$QA_BROWSER" ;;
+            both) npx playwright install --with-deps chromium firefox ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$QA_SUITE" != smoke ]]; then
+            sudo apt-get install -y poppler-utils
+          fi
+      - name: Validate and materialize QA secret
+        env:
+          QA_CREDENTIALS_JSON: ${{ secrets.QA_CREDENTIALS_JSON }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const fail = () => { console.error('QA_CREDENTIALS_JSON is missing or invalid; expected the six-account QA JSON for this origin'); process.exit(1); };
+          let data;
+          try { data = JSON.parse(process.env.QA_CREDENTIALS_JSON); } catch { fail(); }
+          const roles = {'qa.admin':'ADMIN','qa.manager.a':'MANAGER','qa.manager.b':'MANAGER','qa.emp.1':'EMPLOYEE','qa.emp.2':'EMPLOYEE','qa.emp.3':'EMPLOYEE'};
+          if (data?.origin !== 'https://hr-manager.pn-it-services.eu' || !data.accounts) fail();
+          for (const [name, role] of Object.entries(roles)) {
+            const account = data.accounts[name];
+            if (!account || account.username !== name || account.email !== name+'@example.test' || account.role !== role || typeof account.password !== 'string' || !account.password.trim()) fail();
+          }
+          for (const name of Object.keys(roles)) {
+            const password = data.accounts[name].password;
+            const escaped = password.replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A');
+            console.log('::add-mask::'+escaped);
+          }
+          fs.writeFileSync(process.env.QA_CREDENTIALS_FILE, JSON.stringify(data), {mode:0o600, flag:'wx'});
+          JS
+      - name: Record run metadata
+        env:
+          DEPLOYED_VERSION: ${{ inputs.deployed_version }}
+        run: |
+          mkdir -p qa-results/remote-ui
+          node <<'JS'
+          const fs = require('node:fs');
+          const metadata = {
+            target: 'https://hr-manager.pn-it-services.eu/portal',
+            mode: process.env.QA_SUITE,
+            browsers: process.env.QA_BROWSER,
+            video: process.env.QA_VIDEO,
+            screenshots: process.env.QA_SCREENSHOTS,
+            deployedVersionReportedByOperator: process.env.DEPLOYED_VERSION,
+            testCommit: process.env.GITHUB_SHA,
+            runId: process.env.GITHUB_RUN_ID,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            startedAt: new Date().toISOString(),
+            node: process.version,
+            playwright: require('playwright/package.json').version
+          };
+          fs.writeFileSync('qa-results/remote-ui/metadata.json', JSON.stringify(metadata, null, 2)+'\n');
+          JS
+      - name: Run Playwright suite
+        run: npm run test:remote-ui
+      - name: Remove credential file
+        if: always()
+        run: rm -f -- "$QA_CREDENTIALS_FILE"
+      - name: Save acceptance report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: remote-frontend-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qa-results/remote-ui/
+            playwright-report/remote-ui/
+          retention-days: 7
+          if-no-files-found: warn
