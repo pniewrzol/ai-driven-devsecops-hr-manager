@@ -17,6 +17,8 @@ from ..leave_balances import usage
 from ..leave_calendar import polish_public_holidays, working_days, days_off
 from ..models import Account, Employee, ExtraDayOff, LeaveEntitlement
 
+from ..notifications import notify_employee
+
 router = APIRouter(prefix="/calendar", tags=["Kalendarz i limity"])
 
 
@@ -122,6 +124,8 @@ def set_entitlement(
         db.add(record)
     else:
         record.days = data.days
+    if data.days != current["limit_days"]:
+        notify_employee(db, employee_id, "limit_changed")
     db.commit()
     return usage(db, employee_id, year)
 

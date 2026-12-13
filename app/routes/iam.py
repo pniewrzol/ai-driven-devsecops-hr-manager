@@ -10,6 +10,7 @@ from ..config import IDENTITY_ISSUER
 from ..models import Account, AccountAudit
 from ..identity_errors import IdentityProviderUnavailable, InvalidIdentityToken
 from ..keycloak_security import operate
+from ..notifications import notify
 
 router = APIRouter(prefix="/iam", tags=["Account security"])
 
@@ -78,6 +79,8 @@ def mutate(db, actor, target_id, action, data, session_id=None):
         raise
     db.add(AccountAudit(actor_id=actor_id, target_type="account", target_id=account_id,
                         action="iam_" + action + "_success", changed_fields="identity_security"))
+    if action == "password_change":
+        notify(db, account_id, "password_change")
     db.commit()
     return {"ok": True}
 
