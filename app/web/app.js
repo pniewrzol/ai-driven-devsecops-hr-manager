@@ -106,12 +106,12 @@ function clearPortal(message=''){
  sessionGeneration++;
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
- $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();
+ $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();adminUI.reset?.();
  for(const id of ['leavePagination','approvalPagination','calendarGrid','calendarDayDetails','calendarBalance','dayOffList','calendarScope','entitlementEmployee'])$(id).replaceChildren();
  $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';
  $('profileForm').reset();$('profileSave').disabled=true;$('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
- for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm'])$(id).reset();
- for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog'])if($(id).open)$(id).close();
+ for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm','editAccountForm','editEmployeeForm'])$(id).reset();
+ for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog','editAccountDialog','editEmployeeDialog'])if($(id).open)$(id).close();
  for(const url of documentUrls)URL.revokeObjectURL(url);documentUrls.clear();
 }
 async function clearIdentityTokens(){
