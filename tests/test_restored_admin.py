@@ -40,18 +40,20 @@ def test_account_linking_requires_matching_keycloak_email(setup, login, monkeypa
 
 def test_final_history_is_scoped_to_manager_team(setup, login):
     client, ids = setup
-    login(client, "admin@example.test")
+    login(client, "alice@example.test")
     a = client.post("/leaves", json={
         "employee_id": ids["alice@example.test"],
         "leave_type": "OTHER",
         "start_date": "2027-03-01", "end_date": "2027-03-02",
     })
+    login(client, "celia@example.test")
     b = client.post("/leaves", json={
         "employee_id": ids["celia@example.test"],
         "leave_type": "OTHER",
         "start_date": "2027-04-01", "end_date": "2027-04-02",
     })
     assert a.status_code == b.status_code == 201
+    login(client, "admin@example.test")
     assert client.patch(f"/leaves/{a.json()['id']}/status", json={"status": "APPROVED"}).status_code == 403
     assert client.patch(f"/leaves/{b.json()['id']}/status", json={"status": "REJECTED"}).status_code == 403
     assert client.get("/leaves/search", params={"approval_only": "true"}).status_code == 403

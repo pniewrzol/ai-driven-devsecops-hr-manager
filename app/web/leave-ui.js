@@ -71,7 +71,10 @@ export function createLeaveUI(deps) {
    params.set('page_size','20');
    params.set('status','QUEUE');
    params.set('approval_only','true');
-   const result=await api('/leaves/search?'+params.toString());
+   const [result,queue]=await Promise.all([api('/leaves/search?'+params.toString()),api('/leaves/search?approval_only=true&status=QUEUE&page_size=1')]);
+   if(getAccount()?.role!=='MANAGER')return;
+   el('approvalCount').textContent=String(queue.total);
+   el('approvalCount').hidden=false;
    render('approvalRequests',result.items,true);
    addPager('approvalPagination',result,async next=>{
      approvalPage=next;

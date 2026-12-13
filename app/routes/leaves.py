@@ -16,10 +16,10 @@ router = APIRouter(prefix="/leaves", tags=["Leave requests"])
 
 @router.post("", response_model=LeaveOut, status_code=201)
 def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account = Depends(require_user)):
-    ensure_employee_access(db, account, data.employee_id)
-    # A manager may submit for self but not impersonate a subordinate.
-    if not is_admin(account) and account.employee_id != data.employee_id:
+    # Every role may submit only for its own linked employee.
+    if account.employee_id != data.employee_id:
         raise HTTPException(403, "Cannot submit requests on behalf of another employee")
+    ensure_employee_access(db, account, data.employee_id)
     if (data.end_date - data.start_date).days > 366:
         raise HTTPException(422, "Wniosek nie może obejmować więcej niż 367 dni kalendarzowych.")
     # Serialize every request type for this employee: remote work cannot race

@@ -108,7 +108,7 @@ function clearPortal(message=''){
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
  $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();adminUI.reset?.();
  for(const id of ['leavePagination','approvalPagination','calendarGrid','calendarDayDetails','calendarBalance','dayOffList','calendarScope','entitlementEmployee'])$(id).replaceChildren();
- $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';
+ $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';$('approvalCount').textContent='';$('approvalCount').hidden=true;$('approvalHistory').replaceChildren();$('approvalHistoryPagination').replaceChildren();
  $('profileForm').reset();$('profileSave').disabled=true;$('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
  for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm','editAccountForm','editEmployeeForm'])$(id).reset();
  for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog','editAccountDialog','editEmployeeDialog'])if($(id).open)$(id).close();
@@ -202,6 +202,7 @@ if(typeof document.addEventListener==='function')document.addEventListener('keyd
 });
 function section(id){
  if(id==='approvals'&&account?.role!=='MANAGER')return;
+ if(id==='new'&&!account?.employee_id)return;
  document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));
  document.querySelectorAll('.nav').forEach(n=>{
    const active=n.dataset.section===id;
@@ -277,7 +278,7 @@ async function refresh(){
   sel.disabled=account.role==='EMPLOYEE';
   document.querySelectorAll('.team-only').forEach(x=>x.hidden=account.role==='EMPLOYEE');
   leaveUI.setScope();
-  const canSubmit=account.role==='ADMIN'||Number(currentEmployee)===account.employee_id;
+  const canSubmit=Boolean(account.employee_id);
   $('leaveForm').querySelector('button[type=submit]').disabled=!canSubmit;
   const scope=currentEmployee?'&employee_id='+encodeURIComponent(currentEmployee):'';
   const recent=await api('/leaves/search?page=1&page_size=5&sort_by=id&direction=desc'+scope);
@@ -338,8 +339,8 @@ $('leaveForm').addEventListener('submit',async e=>{
  const generation=sessionGeneration,form=e.target;
  const payload=Object.fromEntries(new FormData(form));delete payload.newSickPdfFile;
  const files=Array.from($('newSickPdfFile').files);
- payload.employee_id=Number(currentEmployee);payload.reason=payload.reason||null;
- if(!currentEmployee){notice('Brak przypisanego pracownika.',true);return;}
+ payload.employee_id=account?.employee_id;payload.reason=payload.reason||null;
+ if(!payload.employee_id){notice('Brak przypisanego pracownika.',true);return;}
  if(files.some(f=>f.size>5*1024*1024)){notice('Jeden z PDF-ów przekracza 5 MiB.',true);return;}
  try{
   const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -388,7 +389,7 @@ $('profilePassword').addEventListener('click',async()=>{
   window.location.assign(url.href);
  }catch(error){notice(error.message,true);}
 });
-async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';$('teamNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';document.querySelectorAll('[data-section="new"],[data-goto="new"]').forEach(n=>n.hidden=!data.employee_id);$('teamNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');

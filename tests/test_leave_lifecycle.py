@@ -39,3 +39,18 @@ def test_cancel_lifecycle_balance_and_rbac(setup, login):
     assert len(c.get(f"/leaves/{lid}/history").json()) == 5
     login(c, "celia@example.test")
     assert c.get(f"/leaves/{lid}/history").status_code == 404
+
+
+def test_admin_and_manager_cannot_submit_for_other_employee(setup, login):
+    c, ids = setup
+    payload = {"employee_id":ids["alice@example.test"],"leave_type":"OTHER",
+               "start_date":"2030-07-01","end_date":"2030-07-01"}
+    for email in ("admin@example.test","marta@example.test"):
+        login(c,email)
+        assert c.post("/leaves",json=payload).status_code == 403
+    login(c,"alice@example.test")
+    assert c.post("/leaves",json=payload).status_code == 201
+    login(c,"marta@example.test")
+    assert c.get("/leaves/search",params={"approval_only":"true","status":"QUEUE","page_size":1}).json()["total"] == 1
+    login(c,"admin@example.test")
+    assert c.get("/leaves/search",params={"approval_only":"true","status":"QUEUE"}).status_code == 403
