@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from .config import UPLOAD_DIR
-from .routes import employees, leaves, attachments, auth, management, calendar, team, documents, hr, iam
+from .routes import employees, leaves, attachments, auth, management, calendar, team, documents, hr, iam, notifications
 
 
 @asynccontextmanager
@@ -30,12 +30,13 @@ app.include_router(documents.router)
 app.include_router(attachments.router)
 app.include_router(hr.router)
 app.include_router(iam.router)
+app.include_router(notifications.router)
 
 
 @app.middleware("http")
 async def prevent_sensitive_caching(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/auth/", "/employees", "/leaves", "/attachments", "/management", "/calendar", "/team", "/hr", "/iam")):
+    if request.url.path.startswith(("/auth/", "/employees", "/leaves", "/attachments", "/management", "/calendar", "/team", "/hr", "/iam", "/notifications")):
         response.headers["Cache-Control"] = "private, no-store"
     return response
 

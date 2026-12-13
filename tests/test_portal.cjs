@@ -61,6 +61,8 @@ function portal(settings = {}) {
     location: {origin: 'https://hr.example.test', assign(url) { if (flags.failNavigation) throw Error('navigation failed'); navigations.push(url); }},
     open() { const popup = {location: {replace(url) { popup.url = url; }}, close() { popup.closed = true; }}; popups.push(popup); return popup; },
     setTimeout(fn) { timers.push(fn); },
+    setInterval(fn) { this.notificationPoll=fn; return 1; },
+    clearInterval() { this.notificationPoll=null; },
     matchMedia() { return {matches: false, addEventListener() {}}; },
     localStorage: {getItem() {return null;}, setItem() {}},
     confirm() {return true;},

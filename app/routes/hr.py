@@ -16,6 +16,7 @@ from ..models import Account, Employee, LeaveRequest, AccountAudit, LeaveEntitle
 from ..leave_calendar import days_off
 from ..leave_balances import usage
 from .management import EmployeeEdit
+from ..notifications import notify_employee
 
 router = APIRouter(prefix="/hr", tags=["HR reporting"])
 
@@ -159,6 +160,7 @@ def edit_staff_and_limit(employee_id: int, year: int, data: StaffEdit,
         else:
             record.days = data.days
         changed.append(f"limit_days_{year}")
+        notify_employee(db, employee_id, "limit_changed")
     if changed:
         db.add(AccountAudit(actor_id=actor.id, target_type="employee", target_id=employee_id,
                             action="hr_staff_and_limit_edit", changed_fields=",".join(sorted(changed))))

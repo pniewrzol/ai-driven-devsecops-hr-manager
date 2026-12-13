@@ -11,6 +11,7 @@ from ..identity_errors import IdentityProviderUnavailable, InvalidIdentityToken
 from ..keycloak_admin import lookup_identity
 from ..models import Account, Employee, AccountAudit
 from .auth import ProfileUpdate
+from ..notifications import notify, notify_employee
 from typing import Literal
 from sqlalchemy import func
 
@@ -147,6 +148,7 @@ def assign_manager(employee_id: int, data: AssignmentIn, db: Session = Depends(g
     if employee.manager_account_id != data.manager_account_id:
         employee.manager_account_id=data.manager_account_id
         _audit(db, actor, "employee", employee.id, "manager_assignment", ["manager_account_id"])
+        notify_employee(db, employee.id, "manager_changed")
     db.commit()
     return {"employee_id":employee.id,"manager_account_id":employee.manager_account_id}
 
@@ -224,6 +226,8 @@ def edit_account(account_id: int, data: AccountEdit, db: Session = Depends(get_d
             setattr(account, key, value)
             changed.append(key)
     _audit(db, actor, "account", account.id, "account_edit", changed)
+    if "role" in changed:
+        notify(db, account.id, "role_changed")
     db.commit()
     db.refresh(account)
     return {**_account_response(account), "is_active": account.is_active}
