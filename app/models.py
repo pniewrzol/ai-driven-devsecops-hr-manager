@@ -62,6 +62,8 @@ class Account(Base):
     role: Mapped[str] = mapped_column(String(20), default="EMPLOYEE", nullable=False)
     employee_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"), nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class ExtraDayOff(Base):

@@ -108,7 +108,7 @@ function clearPortal(message=''){
  $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();
  for(const id of ['leavePagination','approvalPagination','calendarGrid','calendarDayDetails','calendarBalance','dayOffList','calendarScope','entitlementEmployee'])$(id).replaceChildren();
  $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';
- $('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
+ $('profileForm').reset();$('profileSave').disabled=true;$('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
  for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm'])$(id).reset();
  for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog'])if($(id).open)$(id).close();
  for(const url of documentUrls)URL.revokeObjectURL(url);documentUrls.clear();
@@ -188,7 +188,7 @@ function section(id){
    else n.removeAttribute('aria-current');
  });
  setMobileNav(false);
- $('feedback').hidden=true;if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
+ $('feedback').hidden=true;if(id==='profileView')loadProfile().catch(e=>notice(e.message,true));if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.section)));
 document.querySelectorAll('[data-goto]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.goto)));
 const dateText=v=>new Date(`${v}T12:00:00`).toLocaleDateString('pl-PL');
@@ -312,6 +312,36 @@ $('leaveForm').addEventListener('submit',async e=>{
  }catch(err){if(generation===sessionGeneration)notice(err.message,true);}
 });
 $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const files=Array.from($('uploadFile').files);if(!files.length){notice('Wybierz PDF.',true);return;}try{const r=await uploadMany(latestLeaveId,files);if(!account)return;e.target.reset();await refresh();notice(r.errors.length?'Dodano '+r.count+' PDF. Błędy: '+r.errors.join('; '):'Zapisano '+r.count+' PDF.',r.errors.length>0);}catch(err){if(account)notice(err.message,true);}});
+async function loadProfile(){
+ const generation=sessionGeneration;
+ $('profileSave').disabled=true;
+ const p=await api('/auth/profile');
+ if(generation!==sessionGeneration||!account)return;
+ $('profileName').value=[p.first_name,p.last_name].filter(Boolean).join(' ');
+ $('profileLogin').value=p.email;
+ $('profilePhone').value=p.contact_phone||'';
+ $('profileEmail').value=p.contact_email||'';
+ $('profileSave').disabled=false;
+}
+$('profileForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!account||$('profileSave').disabled)return;
+ $('profileSave').disabled=true;
+ const generation=sessionGeneration;
+ try{
+  await api('/auth/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({contact_phone:$('profilePhone').value||null,contact_email:$('profileEmail').value||null})});
+  await loadProfile();notice('Zapisano dane kontaktowe.');
+ }catch(error){if(generation===sessionGeneration&&account){$('profileSave').disabled=false;notice(error.message,true);}}
+});
+$('profilePassword').addEventListener('click',async()=>{
+ if(!account||!identityAuth)return;
+ const generation=sessionGeneration,redirectUri=window.location.origin+'/portal';
+ try{
+  const url=new URL(await identityAuth.createLoginUrl({redirectUri,action:'UPDATE_PASSWORD',maxAge:0}));
+  if(generation!==sessionGeneration||!account)return;
+  if(url.origin!==window.location.origin||url.username||url.password||url.hash||url.origin+url.pathname!==issuer+'/protocol/openid-connect/auth'||url.searchParams.getAll('redirect_uri').length!==1||url.searchParams.get('redirect_uri')!==redirectUri||url.searchParams.get('client_id')!==clientId||url.searchParams.get('response_type')!=='code'||url.searchParams.get('code_challenge_method')!=='S256'||!url.searchParams.get('code_challenge')||!url.searchParams.get('state')||url.searchParams.get('kc_action')!=='UPDATE_PASSWORD'||url.searchParams.get('max_age')!=='0'||['id_token_hint','access_token','refresh_token','id_token'].some(key=>url.searchParams.has(key)))throw Error('Nieprawidłowy adres zmiany hasła.');
+  window.location.assign(url.href);
+ }catch(error){notice(error.message,true);}
+});
 async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('teamNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});

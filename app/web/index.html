@@ -45,6 +45,7 @@
         <div class="navtitle nav-group">ZESPÓŁ I USTAWIENIA</div>
         <button type="button" class="nav" data-section="approvals" id="approvalNav" hidden><svg aria-hidden="true"><use href="#ico-check"></use></svg><span>Do zatwierdzenia</span></button>
         <button type="button" class="nav" data-section="teamView" id="teamNav" hidden><svg aria-hidden="true"><use href="#ico-users"></use></svg><span>Dostępność zespołu</span></button>
+        <button type="button" class="nav" data-section="profileView"><svg aria-hidden="true"><use href="#ico-settings"></use></svg><span>Mój profil</span></button>
         <button type="button" class="nav" data-section="administration" id="adminNav" hidden><svg aria-hidden="true"><use href="#ico-settings"></use></svg><span>Administracja</span></button>
       </nav>
       <div class="sidefoot"><span class="demo-dot" aria-hidden="true"></span> Środowisko testowe<small>Nie używaj rzeczywistych danych osobowych</small></div>
@@ -93,6 +94,7 @@
           <div class="panel admin-spaced"><h2>Konta HR powiązane z Keycloak</h2><div id="adminAccounts"></div></div>
           <div class="panel admin-spaced"><h2>Wnioski organizacji</h2><p>Pełna ewidencja, filtrowanie i paginacja znajdują się w sekcji „Moje wnioski” administratora.</p><button type="button" class="secondary" data-goto="requests">Przejdź do ewidencji</button></div>
         </section>
+        <section id="profileView" class="section"><div class="headline"><div><div class="eyebrow">Konto</div><h1>Mój profil</h1><p>Dane kontaktowe i bezpieczeństwo konta.</p></div></div><div class="panel formpanel"><form id="profileForm"><div class="formgrid"><label>Imię i nazwisko<input id="profileName" readonly></label><label>Adres logowania<input id="profileLogin" readonly></label><label>Telefon kontaktowy<input id="profilePhone" type="tel" maxlength="32"></label><label>Kontaktowy e-mail<input id="profileEmail" type="email" maxlength="255"></label></div><div class="formactions"><button id="profileSave" class="primary" type="submit" disabled>Zapisz dane kontaktowe</button></div></form></div><div class="panel admin-spaced"><h2>Bezpieczeństwo</h2><p>Hasło zmienisz bezpośrednio w Keycloak. Portal nie otrzymuje Twojego hasła.</p><button id="profilePassword" type="button" class="secondary">Zmień hasło</button></div></section>
         <section id="calendarView" class="section">
           <div class="headline"><div><div class="eyebrow">Kalendarz</div><h1>Kalendarz nieobecności</h1><p>Święta, wnioski i praca zdalna — domyślny grafik pon.–pt.</p></div></div>
           <div class="panel">
