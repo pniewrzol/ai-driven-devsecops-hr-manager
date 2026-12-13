@@ -353,3 +353,5 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
 @media(max-width:560px){.topbar,:root[data-theme="dark"] .topbar{align-items:flex-start}.topbar-left{width:100%;justify-content:flex-start}.topright{justify-content:flex-start}.formpanel .formactions .primary{width:100%}}
 
 .approval-count{margin-inline-start:auto;min-width:1.5rem;padding:2px 6px;border-radius:12px;background:#d97706;color:#fff;text-align:center;font-size:.75rem;font-weight:650}.approval-count[hidden]{display:none}
+
+.notification-trigger{white-space:nowrap}.notification-trigger span{background:var(--ui-accent);color:var(--ui-surface);border-radius:1rem;padding:.1rem .4rem}.notification-row{padding:.75rem 0;border-bottom:1px solid var(--ui-border);display:grid;gap:.5rem}.notification-row p{margin:0}.notification-row button{justify-self:start}#notificationItems{max-height:50vh;overflow:auto}
