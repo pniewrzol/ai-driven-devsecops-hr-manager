@@ -31,7 +31,7 @@ test('FE02 reload, logout, Back and anonymous enforcement', { tag: '@smoke' }, a
   await expect(page.locator('#accountBadge')).toHaveText('qa.emp.1@example.test (EMPLOYEE)');
   await employee.api('/management/accounts', 'GET', 403);
   const logout = await actionResponse(page, '/identity/realms/hr/protocol/openid-connect/logout', 'POST',
-    () => page.locator('#logoutButton').click());
+    async () => { await page.locator('.account-menu summary').click(); await page.locator('#logoutButton').click(); });
   expect(logout.status()).toBeLessThan(400);
   await page.waitForURL(origin + '/portal');
   await expect(page.locator('#loginSubmit')).toBeEnabled();
@@ -67,6 +67,7 @@ test('FE12 filtering, sorting, page sizes, pagination and reset', { tag: '@smoke
   const people = await s.api('/employees') as Employee[];
   await navigate(s.page, 'requests');
   const form = s.page.locator('#leaveSearchForm');
+  await form.locator('.filter-disclosure summary').click();
   const ids = s.page.locator('#allRequests tbody tr td:first-child');
   const caption = s.page.locator('#leavePagination span');
   const checkPage = async (rows: Leave[], page: number, size: number) => {

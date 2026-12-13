@@ -132,7 +132,7 @@ async function main() {
   stage = 'authenticated portal and API';
   await page.locator('#appShell').waitFor({ state: 'visible', timeout: 60000 });
   await page.waitForFunction(() => document.querySelector('#employeeSelect').options.length > 0);
-  assert.match(await page.locator('#accountBadge').innerText(), /browser@example\.test \(EMPLOYEE\)/);
+  assert.match(await page.locator('#accountBadge').textContent(), /browser@example\.test \(EMPLOYEE\)/);
   const me = responses.find(response => new URL(response.url()).pathname === '/auth/me' && response.status() === 200);
   assert(me && me.status() === 200 && /^Bearer /.test(me.request().headers().authorization || ''), 'Authenticated /auth/me failed');
   const unauth = await page.evaluate(async () => (await fetch('/auth/me')).status);
@@ -163,7 +163,7 @@ async function main() {
   await page.locator('#appShell').waitFor({ state: 'visible', timeout: 45000 });
   await page.waitForFunction(() => document.querySelector('#employeeSelect').options.length > 0);
   assert.equal(await page.locator('#loginScreen').isVisible(), false, 'Reload must not show a new login action');
-  assert.match(await page.locator('#accountBadge').innerText(), /browser@example\.test \(EMPLOYEE\)/);
+  assert.match(await page.locator('#accountBadge').textContent(), /browser@example\.test \(EMPLOYEE\)/);
   const meAfterReload = responses.filter(response => new URL(response.url()).pathname === '/auth/me').at(-1);
   assert(meAfterReload && meAfterReload.status() === 200, 'Reload must restore the authenticated HR account');
   assert(/^Bearer /.test(meAfterReload.request().headers().authorization || ''), 'Reloaded API request needs a bearer token');
@@ -241,6 +241,7 @@ async function main() {
     new URL(request.url()).pathname.endsWith('/protocol/openid-connect/logout')
     && request.method() === 'POST'
   );
+  await page.locator('.account-menu summary').click();
   await page.locator('#logoutButton').click();
   const logoutRequest = await logoutPost;
   const logoutBody = new URLSearchParams(logoutRequest.postData() || '');
@@ -289,6 +290,53 @@ async function main() {
     await replayContext.close();
   }
 
+  for (const [username, role] of [['browser-manager', 'MANAGER'], ['browser-admin', 'ADMIN']]) {
+    stage = role + ' login and MFA enrollment';
+    const roleContext = await browser.newContext();
+    try {
+      const rolePage = await roleContext.newPage();
+      await rolePage.goto(`${origin}/portal`);
+      await rolePage.locator('#loginSubmit').waitFor({state:'visible'});
+      await rolePage.waitForFunction(() => !document.querySelector('#loginSubmit').disabled);
+      await rolePage.locator('#loginSubmit').click();
+      await rolePage.locator('#username').fill(username);
+      await rolePage.locator('#password').fill(password);
+      await rolePage.locator('#kc-login').click();
+      await rolePage.locator('#mode-manual').click();
+      const secret = await rolePage.locator('#kc-totp-secret-key').textContent();
+      await rolePage.locator('#userLabel').fill('Role test authenticator');
+      await rolePage.locator('#totp').fill(totp(secret));
+      await rolePage.locator('#saveTOTPBtn').click();
+      await rolePage.locator('#appShell').waitFor({state:'visible', timeout:60000});
+      assert.match(await rolePage.locator('#accountBadge').textContent(), new RegExp(role));
+      assert.equal(await rolePage.locator('#approvalNav').isVisible(), true);
+      assert.equal(await rolePage.locator('#teamNav').isVisible(), true);
+      assert.equal(await rolePage.locator('#adminNav').isVisible(), role === 'ADMIN');
+      await rolePage.locator('[data-section=teamView]').click();
+      await rolePage.locator('#teamAvailability').waitFor({state:'visible'});
+      await rolePage.locator('[data-section=approvals]').click();
+      await rolePage.locator('#approvalRequests').waitFor({state:'visible'});
+      if (role === 'MANAGER') {
+        stage = 'manager approval';
+        const approval = rolePage.locator('#approvalRequests').getByRole('button', {name:'Zatwierdź'}).first();
+        await approval.waitFor({state:'visible'});
+        const decision = rolePage.waitForResponse(response => /\/leaves\/\d+\/status$/.test(new URL(response.url()).pathname) && response.request().method()==='PATCH');
+        await approval.click();
+        assert.equal((await decision).status(),200);
+      } else {
+        stage = 'administrator management';
+        await rolePage.locator('[data-section=administration]').click();
+        await rolePage.locator('#adminAccounts').waitFor({state:'visible'});
+        assert.match(await rolePage.locator('#adminEmployees').textContent(), /Browser/);
+      }
+      stage = role + ' logout';
+      await rolePage.locator('.account-menu summary').click();
+      await rolePage.locator('#logoutButton').click();
+      await rolePage.locator('#loginSubmit').waitFor({state:'visible',timeout:30000});
+      console.log(role + ' passed real Keycloak MFA enrollment, role navigation, workflow, and logout.');
+    } finally { await roleContext.close(); }
+  }
+
   stage = 'request security checks';
   let credentialSubmission = false;
   const tokenPayloads = await Promise.all(tokenResults);
@@ -320,6 +368,7 @@ async function main() {
 
 main().catch(async error => {
   console.error(`Browser smoke failed during ${stage}: ${error.name}`);
+  if (error instanceof assert.AssertionError) console.error(error.message);
   if (page && !process.env.BROWSER_CA_PROBE) {
     for (const response of responses) {
       const path = new URL(response.url()).pathname;

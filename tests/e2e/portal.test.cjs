@@ -87,6 +87,7 @@ test('E01: ekran logowania i odmowa API bez tokenu', async () => withPage(null, 
   assert.equal((await page.request.get(base + '/auth/me')).status(), 401);
 }));
 test('E02: dostępne sekcje pracownika i kalendarz', async () => withPage('employee', async page => {
+  await page.locator('.account-menu summary').click();
   assert.match(await page.locator('#accountBadge').innerText(), /employee@example.test \(EMPLOYEE\)/);
   assert.equal(await page.locator('#approvalNav').isVisible(), false);
   assert.equal(await page.locator('#adminNav').isVisible(), false);
