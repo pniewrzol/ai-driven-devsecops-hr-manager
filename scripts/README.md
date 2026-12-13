@@ -9,7 +9,7 @@ Skrypty z tego katalogu obsługują lokalne środowisko i warianty GHCR HR Leave
 | `deploy-remote-demo.sh` | Pierwsza instalacja Remote Demo GHCR; nie jest ogólnym aktualizatorem |
 | `ci-remote-demo.sh` | Izolowany test wdrożenia zdalnego w CI |
 | `create-local-secrets.sh` | Utworzenie brakujących lokalnych sekretów |
-| `configure-keycloak-client.sh` | Konfiguracja klienta API Keycloak |
+| `configure-keycloak-client.sh` | Konfiguracja klienta API i MFA w Keycloak. Aktualizację istniejącego realmu opisuje [instrukcja administracji](../docs/operations/keycloak-hr-administration.md#aktualizacja-istniejącego-realmu-do-mfa). |
 | `provision_demo.py` | Fikcyjne konta i dane **wyłącznie w nowym, odizolowanym środowisku** |
 | `seed_hr_postgres_demo.py`, `demo_people.py`, `demo_sick_pdf.py` | Pomocnicze składniki generatora |
 | `ci-smoke.sh`, `ci-smoke.compose.yaml` | Izolowany test kontenerowy GitHub Actions |

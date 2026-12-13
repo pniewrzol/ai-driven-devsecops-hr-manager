@@ -30,7 +30,7 @@ class Provider:
         self.responses = {}
         now = int(datetime.now(timezone.utc).timestamp())
         self.claims = {"iss": ISSUER, "aud": "hr-api", "sub": "uid:alice@example.test",
-                       "exp": now + 300, "nbf": now - 1, "typ": "Bearer"}
+                       "exp": now + 300, "nbf": now - 1, "typ": "Bearer", "azp": "hr-portal", "acr": "2"}
 
     def token(self, changes=None, key=None, kid=None):
         claims = {**self.claims, **(changes or {})}
@@ -234,6 +234,22 @@ def test_missing_secret_fails_closed(provider, monkeypatch):
     with pytest.raises(auth.IdentityProviderUnavailable):
         auth.verify_identity_token(provider.token())
     assert not any(str(request.url) == INTROSPECTION for request in provider.requests)
+
+
+@pytest.mark.parametrize("changes", [
+    {"acr": None}, {"acr": "1"}, {"acr": 2}, {"acr": ["2"]},
+    {"azp": None}, {"azp": "hr-api"}, {"azp": ["hr-portal"]},
+])
+def test_api_requires_mfa_from_portal(provider, setup, changes):
+    client, _ = setup
+    client.app.dependency_overrides.pop(auth.get_identity_claims)
+    client.headers["Authorization"] = f"Bearer {provider.token(changes)}"
+    for path in ("/auth/me", "/employees"):
+        response = client.get(path)
+        assert response.status_code == 401
+        assert response.json()["detail"] == "MFA authentication required"
+    assert client.get("/health").status_code == 200
+    assert client.get("/auth/config").status_code == 200
 
 
 def test_http_statuses_and_account_linking(provider, setup):

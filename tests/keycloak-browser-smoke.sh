@@ -43,22 +43,28 @@ stage='deployment image builds'
 stage='Caddy and isolated CA'
 "${compose[@]}" up -d --no-deps caddy
 for attempt in {1..60}; do
-  if "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$HR_LOCAL_CA_CERT_FILE" >/dev/null 2>&1; then break; fi
+  if "${compose[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$HR_LOCAL_CA_CERT_FILE" 2>/dev/null && [[ -s "$HR_LOCAL_CA_CERT_FILE" ]]; then break; fi
   sleep 1
 done
-test -s "$HR_LOCAL_CA_CERT_FILE"
+if [[ ! -s "$HR_LOCAL_CA_CERT_FILE" ]]; then
+  "${compose[@]}" logs --tail 20 caddy >&2
+  exit 1
+fi
 chmod 644 "$HR_LOCAL_CA_CERT_FILE"
 export HR_CADDY_IP=$(docker inspect -f "{{(index .NetworkSettings.Networks \"${project}_frontend\").IPAddress}}" "$("${compose[@]}" ps -q caddy)")
 test -n "$HR_CADDY_IP"
 
 stage='database startup'
-"${compose[@]}" up -d --wait db identity-db
+if ! "${compose[@]}" up -d --wait db identity-db; then
+  "${compose[@]}" logs --tail 20 db identity-db >&2
+  exit 1
+fi
 stage='owner migrations'
 "${compose[@]}" run --rm --no-deps -v "$HR_DB_OWNER_SECRET_FILE:/run/secrets/migration_password:ro" \
   -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password app alembic upgrade head
 stage='Keycloak provisioning'
 "${compose[@]}" up -d keycloak
-sh ./scripts/configure-keycloak-client.sh
+"${compose[@]}" exec -T keycloak /bin/sh -eu < deploy/keycloak/configure-api-client.sh
 "${compose[@]}" exec -T keycloak /bin/sh -eu -c '
   kcadm=/opt/keycloak/bin/kcadm.sh
   "$kcadm" update realms/hr -s accessTokenLifespan=45 >/dev/null 2>&1
@@ -66,6 +72,8 @@ sh ./scripts/configure-keycloak-client.sh
   password=$(tr -d "\r\n" < /run/secrets/browser_user_password)
   "$kcadm" set-password -r hr --username browser-fictional --new-password "$password" >/dev/null 2>&1
 '
+stage='existing-realm MFA migration'
+python3 tests/check_keycloak_migration.py
 subject=$("${compose[@]}" exec -T keycloak /opt/keycloak/bin/kcadm.sh get users -r hr -q username=browser-fictional -q exact=true --fields id | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 [[ "$subject" =~ ^[0-9a-fA-F-]{36}$ ]]
 "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U hr_owner -d hr -v subject="$subject" <<'SQL'

@@ -32,6 +32,7 @@ applyTheme();
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
+let requireFreshLogin = false;
 const documentUrls=new Set();
 const translations={
  'Invalid credentials':'Nieprawidłowy adres e-mail lub hasło.',
@@ -136,7 +137,27 @@ async function authorizedFetch(url,options={}){
  const headers=new Headers(options.headers||{});headers.set('Authorization',`Bearer ${identityAuth.token}`);
  const response=await fetch(target.href,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(generation!==sessionGeneration)throw Error('Session ended');
- if(!response.ok){let data={};try{data=await response.json();}catch{}if(generation!==sessionGeneration)throw Error('Session ended');const detail=Array.isArray(data.detail)?data.detail.map(x=>String(x.msg||'')).join('; '):data.detail;const message=translateError(typeof detail==='string'?detail:`Błąd HTTP ${response.status}`);if(response.status===401){await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');throw Error('Authentication expired');}if((response.status===403&&message==='No active HR account is linked to this identity')||(response.status===503&&message==='Identity verification is temporarily unavailable'))await signOutLocally(message);throw Error(message);}
+ if (!response.ok) {
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (generation !== sessionGeneration) throw Error('Session ended');
+  const detail = Array.isArray(data.detail) ? data.detail.map(x => String(x.msg || '')).join('; ') : data.detail;
+  if (response.status === 401) {
+   const mfaRequired = detail === 'MFA authentication required';
+   requireFreshLogin ||= mfaRequired;
+   const message = mfaRequired
+    ? 'Zaloguj się ponownie i podaj kod z aplikacji uwierzytelniającej.'
+    : 'Sesja wygasła. Zaloguj się ponownie.';
+   await signOutLocally(message);
+   throw Error(message);
+  }
+  const message = translateError(typeof detail === 'string' ? detail : `Błąd HTTP ${response.status}`);
+  if ((response.status === 403 && detail === 'No active HR account is linked to this identity')
+      || (response.status === 503 && detail === 'Identity verification is temporarily unavailable')) {
+   await signOutLocally(message);
+  }
+  throw Error(message);
+ }
  return response;
 }
 async function api(url,options={}){
@@ -344,7 +365,7 @@ $('loginForm').addEventListener('submit',async e=>{
   await identityReady;
   if(!identityAuth)throw Error('Nie można rozpocząć logowania.');
   const redirectUri=`${window.location.origin}/portal`,generation=sessionGeneration;
-  const url=new URL(await identityAuth.createLoginUrl({redirectUri}));
+  const url=new URL(await identityAuth.createLoginUrl({redirectUri, prompt: requireFreshLogin ? 'login' : undefined}));
   if(generation!==sessionGeneration)throw Error('Session ended');
   if(url.origin!==window.location.origin||url.username||url.password||url.hash||`${url.origin}${url.pathname}`!==`${issuer}/protocol/openid-connect/auth`||url.searchParams.getAll('redirect_uri').length!==1||url.searchParams.get('redirect_uri')!==redirectUri||url.searchParams.get('client_id')!==clientId||url.searchParams.get('response_type')!=='code'||url.searchParams.get('code_challenge_method')!=='S256'||!url.searchParams.get('code_challenge')||!url.searchParams.get('state')||['id_token_hint','access_token','refresh_token','id_token'].some(key=>url.searchParams.has(key)))throw Error('Nieprawidłowy adres logowania.');
   window.location.assign(url.href);

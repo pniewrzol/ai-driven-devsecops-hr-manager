@@ -1,4 +1,6 @@
 #!/bin/sh
 set -eu
 
-docker compose exec -T keycloak /bin/sh -eu < "$(dirname "$0")/../deploy/keycloak/configure-api-client.sh"
+deployment_dir="$(dirname "$0")/../deploy/keycloak"
+docker compose exec -T keycloak /bin/sh -eu < "$deployment_dir/configure-api-client.sh"
+python3 "$deployment_dir/configure-mfa.py" "$@" docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh
