@@ -67,8 +67,8 @@
         <section id="requests" class="section"><div class="headline"><div><div class="eyebrow">Ewidencja</div><h1>Wnioski</h1><p>Przeglądaj i filtruj zgłoszenia pracowników.</p></div><button class="primary" data-goto="new">+ Nowy wniosek</button></div>
           <div class="panel">
             <form id="leaveSearchForm" class="filter-form" aria-label="Filtrowanie wniosków">
-
               <label>Status<select name="status"><option value="">Wszystkie</option><option value="PENDING">Oczekujące</option><option value="APPROVED">Zaakceptowane</option><option value="REJECTED">Odrzucone</option><option value="CANCEL_REQUESTED">Prośby o cofnięcie</option><option value="CANCELLED">Anulowane</option></select></label>
+              <details class="filter-disclosure"><summary>Więcej filtrów <span id="filterCount"></span></summary><div class="filter-extra"><label class="team-only">Pracownik<input name="name" placeholder="Imię lub nazwisko"></label>
               <label>Rodzaj<select name="leave_type"><option value="">Wszystkie</option><option value="VACATION">Urlop wypoczynkowy</option><option value="SICK">Zwolnienie lekarskie</option><option value="REMOTE_WORK">Praca zdalna</option><option value="OTHER">Inne</option></select></label>
               <label>Od<input type="date" name="date_from"></label>
               <label>Do<input type="date" name="date_to"></label>
@@ -81,7 +81,6 @@
             <div id="leavePagination" class="pagination" aria-live="polite"></div>
           </div>
         </section>
-              <details class="filter-disclosure"><summary>Więcej filtrów <span id="filterCount"></span></summary><div class="filter-extra"><label class="team-only">Pracownik<input name="name" placeholder="Imię lub nazwisko"></label>
         <section id="approvals" class="section"><div class="headline"><div><div class="eyebrow">Zespół</div><h1>Do zatwierdzenia</h1><p>Wyłącznie pracownicy przypisani do Twojego zespołu.</p></div></div><div class="panel"><form id="approvalSearchForm" class="filter-form"><label>Pracownik<input name="name" placeholder="Imię lub nazwisko"></label><label>Od<input name="date_from" type="date"></label><label>Do<input name="date_to" type="date"></label><label>Sortuj<select name="sort_by"><option value="start_date">Daty rozpoczęcia</option><option value="employee">Nazwiska</option><option value="created_at">Daty złożenia</option></select></label><label>Kolejność<select name="direction"><option value="desc">Malejąco</option><option value="asc">Rosnąco</option></select></label><button class="secondary" type="submit">Filtruj</button><button class="secondary" type="reset">Wyczyść</button></form><div id="approvalRequests" class="scrollable-results"></div><div id="approvalPagination" class="pagination"></div><h2 class="history-heading">Historia rozpatrzonych wniosków</h2><p class="history-hint">Zatwierdzone i odrzucone wnioski zespołu; osobna paginacja.</p><div id="approvalHistory" class="scrollable-results"></div><div id="approvalHistoryPagination" class="pagination"></div></div></section>
         <section id="teamView" class="section">
           <div class="headline"><div><div class="eyebrow">Zespół</div><h1>Dostępność</h1><p>Na podstawie zatwierdzonych wniosków, bez śledzenia obecności.</p></div></div>
