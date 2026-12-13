@@ -201,6 +201,7 @@ if(typeof document.addEventListener==='function')document.addEventListener('keyd
  if(event.key==='Escape'&&$('appShell').classList.contains('nav-open'))setMobileNav(false);
 });
 function section(id){
+ if(id==='approvals'&&account?.role!=='MANAGER')return;
  document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));
  document.querySelectorAll('.nav').forEach(n=>{
    const active=n.dataset.section===id;
@@ -243,7 +244,7 @@ $('closeDetails').addEventListener('click',()=>$('detailDialog').close());
 function render(target,rows,approvals=false){const host=$(target);host.replaceChildren();if(!rows.length){host.append(empty(approvals?'Brak wniosków do zatwierdzenia.':'Brak wniosków.'));return;}
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
  for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):(account?.role==='EMPLOYEE'?`#${leave.id}`:`#${leave.id} · ${employeeName(leave.employee_id)}`));cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');const group=document.createElement('div');group.className='table-actions';actions.append(group);group.append(actionButton('Szczegóły',()=>detail(leave)));if(['VACATION','SICK','REMOTE_WORK'].includes(leave.leave_type))group.append(actionButton('Pobierz wniosek PDF',()=>openPdf(`/leaves/${leave.id}/document`)));
- if(approvals){if(leave.status==='PENDING'){group.append(actionButton('Zatwierdź',()=>decide(leave,'APPROVED')));group.append(actionButton('Odrzuć',()=>decide(leave,'REJECTED')));}}
+ if(approvals&&account?.role==='MANAGER'){if(leave.status==='PENDING'){group.append(actionButton('Zatwierdź',()=>decide(leave,'APPROVED')));group.append(actionButton('Odrzuć',()=>decide(leave,'REJECTED')));}}
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){group.append(actionButton('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Usuń PDF',async()=>{if(!window.confirm('Usunąć fikcyjny PDF '+a.original_filename+'?'))return;try{await api('/attachments/'+a.id,{method:'DELETE'});await refresh();notice('Usunięto PDF.');}catch(e){notice(e.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
@@ -284,7 +285,7 @@ async function refresh(){
   $('countApproved').textContent=approved.total;
   render('recentRequests',leaves);
   await leaveUI.loadLeavePage();
-  if(account.role!=='EMPLOYEE')await leaveUI.loadApprovalPage();
+  if(account.role==='MANAGER')await leaveUI.loadApprovalPage();
 }
 async function decide(leave,status){try{await api(`/leaves/${leave.id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});await refresh();notice(`Zmieniono status wniosku #${leave.id}.`);}catch(e){notice(e.message,true);}}
 $('employeeSelect').addEventListener('change',async e=>{currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
@@ -363,7 +364,7 @@ $('profilePassword').addEventListener('click',async()=>{
   window.location.assign(url.href);
  }catch(error){notice(error.message,true);}
 });
-async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role==='EMPLOYEE';$('teamNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';$('teamNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');

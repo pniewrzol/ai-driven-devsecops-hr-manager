@@ -52,9 +52,12 @@ def test_final_history_is_scoped_to_manager_team(setup, login):
         "start_date": "2027-04-01", "end_date": "2027-04-02",
     })
     assert a.status_code == b.status_code == 201
-    assert client.patch(f"/leaves/{a.json()['id']}/status", json={"status": "APPROVED"}).status_code == 200
-    assert client.patch(f"/leaves/{b.json()['id']}/status", json={"status": "REJECTED"}).status_code == 200
+    assert client.patch(f"/leaves/{a.json()['id']}/status", json={"status": "APPROVED"}).status_code == 403
+    assert client.patch(f"/leaves/{b.json()['id']}/status", json={"status": "REJECTED"}).status_code == 403
+    assert client.get("/leaves/search", params={"approval_only": "true"}).status_code == 403
     login(client, "marta@example.test")
+    assert client.patch(f"/leaves/{a.json()['id']}/status", json={"status": "APPROVED"}).status_code == 200
+    assert client.patch(f"/leaves/{b.json()['id']}/status", json={"status": "REJECTED"}).status_code == 404
     rows = client.get("/leaves/search", params={"status": "FINAL", "approval_only": "true"}).json()
     assert rows["total"] == 1
     assert rows["items"][0]["employee_id"] == ids["alice@example.test"]

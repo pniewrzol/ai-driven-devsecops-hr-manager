@@ -9,7 +9,7 @@ test('FE01 HTTPS login, role navigation and QA team assignments', { tag: '@smoke
     identities.set(alias, s);
     for (const [selector, visible] of [
       ['#adminNav', roles[alias] === 'ADMIN'],
-      ['#approvalNav', roles[alias] !== 'EMPLOYEE'],
+      ['#approvalNav', roles[alias] === 'MANAGER'],
       ['#teamNav', roles[alias] !== 'EMPLOYEE'],
     ] as const) {
       await expect(s.page.locator(selector)).toBeVisible({ visible });

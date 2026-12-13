@@ -65,7 +65,7 @@ export function createLeaveUI(deps) {
    });
  }
  async function loadApprovalPage(){
-   if(getAccount()?.role==='EMPLOYEE')return;
+   if(getAccount()?.role!=='MANAGER')return;
    const params=paramsFromForm('approvalSearchForm');
    params.set('page',String(approvalPage));
    params.set('page_size','20');
@@ -80,7 +80,7 @@ export function createLeaveUI(deps) {
    await loadApprovalHistoryPage();
  }
  async function loadApprovalHistoryPage(){
-   if(getAccount()?.role==='EMPLOYEE')return;
+   if(getAccount()?.role!=='MANAGER')return;
    const params=paramsFromForm('approvalSearchForm');
    params.set('page',String(historyPage));
    params.set('page_size','20');

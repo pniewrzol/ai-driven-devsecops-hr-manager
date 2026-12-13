@@ -34,7 +34,5 @@ def require_admin(account: Account) -> None:
 
 def require_manager_of(db: Session, account: Account, employee_id: int) -> None:
     employee = ensure_employee_access(db, account, employee_id)
-    if is_admin(account):
-        return
     if account.role != "MANAGER" or employee.manager_account_id != account.id or employee_id == account.employee_id:
         raise HTTPException(403, "Manager permission required")

@@ -87,10 +87,9 @@ def search_leaves(
         else:
             q = q.where(Employee.id == account.employee_id)
     if approval_only:
-        if account.role not in ("MANAGER", "ADMIN"):
-            raise HTTPException(403, "Tylko manager lub administrator może przeglądać kolejkę zatwierdzeń.")
-        if account.role == "MANAGER":
-            q = q.where(Employee.id != account.employee_id)
+        if account.role != "MANAGER":
+            raise HTTPException(403, "Tylko manager może przeglądać kolejkę zatwierdzeń.")
+        q = q.where(Employee.id != account.employee_id, Employee.manager_account_id == account.id)
     if status == "FINAL":
         q = q.where(LeaveRequest.status.in_(("APPROVED", "REJECTED")))
     elif status:
