@@ -171,7 +171,7 @@ from sqlalchemy import text
 from app.database import engine
 from app.keycloak_admin import lookup_identity
 with engine.connect() as conn:
-    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261127_04"
+    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261213_05"
     row = conn.execute(text("""SELECT a.identity_issuer, a.identity_uid, t.stored_filename
         FROM accounts a JOIN employees e ON e.id=a.employee_id
         JOIN leave_requests l ON l.employee_id=e.id JOIN attachments t ON t.leave_id=l.id
@@ -204,6 +204,7 @@ compose run --rm --no-deps -v "$scratch/owner:/run/secrets/migration_password:ro
   -e HR_DATABASE_USER=hr_owner -e HR_DATABASE_PASSWORD_FILE=/run/secrets/migration_password app alembic upgrade head
 compose up -d --no-deps keycloak
 compose exec -T keycloak /bin/sh -eu < deploy/keycloak/configure-api-client.sh
+python3 deploy/keycloak/configure-mfa.py "${docker_env[@]}" docker exec -i "$(compose ps -q keycloak)" /opt/keycloak/bin/kcadm.sh
 compose exec -T keycloak /opt/keycloak/bin/kcadm.sh create users -r hr -s username=ci-fictional -s enabled=true -s email=ci@example.test >/dev/null
 subject=$(compose exec -T identity-db psql -X -v ON_ERROR_STOP=1 -U keycloak -d keycloak -tAc "SELECT u.id FROM user_entity u JOIN realm r ON r.id=u.realm_id WHERE u.username='ci-fictional' AND r.name='hr'")
 subject_pattern='^[0-9a-fA-F-]{36}$'

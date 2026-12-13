@@ -52,6 +52,7 @@ services:
         node /test/test_keycloak_browser.cjs
     volumes:
       - ./tests/test_keycloak_browser.cjs:/test/test_keycloak_browser.cjs:ro
+      - ./tests/support/totp.cjs:/test/support/totp.cjs:ro
       - ${HR_LOCAL_CA_CERT_FILE}:/run/certs/local-root.crt:ro
     secrets:
       - browser_user_password

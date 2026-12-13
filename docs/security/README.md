@@ -1,6 +1,7 @@
 # Bezpieczeństwo — aktualne dokumenty
 
 - [Model zagrożeń STRIDE dla FastAPI, Keycloak, Caddy i PostgreSQL](keycloak-threat-model.md)
+- [Plan wdrożenia MFA w Keycloak](mfa-implementation-plan.md)
 - [Skanowanie obrazów Docker i ograniczenia wykrywania](image-scan-remediation.md)
 - [Checklista testów bezpieczeństwa dla zespołu](../testing/team-qa-checklist.md#e-bezpieczeństwo--security)
 - [Wyniki historyczne i dawne raporty SEC](../archive/README.md#starsze-materiały)

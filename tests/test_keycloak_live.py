@@ -7,6 +7,8 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 
 from app import auth
 
@@ -68,6 +70,12 @@ def test_live_keycloak_session_and_user_disable(monkeypatch, tmp_path):
 
             tokens = sign_in()
             assert auth.verify_identity_token(tokens["access_token"])["iss"] == issuer
+            monkeypatch.setattr(auth, "KEYCLOAK_BROWSER_CLIENT_ID", "test-browser")
+            with pytest.raises(HTTPException, match="MFA authentication required") as rejected:
+                auth.get_identity_claims(HTTPAuthorizationCredentials(
+                    scheme="Bearer", credentials=tokens["access_token"],
+                ))
+            assert rejected.value.status_code == 401
             logout = client.post(f"{issuer}/protocol/openid-connect/logout", data={
                 "client_id": "test-browser", "refresh_token": tokens["refresh_token"],
             })

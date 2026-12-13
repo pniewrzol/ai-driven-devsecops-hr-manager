@@ -234,9 +234,11 @@ test('API authentication rejection clears the session', async () => {
   const p = portal({authenticated: true});
   await login(p);
   p.flags.unauthorized = '/leaves';
-  await assert.rejects(p.hooks.api('/leaves'), /Authentication expired/);
+  await assert.rejects(p.hooks.api('/leaves'), /Sesja wygasła\. Zaloguj się ponownie\./);
   assert.equal(p.auth.token, undefined);
   assert.equal(p.auth.idToken, undefined);
+  assert.equal(p.auth.refreshToken, undefined);
+  assert.equal(p.elements.get('loginError').textContent, 'Sesja wygasła. Zaloguj się ponownie.');
   assert.equal(p.elements.get('appShell').hidden, true);
 });
 

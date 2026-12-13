@@ -58,6 +58,8 @@ Jeżeli w istniejącej bazie jest schemat o niezgodnej wersji, skrypt odmówi mi
 
 W repozytorium z działającym, już zainicjalizowanym demo:
 
+Przy pierwszej aktualizacji do wersji z MFA przygotuj istniejące konta i zastosuj [procedurę migracji do MFA](../operations/keycloak-hr-administration.md#aktualizacja-istniejącego-realmu-do-mfa).
+
 ```bash
 git pull --ff-only origin main
 bash scripts/deploy-demo.sh
