@@ -18,5 +18,6 @@ create_secret deploy/secrets/hr-db-app-password
 create_secret deploy/secrets/keycloak-db-password
 create_secret deploy/secrets/keycloak-bootstrap-admin-password
 create_secret deploy/secrets/keycloak-api-client-secret
+create_secret deploy/secrets/keycloak-iam-client-secret
 
 printf 'Created or verified local secret files with directory mode 700 and file mode 600.\n'

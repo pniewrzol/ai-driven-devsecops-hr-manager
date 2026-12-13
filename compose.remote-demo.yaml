@@ -64,6 +64,7 @@ services:
       - keycloak_db_password
       - keycloak_bootstrap_admin_password
       - keycloak_api_client_secret
+      - keycloak_iam_client_secret
     volumes:
       - ./deploy/keycloak-entrypoint.sh:/opt/keycloak/bin/local-entrypoint.sh:ro
       - ./deploy/keycloak/hr-realm.template.json:/opt/keycloak/data/import-template/hr-realm.template.json:ro
@@ -92,7 +93,8 @@ services:
       HR_IDENTITY_CA_CERT_FILE: /run/certs/local-root.crt
       HR_KEYCLOAK_API_CLIENT_ID: hr-api
       HR_KEYCLOAK_API_CLIENT_SECRET_FILE: /run/secrets/keycloak_api_client_secret
-    secrets: [db_app_password, keycloak_api_client_secret]
+      HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE: /run/secrets/keycloak_iam_client_secret
+    secrets: [db_app_password, keycloak_api_client_secret, keycloak_iam_client_secret]
     volumes:
       - uploads:/app/uploads
       - type: bind
@@ -155,3 +157,5 @@ secrets:
     file: ${HR_KEYCLOAK_ADMIN_SECRET_FILE:?Set HR_KEYCLOAK_ADMIN_SECRET_FILE}
   keycloak_api_client_secret:
     file: ${HR_KEYCLOAK_API_CLIENT_SECRET_FILE:-./deploy/secrets/keycloak-api-client-secret}
+  keycloak_iam_client_secret:
+    file: ${HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE:-./deploy/secrets/keycloak-iam-client-secret}

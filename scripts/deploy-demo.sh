@@ -63,7 +63,7 @@ sh ./scripts/create-local-secrets.sh
 # Keep secrets 0600 for the operator. FastAPI runs as UID 10001 and needs
 # explicit access to its bind-mounted files. Keycloak reads secrets only in
 # its root bootstrap entrypoint and immediately drops to UID 1000.
-setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret deploy/secrets/hr-db-owner-password
+setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret deploy/secrets/keycloak-iam-client-secret deploy/secrets/hr-db-owner-password
 log "Pobieranie czterech wersjonowanych obrazów GHCR"
 compose pull app db identity-db keycloak caddy || die "GHCR niedostępny, brak pakietów lub wymagane docker login ghcr.io."
 log "Lokalny certyfikat Caddy"
@@ -116,7 +116,7 @@ else
 fi
 version=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
   'SELECT version_num FROM alembic_version;' | tr -d '[:space:]') || die "Brak wersji Alembic."
-[[ "$version" == 20261213_07 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
+[[ "$version" == 20261213_08 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
 log "Keycloak"
 if ! compose up -d --wait keycloak; then
   printf '\n=== LOGI KEYCLOAK PO NIEUDANYM STARCIE ===\n' >&2

@@ -1,5 +1,5 @@
 // Administrator HR: zarządzanie pracownikami i powiązaniami Keycloak, bez haseł.
-export function createAdminUI({api, notice, employeeName, getEmployees, onChange}) {
+export function createAdminUI({api, notice, employeeName, getEmployees, onChange, openSecurity}) {
  const $=id=>document.getElementById(id);
  let accounts=[];
  const roles={ADMIN:'Administrator',MANAGER:'Manager',HR:'Kadry i płace',EMPLOYEE:'Pracownik'};
@@ -42,12 +42,13 @@ export function createAdminUI({api, notice, employeeName, getEmployees, onChange
      action(row,'Przypisz managera',()=>openManager(e));
      action(row,'Edytuj pracownika',()=>openEmployeeEdit(e));
    });
-   renderTable('adminAccounts',['ID','E-mail','Rola','Pracownik','Keycloak','Stan','Działania'],accounts,(row,a)=>{
+   renderTable('adminAccounts',['ID','E-mail','Rola','Pracownik','Keycloak','Stan','Działania','IAM'],accounts,(row,a)=>{
      field(row,a.id);field(row,a.email);field(row,roles[a.role]||a.role);
      field(row,a.employee_id?employeeName(a.employee_id):'—');
      field(row,a.identity_subject?'Powiązane':'Brak powiązania');
      field(row,a.is_active?'Aktywne':'Nieaktywne');
      action(row,'Edytuj konto',()=>openAccountEdit(a));
+     if(a.identity_subject)action(row,'Bezpieczeństwo',()=>openSecurity(a));else field(row,'—');
    });
    const linked=new Set(accounts.map(a=>a.employee_id).filter(Boolean));
    selectOptions($('accountEmployee'),staff.filter(e=>!linked.has(e.id)).map(e=>[e.id,e.first_name+' '+e.last_name+' — '+e.email]),'Wybierz pracownika');

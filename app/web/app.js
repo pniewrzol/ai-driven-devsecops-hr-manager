@@ -31,6 +31,8 @@ applyTheme();
 
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony',CANCELLED:'Anulowany',CANCEL_REQUESTED:'Prośba o cofnięcie'};
+let notificationTimer=null,notificationEpoch=0,notificationCursor=null,notificationThrough=null,notificationBusy=false;
+let iamTarget=null,iamRequest=0,iamBusy=false;
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
 let requireFreshLogin = false;
 const documentUrls=new Set();
@@ -104,6 +106,8 @@ function notice(s,error=false){if(!account)return;const el=$('feedback');el.hidd
 function clearPortal(message=''){
  $('authLoading').hidden=true;
  sessionGeneration++;
+ resetNotifications();
+ iamRequest++;iamTarget=null;$('iamSessions').replaceChildren();$('iamTarget').textContent='';$('iamStatus').textContent='';if($('iamDialog').open)$('iamDialog').close();
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
  $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();$('hrRows').replaceChildren();$('hrTotals').textContent='';$('hrEmployee').replaceChildren();$('hrManager').replaceChildren();$('hrForm').reset();$('hrEditForm').reset();adminUI.reset?.();
@@ -276,7 +280,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){group.append(actionButton('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Usuń PDF',async()=>{if(!window.confirm('Usunąć fikcyjny PDF '+a.original_filename+'?'))return;try{await api('/attachments/'+a.id,{method:'DELETE'});await refresh();notice('Usunięto PDF.');}catch(e){notice(e.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  Array.from(tr.children).forEach((td,index)=>td.setAttribute('data-label',(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje'])[index]));body.append(tr);}table.append(body);host.append(table);
 }
-const adminUI=createAdminUI({api,notice,employeeName,getEmployees:()=>employees,onChange:()=>refresh()});
+const adminUI=createAdminUI({api,notice,employeeName,getEmployees:()=>employees,onChange:()=>refresh(),openSecurity:openIAM});
 const teamUI=createTeamUI({api,notice});
 const leaveUI=createLeaveUI({
   api,notice,render,
@@ -505,7 +509,7 @@ $('hrEditForm').addEventListener('submit',async e=>{
   $('hrEditDialog').close();await loadHR();notice('Zapisano dane i limit.');
  }catch(err){notice(err.message,true);}
 });
-async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';$('hrNav').hidden=data.role!=='HR';document.querySelectorAll('[data-section="new"],[data-goto="new"]').forEach(n=>n.hidden=!data.employee_id);$('teamNav').hidden=!['ADMIN','MANAGER'].includes(data.role);$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';$('hrNav').hidden=data.role!=='HR';document.querySelectorAll('[data-section="new"],[data-goto="new"]').forEach(n=>n.hidden=!data.employee_id);$('teamNav').hidden=!['ADMIN','MANAGER'].includes(data.role);$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();startNotifications();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');
@@ -581,3 +585,122 @@ $('logoutButton').addEventListener('click',async()=>{
   $('loginError').textContent=message;
  }
 });
+
+
+function openIAM(target){
+ if(!account||!target||!(target.id===account.id||account.role==='ADMIN'))return;
+ iamTarget={id:target.id,email:target.email};$('iamTarget').textContent=target.email;
+ $('iamPassword').hidden=account.role!=='ADMIN'||target.id===account.id;
+ $('iamSessions').replaceChildren();$('iamStatus').textContent='';
+ if(!$('iamDialog').open)$('iamDialog').showModal();void loadIAM();
+}
+async function loadIAM(){
+ if(!iamTarget||!account)return;
+ const target=iamTarget.id,generation=sessionGeneration,request=++iamRequest;
+ $('iamSessions').replaceChildren();$('iamStatus').textContent='Ładowanie sesji…';
+ try{
+  const rows=await api('/iam/accounts/'+target+'/sessions');
+  if(generation!==sessionGeneration||request!==iamRequest||!$('iamDialog').open)return;
+  $('iamStatus').textContent=rows.length?'Aktywne sesje: '+rows.length:'Brak aktywnych sesji.';
+  for(const session of rows){
+   const line=document.createElement('p');
+   const format=value=>typeof value==='number'?new Date(value).toLocaleString('pl-PL'):'—';
+   line.textContent='Rozpoczęcie: '+format(session.start)+' · Ostatnia aktywność: '+format(session.last_access)+' ';
+   const end=document.createElement('button');end.type='button';end.className='secondary';end.textContent='Zakończ sesję';
+   end.addEventListener('click',()=>iamAction('end-session',session.id));line.append(end);$('iamSessions').append(line);
+  }
+ }catch(error){if(generation===sessionGeneration&&request===iamRequest)$('iamStatus').textContent=error.message;}
+}
+async function iamAction(action,sessionId){
+ if(!account||!iamTarget||iamBusy)return;
+ const target=iamTarget.id,generation=sessionGeneration;
+ const question=action==='password-change'?'Wymusić zmianę hasła przy następnym logowaniu?':'Zakończyć wybrane sesje?';
+ if(!window.confirm(question))return;
+ iamBusy=true;
+ try{
+  await api('/iam/accounts/'+target+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(sessionId?{confirm:true,session_id:sessionId}:{confirm:true})});
+  if(generation!==sessionGeneration)return;
+  if(action==='logout'&&target===account.id){await signOutLocally('Sesje zostały zakończone.');return;}
+  if(iamTarget?.id===target&&$('iamDialog').open){await loadIAM();notice('Operacja bezpieczeństwa wykonana.');}
+ }catch(error){if(generation===sessionGeneration)$('iamStatus').textContent=error.message;}
+ finally{iamBusy=false;}
+}
+$('profileSessions').addEventListener('click',()=>openIAM(account));
+$('iamReload').addEventListener('click',loadIAM);
+$('iamPassword').addEventListener('click',()=>iamAction('password-change'));
+$('iamLogout').addEventListener('click',()=>iamAction('logout'));
+$('iamClose').addEventListener('click',()=>{$('iamDialog').close();iamRequest++;iamTarget=null;$('iamSessions').replaceChildren();});
+
+
+function resetNotifications(){
+ if(notificationTimer!==null){window.clearInterval(notificationTimer);notificationTimer=null;}
+ notificationEpoch++;notificationCursor=null;notificationThrough=null;notificationBusy=false;
+ $('notificationCount').hidden=true;$('notificationCount').textContent='';
+ $('notificationItems').replaceChildren();$('notificationStatus').textContent='';
+ $('notificationReadAll').disabled=true;$('notificationMore').hidden=true;
+ if($('notificationDialog').open)$('notificationDialog').close();
+}
+function showUnread(count){
+ $('notificationCount').textContent=count>99?'99+':String(count);
+ $('notificationCount').hidden=count===0;
+ $('notificationOpen').setAttribute('aria-label','Powiadomienia, nieprzeczytane: '+count);
+}
+async function pollNotifications(){
+ if(!account||document.hidden)return;
+ const generation=sessionGeneration;
+ try{
+  const result=await api('/notifications/unread');
+  if(generation===sessionGeneration&&account)showUnread(result.unread);
+ }catch(error){if(generation===sessionGeneration)$('notificationCount').hidden=true;}
+}
+function startNotifications(){
+ if(!account||notificationTimer!==null)return;
+ notificationTimer=window.setInterval(pollNotifications,30000);
+}
+async function loadNotifications(older=false){
+ if(!account||notificationBusy)return;
+ const generation=sessionGeneration,epoch=++notificationEpoch;
+ notificationBusy=true;$('notificationMore').disabled=true;$('notificationReadAll').disabled=true;
+ $('notificationStatus').textContent='Ładowanie…';
+ try{
+  const query=older&&notificationCursor?'?before_id='+encodeURIComponent(notificationCursor):'';
+  const data=await api('/notifications'+query);
+  if(generation!==sessionGeneration||epoch!==notificationEpoch||!$('notificationDialog').open)return;
+  if(!older){$('notificationItems').replaceChildren();notificationThrough=data.items[0]?.id??null;}
+  notificationCursor=data.next_before_id;showUnread(data.unread);
+  for(const item of data.items){
+   const row=document.createElement('div');row.className='notification-row';
+   const message=document.createElement('p');message.textContent=item.message;
+   const time=document.createElement('small');time.textContent=new Date(item.created_at).toLocaleString('pl-PL');
+   row.append(message,time);
+   if(!item.read_at){
+    const read=document.createElement('button');read.type='button';read.className='secondary';read.textContent='Oznacz jako przeczytane';
+    read.addEventListener('click',()=>markNotification(item.id,read));row.append(read);
+   }
+   $('notificationItems').append(row);
+  }
+  $('notificationStatus').textContent=data.unread?'Nieprzeczytane: '+data.unread:'Brak nieprzeczytanych powiadomień.';
+  $('notificationMore').hidden=!notificationCursor;$('notificationReadAll').disabled=!notificationThrough||!data.unread;
+ }catch(error){if(generation===sessionGeneration&&epoch===notificationEpoch)$('notificationStatus').textContent=error.message;}
+ finally{if(generation===sessionGeneration&&epoch===notificationEpoch){notificationBusy=false;$('notificationMore').disabled=false;}}
+}
+async function markNotification(id,button){
+ if(!account||notificationBusy)return;
+ const generation=sessionGeneration,epoch=notificationEpoch;
+ notificationBusy=true;if(button)button.disabled=true;
+ try{
+  await api(id?'/notifications/'+id+'/read':'/notifications/read-all?through_id='+notificationThrough,{method:'POST'});
+  if(generation!==sessionGeneration||epoch!==notificationEpoch)return;
+  notificationBusy=false;await loadNotifications();
+ }catch(error){if(generation===sessionGeneration&&epoch===notificationEpoch)$('notificationStatus').textContent=error.message;}
+ finally{if(generation===sessionGeneration&&epoch===notificationEpoch){notificationBusy=false;if(button)button.disabled=false;}}
+}
+$('notificationOpen').addEventListener('click',()=>{
+ if(!account)return;
+ if(!$('notificationDialog').open)$('notificationDialog').showModal();void loadNotifications();
+});
+$('notificationMore').addEventListener('click',()=>loadNotifications(true));
+$('notificationReadAll').addEventListener('click',()=>{if(notificationThrough)void markNotification(null);});
+$('notificationClose').addEventListener('click',()=>$('notificationDialog').close());
+$('notificationDialog').addEventListener('close',()=>{notificationEpoch++;notificationBusy=false;$('notificationItems').replaceChildren();});

@@ -10,6 +10,7 @@ from ..database import get_db
 from ..models import Employee, LeaveRequest, Account, LeaveDecision
 from ..leave_balances import check_available, usage
 from ..leave_calendar import working_days
+from ..notifications import notify_manager, notify_transition
 from ..schemas import LeaveIn, LeaveOut, StatusPatch, AttachmentOut, CancellationIn, CancellationDecision
 
 router = APIRouter(prefix="/leaves", tags=["Leave requests"])
@@ -39,6 +40,7 @@ def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account 
         check_available(db, data.employee_id, data.start_date, data.end_date)
     leave = LeaveRequest(**data.model_dump())
     db.add(leave)
+    notify_manager(db, leave.employee_id, "leave_submitted")
     db.commit()
     db.refresh(leave)
     return leave
@@ -156,6 +158,7 @@ def _reason(value, required=False):
 def _transition(db, actor, leave, status, reason=None):
     db.add(LeaveDecision(leave_id=leave.id, actor_id=actor.id, previous_status=leave.status,
                          new_status=status, reason=reason))
+    notify_transition(db, leave, leave.status, status)
     leave.status = status
     db.commit()
     db.refresh(leave)
