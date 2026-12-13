@@ -71,7 +71,7 @@ def create_account(data: AccountIn, db: Session = Depends(get_db), actor: Accoun
     require_admin(actor)
     if not IDENTITY_ISSUER:
         raise HTTPException(503, "Keycloak issuer is not configured")
-    if data.role not in ("EMPLOYEE", "MANAGER", "ADMIN"):
+    if data.role not in ("EMPLOYEE", "MANAGER", "ADMIN", "HR"):
         raise HTTPException(422, "Invalid role")
     if data.identity_subject != data.identity_subject.strip():
         raise HTTPException(422, "Invalid Keycloak subject")
@@ -152,7 +152,7 @@ def assign_manager(employee_id: int, data: AssignmentIn, db: Session = Depends(g
 
 
 class AccountEdit(ProfileUpdate):
-    role: Literal["ADMIN", "MANAGER", "EMPLOYEE"]
+    role: Literal["ADMIN", "MANAGER", "EMPLOYEE", "HR"]
     is_active: StrictBool
 
 

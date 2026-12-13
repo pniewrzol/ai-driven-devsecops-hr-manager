@@ -103,7 +103,8 @@ def set_entitlement(
     db: Session = Depends(get_db),
     account: Account = Depends(require_user),
 ):
-    require_admin(account)
+    if account.role not in ("ADMIN", "HR"):
+        raise HTTPException(403, "HR or administrator permission required")
     if not 2000 <= year <= 2100:
         raise HTTPException(422, "Rok poza obsługiwanym zakresem.")
     # Lock employee record to serialize against new vacation requests.
