@@ -634,7 +634,7 @@ $('iamClose').addEventListener('click',()=>{$('iamDialog').close();iamRequest++;
 
 
 function resetNotifications(){
- if(notificationTimer!==null){clearInterval(notificationTimer);notificationTimer=null;}
+ if(notificationTimer!==null){window.clearInterval(notificationTimer);notificationTimer=null;}
  notificationEpoch++;notificationCursor=null;notificationThrough=null;notificationBusy=false;
  $('notificationCount').hidden=true;$('notificationCount').textContent='';
  $('notificationItems').replaceChildren();$('notificationStatus').textContent='';
@@ -656,7 +656,7 @@ async function pollNotifications(){
 }
 function startNotifications(){
  if(!account||notificationTimer!==null)return;
- void pollNotifications();notificationTimer=setInterval(pollNotifications,30000);
+ notificationTimer=window.setInterval(pollNotifications,30000);
 }
 async function loadNotifications(older=false){
  if(!account||notificationBusy)return;
