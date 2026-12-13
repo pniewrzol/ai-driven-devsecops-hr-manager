@@ -97,6 +97,9 @@ export async function create(
 
 export async function filterDates(s: Session, form: string, from: string, to = from) {
   const panel = s.page.locator('#' + form);
+  if (form === 'leaveSearchForm' && !(await panel.locator('.filter-disclosure').evaluate(el => (el as HTMLDetailsElement).open))) {
+    await panel.locator('.filter-disclosure summary').click();
+  }
   await panel.locator('[name=date_from]').fill(from);
   await panel.locator('[name=date_to]').fill(to);
   const response = await actionResponse(s.page, '/leaves/search', 'GET', () => panel.locator('[type=submit]').click());
@@ -131,6 +134,7 @@ export async function decide(manager: Session, leave: Leave, status: 'APPROVED' 
   await row.getByRole('button', { name: 'Szczegóły', exact: true }).click();
   await expect(page.locator('#detailContent')).toContainText(leave.reason);
   await page.locator('#closeDetails').click();
+  if (status === 'REJECTED') page.once('dialog', dialog => dialog.accept());
   const response = await actionResponse(page, '/leaves/' + leave.id + '/status', 'PATCH', () =>
     row.getByRole('button', { name: status === 'APPROVED' ? 'Zatwierdź' : 'Odrzuć', exact: true }).click());
   const decided = await mutation(response, 200);

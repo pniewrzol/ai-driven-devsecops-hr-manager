@@ -164,7 +164,7 @@ export const test = base.extend<{ signIn: SignIn; marker: string }>({
           await otp.fill(totp(secret, submittedAt));
           await page.locator('#kc-otp-login-form #kc-login').click();
           const otpError = page.locator('#otp[aria-invalid=true]');
-          await expect(otpError.or(page.locator('#accountBadge'))).toBeVisible();
+          await expect(otpError.or(page.locator('#appShell'))).toBeVisible();
           if (await otpError.isVisible()) {
             // Separate QA tests can sign in to the same account within one TOTP period.
             const nextPeriod = (Math.floor(submittedAt / 30_000) + 1) * 30_000;

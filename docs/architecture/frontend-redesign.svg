@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1540" height="868" viewBox="0 0 1540 868" role="img" aria-labelledby="title desc">
+<title id="title">HR Leave Manager • projekt pulpitu i formularza</title>
+<desc id="desc">Pulpit pracownika w jasnym motywie pokazuje 14 dostępnych dni z limitu 26 i pięć ostatnich wniosków. Obok widnieje ciemny formularz mobilny z datami i przyciskiem wysłania. Dane są fikcyjne.</desc>
+<defs>
+  <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#b5d7f6"/><stop offset=".49" stop-color="#dee7fa"/><stop offset="1" stop-color="#c1bde8"/></linearGradient>
+  <linearGradient id="side" x2=".28" y2="1"><stop stop-color="#e0eefe"/><stop offset="1" stop-color="#eeeefa"/></linearGradient>
+  <linearGradient id="logo" x2=".3" y2="1"><stop stop-color="#299dff"/><stop offset="1" stop-color="#0052c2"/></linearGradient>
+  <linearGradient id="meter" x2="0" y2="1"><stop stop-color="#0b64d8"/><stop offset="1" stop-color="#30a7ff"/></linearGradient>
+  <style>
+    text{font-family:system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#18191e;font-size:15px}
+    .label{font-size:13px;font-weight:500;fill:#565f70}
+    .muted{fill:#565f70}.blue{fill:#005ac5}.white{fill:white}.soft{fill:#b4b6c0}
+    .bold{font-weight:650}.h{font-size:32px;font-weight:700;letter-spacing:-.9px}
+    .h2{font-size:20px;font-weight:650;letter-spacing:-.45px}
+    .glyph{fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <g id="home" class="glyph"><path d="M2 11 12 3 22 11M5 10v10h5v-6h4v6h5V10"/></g>
+  <g id="list" class="glyph"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></g>
+  <g id="cal" class="glyph"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2"/></g>
+  <g id="plus" class="glyph"><path d="M12 5v14M5 12h14"/></g>
+  <g id="arrow" class="glyph"><path d="m9 6 6 6-6 6"/></g>
+  <g id="clock" class="glyph"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>
+  <g id="check" class="glyph"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></g>
+  <g id="cross" class="glyph"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></g>
+  <g id="moon" class="glyph"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></g>
+</defs>
+<rect width="1540" height="868" fill="url(#sky)"/>
+<text x="44" y="49" class="label" style="letter-spacing:1.6px">01   /   PULPIT PRACOWNIKA</text>
+<text x="1124" y="49" class="label" style="letter-spacing:1.6px">02   /   NOWY WNIOSEK</text>
+<g transform="translate(40 76)">
+<rect x="-3" y="7" width="1046" height="742" rx="30" fill="#192760" opacity=".07"/>
+<rect width="1040" height="740" rx="26" fill="#f6f7fb" stroke="white" stroke-width="2"/>
+<rect x="8" y="8" width="219" height="724" rx="20" fill="url(#side)"/>
+<rect x="26" y="28" width="37" height="37" rx="10" fill="url(#logo)"/>
+<text x="44.5" y="52" text-anchor="middle" class="white bold">HR</text>
+<text x="73" y="51" class="bold">Leave Manager</text>
+<rect x="19" y="99" width="197" height="42" rx="12" fill="#c6defd"/>
+<use xlink:href="#home" transform="translate(32 109) scale(0.9)" color="#005ac5"/><text x="66" y="125" class="blue bold">Pulpit</text>
+<use xlink:href="#list" transform="translate(32 155) scale(0.9)" color="#005ac5"/><text x="66" y="171" class="">Wnioski</text>
+<use xlink:href="#cal" transform="translate(32 201) scale(0.9)" color="#005ac5"/><text x="66" y="217" class="">Kalendarz</text>
+<use xlink:href="#plus" transform="translate(32 247) scale(0.9)" color="#005ac5"/><text x="66" y="263" class="">Nowy wniosek</text>
+<use xlink:href="#moon" transform="translate(31 617) scale(0.85)" color="#3b4860"/><text x="64" y="632">Tryb ciemny</text>
+<path d="M27 655h178" stroke="#cdd4e0"/>
+<circle cx="47" cy="691" r="20" fill="#546484"/><text x="47" y="696" class="white bold" text-anchor="middle">AN</text>
+<text x="77" y="688" class="bold">Anna Nowak</text><text x="77" y="707" class="label">Pracownik</text>
+<use xlink:href="#arrow" transform="translate(184 682) scale(0.75)" color="#565f70"/>
+<text x="266" y="63" class="h">Pulpit</text>
+<rect x="841" y="28" width="160" height="42" rx="21" fill="#0062d5"/>
+<use xlink:href="#plus" transform="translate(854 38) scale(0.9)" color="white"/><text x="884" y="54" class="white bold">Złóż wniosek</text>
+<text x="267" y="98" class="label">Środowisko testowe · Używaj wyłącznie fikcyjnych danych i dokumentów.</text>
+<rect x="264" y="129" width="738" height="193" rx="20" fill="white" stroke="#e6e8ed"/>
+<circle cx="365" cy="225" r="69" fill="none" stroke="#eaeef5" stroke-width="12"/>
+<circle cx="365" cy="225" r="69" stroke="url(#meter)" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="233.45 500" transform="rotate(-90 365 225)"/>
+<text x="365" y="231" text-anchor="middle" class="bold" style="font-size:44px;letter-spacing:-1.5px">14</text>
+<text x="365" y="254" text-anchor="middle" class="muted">z 26 dni</text>
+<text x="468" y="185" class="h2">Dostępny urlop</text>
+<text x="468" y="214" class="muted">Limit na 2026 rok</text>
+<text x="468" y="256">10 dni zatwierdzonych</text>
+<text x="468" y="280">2 dni oczekujące</text>
+<path d="M696 156v139" stroke="#e6e8ed"/>
+<text x="730" y="181" class="bold">Wnioski</text>
+<text x="730" y="215" class="muted">Wszystkie</text><text x="966" y="215" text-anchor="end" class="bold">12</text>
+<text x="730" y="247" class="muted">Oczekujące</text><text x="966" y="247" text-anchor="end" class="bold">2</text>
+<text x="730" y="279" class="muted">Zaakceptowane</text><text x="966" y="279" text-anchor="end" class="bold">9</text>
+<text x="265" y="375" class="h2">Ostatnie wnioski</text>
+<text x="978" y="374" text-anchor="end" class="blue">Zobacz wszystkie</text><use xlink:href="#arrow" transform="translate(984 358) scale(0.8)" color="#005ac5"/>
+<rect x="264" y="394" width="738" height="310" rx="19" fill="white" stroke="#e6e8ed"/>
+<g transform="translate(0 394)">
+
+<text x="287" y="37" class="muted">#128</text><text x="354" y="37" class="bold">Urlop wypoczynkowy</text><text x="558" y="37">17–18 gru 2026</text>
+<use xlink:href="#clock" transform="translate(763 21) scale(0.85)" color="#975300"/><text x="791" y="36" style="fill:#975300">Oczekujący</text><use xlink:href="#arrow" transform="translate(962 22) scale(0.8)" color="#697484"/></g>
+<g transform="translate(0 456)">
+<path d="M285 0h695" stroke="#eaeaf0"/>
+<text x="287" y="37" class="muted">#127</text><text x="354" y="37" class="bold">Praca zdalna</text><text x="558" y="37">14 gru 2026</text>
+<use xlink:href="#clock" transform="translate(763 21) scale(0.85)" color="#975300"/><text x="791" y="36" style="fill:#975300">Oczekujący</text><use xlink:href="#arrow" transform="translate(962 22) scale(0.8)" color="#697484"/></g>
+<g transform="translate(0 518)">
+<path d="M285 0h695" stroke="#eaeaf0"/>
+<text x="287" y="37" class="muted">#126</text><text x="354" y="37" class="bold">Urlop wypoczynkowy</text><text x="558" y="37">2–6 lis 2026</text>
+<use xlink:href="#check" transform="translate(763 21) scale(0.85)" color="#15734b"/><text x="791" y="36" style="fill:#15734b">Zaakceptowany</text><use xlink:href="#arrow" transform="translate(962 22) scale(0.8)" color="#697484"/></g>
+<g transform="translate(0 580)">
+<path d="M285 0h695" stroke="#eaeaf0"/>
+<text x="287" y="37" class="muted">#125</text><text x="354" y="37" class="bold">Praca zdalna</text><text x="558" y="37">23 paź 2026</text>
+<use xlink:href="#cross" transform="translate(763 21) scale(0.85)" color="#b62634"/><text x="791" y="36" style="fill:#b62634">Odrzucony</text><use xlink:href="#arrow" transform="translate(962 22) scale(0.8)" color="#697484"/></g>
+<g transform="translate(0 642)">
+<path d="M285 0h695" stroke="#eaeaf0"/>
+<text x="287" y="37" class="muted">#124</text><text x="354" y="37" class="bold">Urlop wypoczynkowy</text><text x="558" y="37">5–9 paź 2026</text>
+<use xlink:href="#check" transform="translate(763 21) scale(0.85)" color="#15734b"/><text x="791" y="36" style="fill:#15734b">Zaakceptowany</text><use xlink:href="#arrow" transform="translate(962 22) scale(0.8)" color="#697484"/></g>
+</g>
+<g transform="translate(1120 76)">
+<rect x="-3" y="7" width="386" height="742" rx="37" fill="#192760" opacity=".1"/>
+<rect width="380" height="740" rx="34" fill="#101013"/>
+<rect x="20" y="20" width="44" height="44" rx="22" fill="#29292e"/>
+<path d="M34 38h16m-16 7h12" class="glyph" color="white"/>
+<circle cx="337" cy="42" r="20" fill="#46567c"/><text x="337" y="47" text-anchor="middle" class="white bold">AN</text>
+<text x="22" y="115" class="white h">Nowy wniosek</text>
+<text x="23" y="146" class="soft">Anna Nowak · Pracownik</text>
+<rect x="20" y="176" width="340" height="184" rx="18" fill="#202024"/>
+<text x="37" y="201" class="soft label">Rodzaj wniosku</text>
+<text x="37" y="228" class="white" style="font-size:17px">Urlop wypoczynkowy</text>
+<path d="m326 214 5-5 5 5m-10 5 5 5 5-5" class="glyph" color="#b4b6c0"/>
+<path d="M37 247h323m-323 56h323" stroke="#393940"/>
+<text x="37" y="281" class="white">Data od</text>
+<text x="37" y="337" class="white">Data do</text>
+<rect x="217" y="257" width="126" height="36" rx="10" fill="#35353b"/><text x="280" y="280" text-anchor="middle" class="white">21 gru 2026</text>
+<rect x="217" y="313" width="126" height="36" rx="10" fill="#35353b"/><text x="280" y="336" text-anchor="middle" class="white">22 gru 2026</text>
+<text x="25" y="403" class="soft">Powód / uwagi (opcjonalnie)</text>
+<rect x="20" y="417" width="340" height="118" rx="18" fill="#202024" stroke="#797983"/>
+<text x="38" y="448" class="soft">Dodaj uwagi</text>
+<text x="25" y="573" class="soft label">Środowisko testowe · Używaj wyłącznie</text>
+<text x="25" y="593" class="soft label">fikcyjnych danych i dokumentów.</text>
+<rect x="20" y="649" width="340" height="54" rx="27" fill="#78b8ff"/>
+<text x="190" y="682" class="bold" text-anchor="middle" style="fill:#071931;font-size:17px">Wyślij wniosek</text>
+</g>
+</svg>

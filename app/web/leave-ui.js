@@ -179,7 +179,7 @@ export function createLeaveUI(deps) {
        button.append(holiday);
      }
      if(events.length)button.append(node('span',requestCountLabel(events.length),'calendar-indicator'));
-     button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+requestCountLabel(events.length)+' widocznych');
+     button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+requestCountLabel(events.length)+' widocznych'+(events.length?', '+events.map(eventName).join('; '):''));
      button.addEventListener('click',async()=>{
        for(const old of grid.querySelectorAll('.is-selected'))old.classList.remove('is-selected');
        button.classList.add('is-selected');
