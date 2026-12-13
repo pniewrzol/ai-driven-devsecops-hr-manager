@@ -25,9 +25,9 @@ on:
         options: [failures, all]
         default: failures
       deployed_version:
-        description: 'Deployed image digest or commit SHA (not the test checkout SHA)'
+        description: 'Optional deployed image digest or commit SHA'
         type: string
-        required: true
+        required: false
       confirm_writes:
         description: 'For Functional or Full: fictional demo data, backup checked, lasting records accepted'
         type: boolean
@@ -68,7 +68,7 @@ jobs:
             echo 'Unsupported mode' >&2
             exit 1
           fi
-          if [[ ! "$DEPLOYED_VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{6,199}$ ]]; then
+          if [[ "$DEPLOYED_VERSION" =~ [^[:space:]] && ! "$DEPLOYED_VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{6,199}$ ]]; then
             echo 'Provide a deployment SHA or image digest, without spaces' >&2
             exit 1
           fi
@@ -131,7 +131,7 @@ jobs:
             browsers: process.env.QA_BROWSER,
             video: process.env.QA_VIDEO,
             screenshots: process.env.QA_SCREENSHOTS,
-            deployedVersionReportedByOperator: process.env.DEPLOYED_VERSION,
+            deployedVersionReportedByOperator: process.env.DEPLOYED_VERSION?.trim() || 'Not provided',
             testCommit: process.env.GITHUB_SHA,
             runId: process.env.GITHUB_RUN_ID,
             runAttempt: process.env.GITHUB_RUN_ATTEMPT,

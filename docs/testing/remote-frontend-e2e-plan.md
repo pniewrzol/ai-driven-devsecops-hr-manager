@@ -46,7 +46,7 @@ The manual Playwright workflow uses the `remote-hr-demo-e2e` concurrency group a
 | Browser | Chromium, Firefox, Both | Chromium |
 | Video | Failures only, All, Disabled | Failures only |
 | Screenshots | Failures only, All | Failures only |
-| Deployment | Operator-supplied deployed image digest or commit SHA | Required for reporting |
+| Deployment | Optional deployed image digest or commit SHA | Not provided |
 | Allow HR writes | Yes or No | No |
 
 | Suite | Coverage | Initial time budget per browser |
@@ -91,6 +91,6 @@ See [Playwright videos](https://playwright.dev/docs/videos) and [authentication 
 
 Upload an HTML report with linked recordings, JUnit XML, a run summary, a record ledger and selected post-login screenshots. Keep artifacts for seven days. Upload only reviewed output paths, excluding credentials, cookies, tokens, authentication state and raw temporary directories. Record intentionally omitted or unavailable videos in the manifest.
 
-Report each scenario by browser, role, run ID, timestamp, browser version, test commit and separately supplied deployment version. Use PASS, FAIL, BLOCKED or NOT RUN. Include expected and actual behavior, reproduction steps and relevant resource IDs for failures. A blocked or unexecuted check cannot count as passed.
+Report each scenario by browser, role, run ID, timestamp and browser version. Record the test commit and the optional deployment version in run metadata. A blank deployment version appears as `Not provided`. Use PASS, FAIL, BLOCKED or NOT RUN. Include expected and actual behavior, reproduction steps and relevant resource IDs for failures. A blocked or unexecuted check cannot count as passed.
 
 Full coverage requires results for all 16 scenarios. Report any gaps explicitly. Release review requires passing P0 and P1 checks, no unresolved high or critical defects, and a list of retained records and cleanup failures. Preserve FE19 and FE21 results in the full report even when smoke or functional checks pass.

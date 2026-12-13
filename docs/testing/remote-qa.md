@@ -33,7 +33,7 @@ Add the complete external `qa-credentials.json` as `QA_CREDENTIALS_JSON` in **Se
 gh secret set QA_CREDENTIALS_JSON < /Users/ronniefoik/Downloads/qa-credentials.json
 ```
 
-The workflow validates the credential origin, uses a temporary file with mode 0600, and removes it after the run. Keep credentials and session state outside Git and report artifacts. Supply the actual deployed image digest or commit SHA when dispatching the workflow. The report records this value as provided by the operator.
+The workflow validates the credential origin, uses a temporary file with mode 0600, and removes it after the run. Keep credentials and session state outside Git and report artifacts. Enter the running application's image digest or commit SHA if you know it. When you leave the field blank, the tests run and the report metadata records the deployed version as `Not provided`.
 
 ## Konta
 
