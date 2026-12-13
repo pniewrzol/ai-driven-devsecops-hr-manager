@@ -54,6 +54,8 @@ Przed aktualizacją sprawdź zielony przebieg Phase 3 CI dla docelowego SHA na m
 
 ### Aktualizacja wyłącznie aplikacji
 
+Przy pierwszym wdrożeniu wersji z MFA zaktualizuj Keycloak i aplikację w tym samym oknie serwisowym. Kolejność i przygotowanie kont opisuje [procedura migracji do MFA](../operations/keycloak-hr-administration.md#aktualizacja-istniejącego-realmu-do-mfa).
+
 Poniższy przykład dotyczy zmian bez migracji i bez zmian pozostałych usług. Wymaga czystego checkoutu oraz działającej instalacji. Wpisz zatwierdzony pełny SHA zamiast przykładowego tekstu.
 
 ```bash

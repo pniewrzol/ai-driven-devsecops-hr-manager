@@ -20,17 +20,19 @@ For a local smoke run with Node.js 24 and the supplied QA JSON:
 ```bash
 npm ci
 npx playwright install chromium
-QA_CREDENTIALS_FILE=/Users/ronniefoik/Downloads/qa-credentials.json npm run test:remote-ui
+QA_CREDENTIALS_FILE=/path/to/qa-credentials.json \
+QA_TOTP_SECRETS_FILE=/path/to/qa-authenticators.json npm run test:remote-ui
 ```
 
 Local write runs also require `pdftotext` from Poppler. After confirming the backup and accepting lasting demo records, set `QA_SUITE=functional` or `QA_SUITE=full` and `QA_CONFIRM_WRITES=REMOTE_DEMO_ONLY`. If a write fails, reconcile the marker and IDs in `qa-results/remote-ui/created-resources.jsonl` before rerunning.
 
 ## GitHub Actions credentials
 
-Add the complete external `qa-credentials.json` as `QA_CREDENTIALS_JSON` in **Settings → Secrets and variables → Actions**. The six QA identities must be enabled on the deployed server. To upload the JSON using an authenticated GitHub CLI:
+Add the external credential and authenticator files as `QA_CREDENTIALS_JSON` and `QA_TOTP_SECRETS_JSON` in **Settings → Secrets and variables → Actions**. Enroll a dedicated authenticator for each of the six QA identities. The authenticator JSON contains the deployed `origin` and a `secrets` object mapping each QA alias to its Base32 enrollment secret. Keep this file in the test secret store with access limited to QA operators. Use test identities for automated sign-in.
 
 ```bash
 gh secret set QA_CREDENTIALS_JSON < /Users/ronniefoik/Downloads/qa-credentials.json
+gh secret set QA_TOTP_SECRETS_JSON < /path/to/qa-authenticators.json
 ```
 
 The workflow validates the credential origin, uses a temporary file with mode 0600, and removes it after the run. Keep credentials and session state outside Git and report artifacts. Enter the running application's image digest or commit SHA if you know it. When you leave the field blank, the tests run and the report metadata records the deployed version as `Not provided`.

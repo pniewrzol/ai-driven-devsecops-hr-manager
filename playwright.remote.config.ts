@@ -33,6 +33,7 @@ const writeProjects = browsers.map(browserName => ({
 export default defineConfig({
   testDir: './tests/e2e/remote-ui',
   workers: 1,
+  use: { trace: 'off', screenshot: 'off', video: 'off' },
   retries: 0,
   forbidOnly: true,
   timeout: 120_000,

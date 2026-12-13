@@ -1,9 +1,21 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { totp } = require('./support/totp.cjs');
 
 const origin = 'https://hr-test.invalid';
 const password = fs.readFileSync('/run/secrets/browser_user_password', 'utf8').trim();
+
+async function enterPassword(page) {
+  await page.locator('#username').fill('browser-fictional');
+  await page.locator('#password').fill(password);
+  await page.locator('#kc-login').click();
+}
+
+async function submitOtp(page, code) {
+  await page.locator('#otp').fill(code);
+  await page.locator('#kc-otp-login-form button[type=submit], #kc-otp-login-form input[type=submit]').click();
+}
 function makePdf() {
   const content = 'BT /F1 18 Tf 72 720 Td (Fictional document) Tj ET\n';
   const objects = [
@@ -94,15 +106,34 @@ async function main() {
   assert.equal(auth.searchParams.get('client_id'), 'hr-portal');
   assert(auth.searchParams.get('state'));
   assert.equal(new URL(page.url()).pathname.startsWith('/identity/'), true);
-  await page.locator('#username').fill('browser-fictional');
-  await page.locator('#password').fill(password);
-  await page.locator('#kc-login').click();
+  await enterPassword(page);
+
+  stage = 'required authenticator enrollment';
+  await page.locator('#kc-totp-secret-qr-code').waitFor();
+  assert.equal(tokenResults.length, 0, 'Password alone must not issue a portal token');
+  await page.goto(`${origin}/portal`);
+  await page.locator('#loginSubmit').waitFor();
+  assert.equal(await page.locator('#appShell').isVisible(), false, 'Abandoned enrollment must not grant access');
+  // The client's minimum ACR also applies when the authorization request asks for a lower level.
+  await page.route('**/protocol/openid-connect/auth?**', async route => {
+    const url = new URL(route.request().url());
+    url.searchParams.set('acr_values', '1');
+    await route.continue({ url: url.href });
+  }, { times: 1 });
+  await page.locator('#loginSubmit').click();
+  await enterPassword(page);
+  await page.locator('#mode-manual').click();
+  const totpSecret = await page.locator('#kc-totp-secret-key').textContent();
+  await page.locator('#userLabel').fill('Browser test authenticator');
+  const enrolledAt = Date.now();
+  await page.locator('#totp').fill(totp(totpSecret, enrolledAt));
+  await page.locator('#saveTOTPBtn').click();
 
   stage = 'authenticated portal and API';
   await page.locator('#appShell').waitFor({ state: 'visible', timeout: 60000 });
   await page.waitForFunction(() => document.querySelector('#employeeSelect').options.length > 0);
   assert.match(await page.locator('#accountBadge').innerText(), /browser@example\.test \(EMPLOYEE\)/);
-  const me = responses.find(response => new URL(response.url()).pathname === '/auth/me');
+  const me = responses.find(response => new URL(response.url()).pathname === '/auth/me' && response.status() === 200);
   assert(me && me.status() === 200 && /^Bearer /.test(me.request().headers().authorization || ''), 'Authenticated /auth/me failed');
   const unauth = await page.evaluate(async () => (await fetch('/auth/me')).status);
   assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
@@ -226,9 +257,45 @@ async function main() {
   await page.locator('#loginSubmit').waitFor({ state: 'visible', timeout: 30000 });
   assert.equal(await page.locator('#appShell').isVisible(), false);
 
+  stage = 'enrolled authenticator challenge';
+  await page.locator('#loginSubmit').click();
+  await enterPassword(page);
+  await page.locator('#otp').waitFor();
+  stage = 'incorrect authenticator code rejection';
+  await submitOtp(page, '0000000');
+  await page.locator('#otp[aria-invalid=true]').waitFor();
+  // Keep the rejection cases outside Keycloak's rapid failure interval.
+  await page.waitForTimeout(1100);
+  stage = 'expired authenticator code rejection';
+  await submitOtp(page, totp(totpSecret, Date.now() - 150000));
+  await page.locator('#otp[aria-invalid=true]').waitFor();
+  stage = 'valid authenticator code acceptance';
+  const nextEnrollmentPeriod = (Math.floor(enrolledAt / 30000) + 1) * 30000;
+  if (Date.now() < nextEnrollmentPeriod) await page.waitForTimeout(nextEnrollmentPeriod - Date.now() + 500);
+  const acceptedCode = totp(totpSecret);
+  await submitOtp(page, acceptedCode);
+  await page.locator('#appShell').waitFor({ state: 'visible' });
+
+  stage = 'authenticator code replay prevention';
+  const replayContext = await browser.newContext();
+  try {
+    const replayPage = await replayContext.newPage();
+    await replayPage.goto(`${origin}/portal`);
+    await replayPage.locator('#loginSubmit').click();
+    await enterPassword(replayPage);
+    await submitOtp(replayPage, acceptedCode);
+    await replayPage.locator('#otp[aria-invalid=true]').waitFor();
+  } finally {
+    await replayContext.close();
+  }
+
   stage = 'request security checks';
   let credentialSubmission = false;
   const tokenPayloads = await Promise.all(tokenResults);
+  for (const payload of tokenPayloads) {
+    const claims = JSON.parse(Buffer.from(payload.access_token.split('.')[1], 'base64url'));
+    assert.equal(claims.acr === '2' && claims.azp === 'hr-portal', true, 'Portal access token lacks MFA assurance');
+  }
   const tokens = tokenPayloads.flatMap(data => [data.access_token, data.refresh_token, data.id_token].filter(value => typeof value === 'string' && value.length > 0));
   assert(tokens.length >= 3, 'Expected issued tokens for URL leak checks');
   for (const rawUrl of [...visitedUrls, ...requests.map(request => request.url())]) {
@@ -248,7 +315,7 @@ async function main() {
     }
   }
   assert(credentialSubmission, 'Keycloak credential submission was not observed');
-  console.log('Chromium passed TLS, PKCE login, API auth, PDF upload/viewing, refresh, logout, and URL/network checks.');
+  console.log('Chromium passed TLS, PKCE, MFA enrollment and challenges, API auth, PDF, refresh, logout, and URL checks.');
 }
 
 main().catch(async error => {
@@ -259,7 +326,7 @@ main().catch(async error => {
       const route = path === '/auth/me' ? 'auth/me' : path.endsWith('/protocol/openid-connect/token') ? 'token endpoint' : null;
       if (route) console.error(`HTTP ${response.status()} ${route}`);
     }
-    const message = await page.locator('#loginError, #input-error, .alert-error').first().textContent({ timeout: 1000 }).catch(() => '');
+    const message = await page.locator('#loginError:visible, #input-error:visible, #input-error-otp:visible, .alert-error:visible').first().textContent({ timeout: 1000 }).catch(() => '');
     if (message.includes('No active HR account is linked to this identity')) console.error('No active HR account is linked to this identity.');
   }
   process.exitCode = 1;

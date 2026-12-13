@@ -13,7 +13,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import IDENTITY_CA_CERT_FILE, IDENTITY_ISSUER, KEYCLOAK_API_CLIENT_ID, KEYCLOAK_API_CLIENT_SECRET_FILE
+from .config import (
+    IDENTITY_CA_CERT_FILE,
+    IDENTITY_ISSUER,
+    KEYCLOAK_API_CLIENT_ID,
+    KEYCLOAK_API_CLIENT_SECRET_FILE,
+    KEYCLOAK_BROWSER_CLIENT_ID,
+)
 from .database import get_db
 from .identity_errors import IdentityProviderUnavailable, InvalidIdentityToken
 from .models import Account
@@ -191,11 +197,14 @@ def get_identity_claims(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(401, "Bearer token required", headers={"WWW-Authenticate": "Bearer"})
     try:
-        return verify_identity_token(credentials.credentials)
+        claims = verify_identity_token(credentials.credentials)
     except InvalidIdentityToken as exc:
         raise HTTPException(401, "Invalid or revoked identity token", headers={"WWW-Authenticate": "Bearer"}) from exc
     except IdentityProviderUnavailable as exc:
         raise HTTPException(503, "Identity verification is temporarily unavailable") from exc
+    if claims.get("azp") != KEYCLOAK_BROWSER_CLIENT_ID or claims.get("acr") != "2":
+        raise HTTPException(401, "MFA authentication required", headers={"WWW-Authenticate": "Bearer"})
+    return claims
 
 
 def require_user(

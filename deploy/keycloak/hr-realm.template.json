@@ -12,6 +12,13 @@
   "waitIncrementSeconds": 60,
   "maxFailureWaitSeconds": 900,
   "accessTokenLifespan": 300,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
   "clients": [
     {
       "clientId": "hr-portal",

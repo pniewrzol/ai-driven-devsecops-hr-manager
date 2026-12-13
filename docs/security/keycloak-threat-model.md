@@ -22,7 +22,8 @@ Występują granice zaufania: użytkownik/przeglądarka → reverse proxy; proxy
 
 | Zagrożenie | Przykład | Obecna kontrola | Co sprawdzamy |
 | --- | --- | --- | --- |
-| **S — Podszywanie się** | Fałszywy lub odwołany JWT | Podpis RS256, issuer/audience, introspekcja tokenu w Keycloak, powiązanie UUID z aktywnym kontem HR | Token brakujący, błędny, wygasły i odwołany |
+| **S — Podszywanie się** | Fałszywy, odwołany lub słabo uwierzytelniony JWT | Podpis RS256, issuer/audience, introspekcja, wymagany poziom MFA i klient portalu, powiązanie UUID z aktywnym kontem HR | Token brakujący, błędny, wygasły, odwołany albo bez potwierdzenia MFA |
+| **S — Przejęcie rejestracji MFA** | Osoba znająca stare hasło próbuje zarejestrować własne urządzenie lub zlecić reset | Niezależna weryfikacja właściciela, tymczasowe hasło, unieważnienie sesji i audyt operatora | Rejestracja i odzyskiwanie według [procedury Keycloak](../operations/keycloak-hr-administration.md#utrata-urządzenia) |
 | **T — Modyfikacja** | Pracownik zmienia decyzję lub cudzy limit | Sprawdzanie ról i przełożonych w API, walidacja żądań, transakcje | Mutacje przez EMPLOYEE i obcego MANAGER |
 | **R — Zaprzeczanie** | Trudność w ustaleniu autora decyzji | Istnieją konta i statusy, ale brak pełnego niezmiennego dziennika zdarzeń | Ograniczenie do odnotowania w raporcie |
 | **I — Ujawnienie** | IDOR na wnioskach/PDF, nieuprawniony odczyt danych | Kontrole dostępu, pliki po wewnętrznych identyfikatorach, ograniczenie cache, oddzielne sieci baz | Wnioski i PDF innych użytkowników; brak portów DB na hoście |

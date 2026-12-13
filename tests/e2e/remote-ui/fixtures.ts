@@ -2,6 +2,8 @@ import { test as base, expect } from '@playwright/test';
 import type { BrowserContext, Page, TestInfo, Response } from '@playwright/test';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+const { totp }: { totp: (secret: string, time?: number) => string } = require('../../support/totp.cjs');
 
 export const origin = 'https://hr-manager.pn-it-services.eu';
 const portal = origin + '/portal';
@@ -31,6 +33,20 @@ function credentials(alias: Alias) {
     throw new Error('Invalid credential configuration for ' + alias);
   }
   return account as { username: string; email: string; password: string };
+}
+
+function authenticatorSecret(alias: Alias): string {
+  let secret;
+  try {
+    const data = JSON.parse(readFileSync(process.env.QA_TOTP_SECRETS_FILE ?? '', 'utf8'));
+    if (data?.origin === origin) secret = data?.secrets?.[alias];
+  } catch {
+    throw new Error('Provide a readable QA_TOTP_SECRETS_FILE for the enrolled QA accounts');
+  }
+  if (typeof secret !== 'string' || !/^[A-Z2-7]{16,}={0,6}$/i.test(secret)) {
+    throw new Error('Invalid authenticator configuration for ' + alias);
+  }
+  return secret;
 }
 
 export type Session = {
@@ -108,6 +124,7 @@ export const test = base.extend<{ signIn: SignIn; marker: string }>({
         const previous = sessions.get(alias);
         if (previous) return previous;
         const account = credentials(alias);
+        const secret = authenticatorSecret(alias);
         info.annotations.push({ type: 'recording-excluded', description: alias + ' credential entry' });
         info.annotations.push({ type: 'role', description: alias + ' ' + roles[alias] });
         const loginContext = await browser.newContext(browserOptions);
@@ -134,6 +151,27 @@ export const test = base.extend<{ signIn: SignIn; marker: string }>({
             field.value = password;
           }, { username: account.username, password: account.password });
           await page.locator('#kc-login').click();
+          const otp = page.locator('#otp');
+          await otp.waitFor();
+          const validOtpForm = await otp.evaluate((input, expected) => {
+            const form = (input as HTMLInputElement).form;
+            if (form?.id !== 'kc-otp-login-form') return false;
+            const action = new URL(form.action);
+            return action.origin === expected.origin && action.pathname.startsWith(expected.realm + 'login-actions/');
+          }, { origin, realm });
+          if (!validOtpForm) throw new Error('Unexpected authenticator form');
+          const submittedAt = Date.now();
+          await otp.fill(totp(secret, submittedAt));
+          await page.locator('#kc-otp-login-form #kc-login').click();
+          const otpError = page.locator('#otp[aria-invalid=true]');
+          await expect(otpError.or(page.locator('#accountBadge'))).toBeVisible();
+          if (await otpError.isVisible()) {
+            // Separate QA tests can sign in to the same account within one TOTP period.
+            const nextPeriod = (Math.floor(submittedAt / 30_000) + 1) * 30_000;
+            await delay(Math.max(0, nextPeriod - Date.now()) + 500);
+            await otp.fill(totp(secret));
+            await page.locator('#kc-otp-login-form #kc-login').click();
+          }
           await ready(page, alias);
         } catch {
           await loginContext.close();

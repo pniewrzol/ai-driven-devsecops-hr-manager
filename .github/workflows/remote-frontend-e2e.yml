@@ -58,7 +58,9 @@ jobs:
       TZ: Europe/Warsaw
     steps:
       - name: Set temporary credentials path
-        run: echo "QA_CREDENTIALS_FILE=$RUNNER_TEMP/hr-qa-ui-credentials.json" >> "$GITHUB_ENV"
+        run: |
+          echo "QA_CREDENTIALS_FILE=$RUNNER_TEMP/hr-qa-ui-credentials.json" >> "$GITHUB_ENV"
+          echo "QA_TOTP_SECRETS_FILE=$RUNNER_TEMP/hr-qa-ui-totp.json" >> "$GITHUB_ENV"
       - name: Validate run scope
         env:
           CONFIRM_WRITES: ${{ inputs.confirm_writes }}
@@ -96,9 +98,10 @@ jobs:
           if [[ "$QA_SUITE" != smoke ]]; then
             sudo apt-get install -y poppler-utils
           fi
-      - name: Validate and materialize QA secret
+      - name: Validate and materialize QA secrets
         env:
           QA_CREDENTIALS_JSON: ${{ secrets.QA_CREDENTIALS_JSON }}
+          QA_TOTP_SECRETS_JSON: ${{ secrets.QA_TOTP_SECRETS_JSON }}
         run: |
           node <<'JS'
           const fs = require('node:fs');
@@ -107,16 +110,24 @@ jobs:
           try { data = JSON.parse(process.env.QA_CREDENTIALS_JSON); } catch { fail(); }
           const roles = {'qa.admin':'ADMIN','qa.manager.a':'MANAGER','qa.manager.b':'MANAGER','qa.emp.1':'EMPLOYEE','qa.emp.2':'EMPLOYEE','qa.emp.3':'EMPLOYEE'};
           if (data?.origin !== 'https://hr-manager.pn-it-services.eu' || !data.accounts) fail();
+          const failTotp = () => { console.error('QA_TOTP_SECRETS_JSON must contain the six enrolled authenticator secrets'); process.exit(1); };
+          let authenticators;
+          try { authenticators = JSON.parse(process.env.QA_TOTP_SECRETS_JSON); } catch { failTotp(); }
+          if (authenticators?.origin !== data.origin) failTotp();
           for (const [name, role] of Object.entries(roles)) {
             const account = data.accounts[name];
             if (!account || account.username !== name || account.email !== name+'@example.test' || account.role !== role || typeof account.password !== 'string' || !account.password.trim()) fail();
+            const secret = authenticators.secrets?.[name];
+            if (typeof secret !== 'string' || !/^[A-Z2-7]{16,}={0,6}$/i.test(secret)) failTotp();
           }
           for (const name of Object.keys(roles)) {
             const password = data.accounts[name].password;
             const escaped = password.replaceAll('%','%25').replaceAll('\r','%0D').replaceAll('\n','%0A');
             console.log('::add-mask::'+escaped);
+            console.log('::add-mask::'+authenticators.secrets[name]);
           }
           fs.writeFileSync(process.env.QA_CREDENTIALS_FILE, JSON.stringify(data), {mode:0o600, flag:'wx'});
+          fs.writeFileSync(process.env.QA_TOTP_SECRETS_FILE, JSON.stringify(authenticators), {mode:0o600, flag:'wx'});
           JS
       - name: Record run metadata
         env:
@@ -143,9 +154,9 @@ jobs:
           JS
       - name: Run Playwright suite
         run: npm run test:remote-ui
-      - name: Remove credential file
+      - name: Remove credential files
         if: always()
-        run: rm -f -- "$QA_CREDENTIALS_FILE"
+        run: rm -f -- "$QA_CREDENTIALS_FILE" "$QA_TOTP_SECRETS_FILE"
       - name: Save acceptance report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

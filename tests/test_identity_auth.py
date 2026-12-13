@@ -40,6 +40,7 @@ def test_google_token_cannot_match_keycloak_subject(setup, monkeypatch):
     client.app.dependency_overrides.pop(auth.get_identity_claims)
     monkeypatch.setattr(auth, "verify_identity_token", Mock(return_value={
         "sub": "uid:alice@example.test", "iss": "https://securetoken.google.com/test-project",
+        "azp": "hr-portal", "acr": "2",
     }))
     client.headers["Authorization"] = "Bearer google-token"
     assert client.get("/auth/me").status_code == 403
