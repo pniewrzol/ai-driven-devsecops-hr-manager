@@ -451,8 +451,7 @@ $('hrEditCancel').addEventListener('click',()=>$('hrEditDialog').close());
 $('hrEditForm').addEventListener('submit',async e=>{
  e.preventDefault();const id=e.target.dataset.employeeId,year=e.target.dataset.year;
  try{
-  await api('/hr/employees/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({first_name:$('hrFirstName').value,last_name:$('hrLastName').value})});
-  await api('/calendar/entitlements/'+id+'/'+year,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({days:Number($('hrLimit').value)})});
+  await api('/hr/employees/'+id+'/year/'+year,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({first_name:$('hrFirstName').value,last_name:$('hrLastName').value,days:Number($('hrLimit').value)})});
   $('hrEditDialog').close();await loadHR();notice('Zapisano dane i limit.');
  }catch(err){notice(err.message,true);}
 });

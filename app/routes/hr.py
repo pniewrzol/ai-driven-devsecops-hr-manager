@@ -1,18 +1,19 @@
 """Purpose-limited HR reporting. No medical PDFs, reasons or identity administration."""
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 import csv
 from io import StringIO
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import select
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from ..auth import require_user
 from ..database import get_db
-from ..models import Account, Employee, LeaveRequest, AccountAudit
-from ..leave_calendar import working_days
+from ..models import Account, Employee, LeaveRequest, AccountAudit, LeaveEntitlement
+from ..leave_calendar import days_off
 from ..leave_balances import usage
 from .management import EmployeeEdit
 
@@ -41,8 +42,11 @@ def _report(db, year, month, employee_id, manager_id):
         LeaveRequest.end_date >= first)).all() if ids else []
     # Count distinct working dates for each category, not full calendar duration.
     by_employee = {}
+    holidays = days_off(db, first, last)
     for event in events:
-        dates = working_days(db, max(first, event.start_date), min(last, event.end_date))
+        start, end = max(first, event.start_date), min(last, event.end_date)
+        dates = {start + timedelta(days=i) for i in range((end-start).days+1)
+                 if (start + timedelta(days=i)).weekday() < 5 and start + timedelta(days=i) not in holidays}
         by_employee.setdefault(event.employee_id, {}).setdefault(event.leave_type, set()).update(dates)
     rows = []
     for employee in staff:
@@ -80,7 +84,7 @@ def report(year: int = Query(ge=2000, le=2100), month: int = Query(ge=1, le=12),
 
 
 def _csv_cell(value):
-    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
+    if isinstance(value, str) and (value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))):
         return "'" + value
     return value
 
@@ -118,3 +122,46 @@ def edit_staff(employee_id: int, data: EmployeeEdit, db: Session = Depends(get_d
                             action="hr_employee_edit", changed_fields=",".join(sorted(changed))))
     db.commit()
     return {"id": employee.id, "first_name": employee.first_name, "last_name": employee.last_name}
+
+
+class StaffEdit(EmployeeEdit):
+    days: int = Field(ge=0, le=366, strict=True)
+
+
+@router.put("/employees/{employee_id}/year/{year}")
+def edit_staff_and_limit(employee_id: int, year: int, data: StaffEdit,
+                         db: Session = Depends(get_db), actor: Account = Depends(require_hr)):
+    if not 2000 <= year <= 2100:
+        raise HTTPException(422, "Rok poza obsługiwanym zakresem.")
+    # Lock actor before employee, like leave decisions. Recheck role after lock.
+    actor = db.scalar(select(Account).where(Account.id == actor.id).with_for_update()
+                      .execution_options(populate_existing=True))
+    if actor is None or not actor.is_active or actor.role != "HR":
+        raise HTTPException(403, "HR permission required")
+    employee = db.scalar(select(Employee).where(Employee.id == employee_id).with_for_update()
+                         .execution_options(populate_existing=True))
+    if employee is None:
+        raise HTTPException(404, "Employee not found")
+    current = usage(db, employee_id, year)
+    if data.days < current["approved_days"] + current["pending_days"]:
+        raise HTTPException(409, "Nowy limit jest niższy niż wykorzystane i oczekujące dni.")
+    changed = []
+    for key in ("first_name", "last_name"):
+        value = getattr(data, key)
+        if getattr(employee, key) != value:
+            setattr(employee, key, value)
+            changed.append(key)
+    record = db.scalar(select(LeaveEntitlement).where(LeaveEntitlement.employee_id == employee_id,
+                                                       LeaveEntitlement.year == year))
+    if data.days != current["limit_days"]:
+        if record is None:
+            db.add(LeaveEntitlement(employee_id=employee_id, year=year, days=data.days))
+        else:
+            record.days = data.days
+        changed.append(f"limit_days_{year}")
+    if changed:
+        db.add(AccountAudit(actor_id=actor.id, target_type="employee", target_id=employee_id,
+                            action="hr_staff_and_limit_edit", changed_fields=",".join(sorted(changed))))
+    db.commit()
+    return {"id": employee.id, "first_name": employee.first_name, "last_name": employee.last_name,
+            "balance": usage(db, employee_id, year)}

@@ -18,4 +18,4 @@ def upgrade():
     op.create_index("ix_leave_decisions_leave_id", "leave_decisions", ["leave_id"])
 
 def downgrade():
-    raise RuntimeError("Archive decisions and restore protected backup before rollback")
+    raise RuntimeError("Archive decisions and restore the protected pre-cutover backup if rollback is required")
