@@ -139,7 +139,7 @@ async function main() {
   assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
 
   stage = 'responsive portal navigation and UI design';
-  assert.equal(await page.locator('#primarySidebar .nav').count(), 8);
+  assert.equal(await page.locator('#primarySidebar .nav').count(), 9);
   assert.equal(await page.locator('#primarySidebar [data-section=profileView]').isVisible(), true);
   assert.equal(await page.locator('#dashboard').isVisible(), true);
   assert(await page.locator('link[href="/portal/static/redesign.css"]').count() === 1);

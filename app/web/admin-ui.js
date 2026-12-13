@@ -2,7 +2,7 @@
 export function createAdminUI({api, notice, employeeName, getEmployees, onChange}) {
  const $=id=>document.getElementById(id);
  let accounts=[];
- const roles={ADMIN:'Administrator',MANAGER:'Manager',EMPLOYEE:'Pracownik'};
+ const roles={ADMIN:'Administrator',MANAGER:'Manager',HR:'Kadry i płace',EMPLOYEE:'Pracownik'};
  function field(row,value){const td=document.createElement('td');td.textContent=String(value??'—');row.append(td);return td;}
  function action(row,label,fn){const td=document.createElement('td');const button=document.createElement('button');button.type='button';button.className='linkbtn';button.textContent=label;button.addEventListener('click',fn);td.append(button);row.append(td);}
  function renderTable(host,headings,items,renderRow){

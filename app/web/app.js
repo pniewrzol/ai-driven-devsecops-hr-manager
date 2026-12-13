@@ -106,12 +106,12 @@ function clearPortal(message=''){
  sessionGeneration++;
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
- $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();adminUI.reset?.();
+ $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();$('hrRows').replaceChildren();$('hrTotals').textContent='';$('hrEmployee').replaceChildren();$('hrManager').replaceChildren();$('hrForm').reset();$('hrEditForm').reset();adminUI.reset?.();
  for(const id of ['leavePagination','approvalPagination','calendarGrid','calendarDayDetails','calendarBalance','dayOffList','calendarScope','entitlementEmployee'])$(id).replaceChildren();
  $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';$('approvalCount').textContent='';$('approvalCount').hidden=true;$('approvalHistory').replaceChildren();$('approvalHistoryPagination').replaceChildren();
  $('profileForm').reset();$('profileSave').disabled=true;$('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
  for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm','editAccountForm','editEmployeeForm'])$(id).reset();
- for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog','editAccountDialog','editEmployeeDialog'])if($(id).open)$(id).close();
+ for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog','editAccountDialog','editEmployeeDialog','hrEditDialog'])if($(id).open)$(id).close();
  for(const url of documentUrls)URL.revokeObjectURL(url);documentUrls.clear();
 }
 async function clearIdentityTokens(){
@@ -201,6 +201,7 @@ if(typeof document.addEventListener==='function')document.addEventListener('keyd
  if(event.key==='Escape'&&$('appShell').classList.contains('nav-open'))setMobileNav(false);
 });
 function section(id){
+ if(id==='hrView'&&account?.role!=='HR')return;
  if(id==='approvals'&&account?.role!=='MANAGER')return;
  if(id==='new'&&!account?.employee_id)return;
  document.querySelectorAll('.section').forEach(n=>n.classList.toggle('active',n.id===id));
@@ -211,7 +212,7 @@ function section(id){
    else n.removeAttribute('aria-current');
  });
  setMobileNav(false);
- $('feedback').hidden=true;if(id==='profileView')loadProfile().catch(e=>notice(e.message,true));if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
+ $('feedback').hidden=true;if(id==='hrView')loadHR().catch(e=>notice(e.message,true));if(id==='profileView')loadProfile().catch(e=>notice(e.message,true));if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
 document.querySelectorAll('[data-section]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.section)));
 document.querySelectorAll('[data-goto]').forEach(n=>n.addEventListener('click',()=>section(n.dataset.goto)));
 const dateText=v=>new Date(`${v}T12:00:00`).toLocaleDateString('pl-PL');
@@ -389,7 +390,73 @@ $('profilePassword').addEventListener('click',async()=>{
   window.location.assign(url.href);
  }catch(error){notice(error.message,true);}
 });
-async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';document.querySelectorAll('[data-section="new"],[data-goto="new"]').forEach(n=>n.hidden=!data.employee_id);$('teamNav').hidden=data.role==='EMPLOYEE';$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
+function hrParams(){
+ const params=new URLSearchParams();
+ for(const [key,value] of new FormData($('hrForm')))if(String(value).trim())params.set(key,String(value));
+ return params;
+}
+function hrOptions(id,items){
+ const select=$(id),prior=select.value;
+ select.replaceChildren();
+ const all=document.createElement('option');all.value='';all.textContent='Wszyscy';select.append(all);
+ for(const item of items){const option=document.createElement('option');option.value=String(item.id);option.textContent=item.name;select.append(option);}
+ select.value=items.some(x=>String(x.id)===prior)?prior:'';
+}
+async function loadHR(){
+ if(account?.role!=='HR')return;
+ const generation=sessionGeneration;
+ const directory=await api('/hr/directory');
+ if(generation!==sessionGeneration||account?.role!=='HR')return;
+ hrOptions('hrEmployee',directory.employees);hrOptions('hrManager',directory.managers);
+ if(!$('hrYear').value)$('hrYear').value=String(new Date().getFullYear());
+ if(!$('hrMonth').value)$('hrMonth').value=String(new Date().getMonth()+1);
+ await hrReport();
+}
+async function hrReport(){
+ const generation=sessionGeneration;
+ const result=await api('/hr/report?'+hrParams());
+ if(generation!==sessionGeneration||account?.role!=='HR')return;
+ const x=result.totals;
+ $('hrTotals').textContent='Urlop: '+x.vacation_days+' · Chorobowe: '+x.sick_days+' · Inne: '+x.other_days+' · Zdalna: '+x.remote_days+' dni roboczych';
+ const host=$('hrRows');host.replaceChildren();
+ const table=document.createElement('table');table.className='table';
+ const head=document.createElement('thead'),header=document.createElement('tr');
+ for(const label of ['Pracownik','Urlop','Chorobowe','Inne','Zdalna','Limit roczny','Wykorzystane','Oczekujące','Dostępne','Działania']){const th=document.createElement('th');th.textContent=label;header.append(th);}
+ head.append(header);table.append(head);const body=document.createElement('tbody');
+ for(const r of result.employees){
+  const row=document.createElement('tr');cell(row,r.first_name+' '+r.last_name);
+  for(const key of ['vacation_days','sick_days','other_days','remote_days','limit_days','approved_days','pending_days','available_days'])cell(row,String(r[key]));
+  const actions=cell(row,'');
+  actions.append(button('Edytuj',()=>{
+   $('hrEditForm').dataset.employeeId=String(r.employee_id);
+   $('hrFirstName').value=r.first_name;$('hrLastName').value=r.last_name;
+   $('hrLimit').value=String(r.limit_days);$('hrEditYear').textContent=String(result.year);
+   $('hrEditForm').dataset.year=String(result.year);$('hrEditDialog').showModal();
+  }));body.append(row);
+ }
+ table.append(body);host.append(table);
+}
+$('hrForm').addEventListener('submit',async e=>{e.preventDefault();try{await hrReport();}catch(err){notice(err.message,true);}});
+$('hrExport').addEventListener('click',async()=>{
+ if(account?.role!=='HR')return;
+ const generation=sessionGeneration;let url;
+ try{
+  const response=await authorizedFetch('/hr/report.csv?'+hrParams());
+  const blob=await response.blob();
+  if(generation!==sessionGeneration)return;
+  url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='hr-raport.csv';a.click();
+ }catch(e){notice(e.message,true);}finally{if(url)URL.revokeObjectURL(url);}
+});
+$('hrEditCancel').addEventListener('click',()=>$('hrEditDialog').close());
+$('hrEditForm').addEventListener('submit',async e=>{
+ e.preventDefault();const id=e.target.dataset.employeeId,year=e.target.dataset.year;
+ try{
+  await api('/hr/employees/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({first_name:$('hrFirstName').value,last_name:$('hrLastName').value})});
+  await api('/calendar/entitlements/'+id+'/'+year,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({days:Number($('hrLimit').value)})});
+  $('hrEditDialog').close();await loadHR();notice('Zapisano dane i limit.');
+ }catch(err){notice(err.message,true);}
+});
+async function loggedIn(data){$('authLoading').hidden=true;account=data;$('loginScreen').hidden=true;$('appShell').hidden=false;$('accountBadge').textContent=`${data.email} (${data.role})`;$('approvalNav').hidden=data.role!=='MANAGER';$('hrNav').hidden=data.role!=='HR';document.querySelectorAll('[data-section="new"],[data-goto="new"]').forEach(n=>n.hidden=!data.employee_id);$('teamNav').hidden=!['ADMIN','MANAGER'].includes(data.role);$('adminNav').hidden=data.role!=='ADMIN';$('addEmployee').hidden=data.role!=='ADMIN';await refresh();}
 async function setupIdentity(){
  const response=await fetch('/auth/config',{credentials:'same-origin',cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Nie można pobrać konfiguracji logowania.');

@@ -15,7 +15,6 @@ from ..models import Account, Employee, LeaveRequest, AccountAudit
 from ..leave_calendar import working_days
 from ..leave_balances import usage
 from .management import EmployeeEdit
-from .calendar import EntitlementIn, set_entitlement
 
 router = APIRouter(prefix="/hr", tags=["HR reporting"])
 
