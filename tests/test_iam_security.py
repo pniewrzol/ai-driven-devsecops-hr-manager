@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from app.models import Account, AccountAudit
+from app.models import AccountAudit
 from app.routes import iam
 from app.identity_errors import IdentityProviderUnavailable
 
@@ -13,7 +13,7 @@ def test_iam_scope_confirmation_and_audit(setup, login, account_db, monkeypatch)
         return [{"id": "test-session", "start": 1000, "last_access": 2000}] if action == "sessions" else None
     monkeypatch.setattr(iam, "operate", fake)
     employee = login(client, "alice@example.test")
-    manager = login(client, "marta@example.test")
+    login(client, "marta@example.test")
     admin = login(client, "admin@example.test")
     url = f"/iam/accounts/{employee['id']}"
     login(client, "marta@example.test")

@@ -48,7 +48,7 @@ export function createAdminUI({api, notice, employeeName, getEmployees, onChange
      field(row,a.identity_subject?'Powiązane':'Brak powiązania');
      field(row,a.is_active?'Aktywne':'Nieaktywne');
      action(row,'Edytuj konto',()=>openAccountEdit(a));
-     if(a.identity_subject)action(row,'Bezpieczeństwo',()=>openSecurity(a));
+     if(a.identity_subject)action(row,'Bezpieczeństwo',()=>openSecurity(a));else field(row,'—');
    });
    const linked=new Set(accounts.map(a=>a.employee_id).filter(Boolean));
    selectOptions($('accountEmployee'),staff.filter(e=>!linked.has(e.id)).map(e=>[e.id,e.first_name+' '+e.last_name+' — '+e.email]),'Wybierz pracownika');

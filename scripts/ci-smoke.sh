@@ -170,6 +170,7 @@ from pathlib import Path
 from sqlalchemy import text
 from app.database import engine
 from app.keycloak_admin import lookup_identity
+from app.keycloak_security import operate
 with engine.connect() as conn:
     assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261213_07"
     row = conn.execute(text("""SELECT a.identity_issuer, a.identity_uid, t.stored_filename
@@ -181,6 +182,7 @@ with engine.connect() as conn:
     assert conn.execute(text("SELECT has_schema_privilege(\u0027hr_app\u0027, \u0027public\u0027, \u0027CREATE\u0027)")).scalar_one() is False
 assert Path("/app/uploads/ci-sentinel.pdf").read_bytes() == b"%PDF-fictional-ci\n"
 assert lookup_identity(os.environ["CI_SUBJECT"])["username"] == "ci-fictional"
+assert isinstance(operate(os.environ["CI_SUBJECT"], "ci@example.test", "sessions"), list)
 '
 }
 check_services() {
