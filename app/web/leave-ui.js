@@ -5,7 +5,7 @@ function requestCountLabel(count){
  return count+' '+word;
 }
 function calendarEventClass(events){
- const active=events.filter(x=>x.status==='APPROVED'||x.status==='PENDING');
+ const active=events.filter(x=>x.status==='APPROVED'||x.status==='PENDING'||x.status==='CANCEL_REQUESTED');
  if(!active.length)return '';
  // Keep status and request type independent: two different PENDING types
  // must render as mixed, not as one generic pending event.
@@ -24,7 +24,7 @@ function holidayTileLabel(name){
 export function createLeaveUI(deps) {
  const el = id => document.getElementById(id);
  const {api, notice, render, getAccount, getEmployees, getCurrentEmployee, dateText} = deps;
- const statuses={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
+ const statuses={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony',CANCELLED:'Anulowany',CANCEL_REQUESTED:'Prośba o cofnięcie'};
  const types={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
  const labels=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
  const weekdays=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
@@ -65,13 +65,16 @@ export function createLeaveUI(deps) {
    });
  }
  async function loadApprovalPage(){
-   if(getAccount()?.role==='EMPLOYEE')return;
+   if(getAccount()?.role!=='MANAGER')return;
    const params=paramsFromForm('approvalSearchForm');
    params.set('page',String(approvalPage));
    params.set('page_size','20');
-   params.set('status','PENDING');
+   params.set('status','QUEUE');
    params.set('approval_only','true');
-   const result=await api('/leaves/search?'+params.toString());
+   const [result,queue]=await Promise.all([api('/leaves/search?'+params.toString()),api('/leaves/search?approval_only=true&status=QUEUE&page_size=1')]);
+   if(getAccount()?.role!=='MANAGER')return;
+   el('approvalCount').textContent=String(queue.total);
+   el('approvalCount').hidden=false;
    render('approvalRequests',result.items,true);
    addPager('approvalPagination',result,async next=>{
      approvalPage=next;
@@ -80,7 +83,7 @@ export function createLeaveUI(deps) {
    await loadApprovalHistoryPage();
  }
  async function loadApprovalHistoryPage(){
-   if(getAccount()?.role==='EMPLOYEE')return;
+   if(getAccount()?.role!=='MANAGER')return;
    const params=paramsFromForm('approvalSearchForm');
    params.set('page',String(historyPage));
    params.set('page_size','20');

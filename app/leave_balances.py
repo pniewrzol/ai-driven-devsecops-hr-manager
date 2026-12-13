@@ -20,7 +20,7 @@ def usage(db: Session, employee_id: int, year: int) -> dict:
     leaves = db.scalars(select(LeaveRequest).where(
         LeaveRequest.employee_id == employee_id,
         LeaveRequest.leave_type == "VACATION",
-        LeaveRequest.status.in_(("APPROVED", "PENDING")),
+        LeaveRequest.status.in_(("APPROVED", "PENDING", "CANCEL_REQUESTED")),
         LeaveRequest.start_date <= last,
         LeaveRequest.end_date >= first,
     )).all()
@@ -30,7 +30,7 @@ def usage(db: Session, employee_id: int, year: int) -> dict:
         count = working_days_by_year(
             db, max(first, leave.start_date), min(last, leave.end_date), holidays=holidays
         ).get(year, 0)
-        if leave.status == "APPROVED":
+        if leave.status in ("APPROVED", "CANCEL_REQUESTED"):
             approved += count
         else:
             pending += count

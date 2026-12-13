@@ -25,6 +25,8 @@ STATUSES = {
     "PENDING": "Oczekujący",
     "APPROVED": "Zatwierdzony",
     "REJECTED": "Odrzucony",
+    "CANCEL_REQUESTED": "Zatwierdzony – prośba o cofnięcie",
+    "CANCELLED": "Anulowany",
 }
 
 

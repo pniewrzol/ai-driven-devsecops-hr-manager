@@ -6,7 +6,7 @@ export type Kind = 'VACATION' | 'SICK' | 'REMOTE_WORK' | 'OTHER';
 export const labels = {
   VACATION: 'Urlop wypoczynkowy', SICK: 'Zwolnienie lekarskie', REMOTE_WORK: 'Praca zdalna', OTHER: 'Inne',
 };
-export const statusLabel = { PENDING: 'Oczekujący', APPROVED: 'Zaakceptowany', REJECTED: 'Odrzucony' };
+export const statusLabel = { PENDING: 'Oczekujący', APPROVED: 'Zaakceptowany', REJECTED: 'Odrzucony', CANCELLED: 'Anulowany', CANCEL_REQUESTED: 'Prośba o cofnięcie' };
 type Status = keyof typeof statusLabel;
 export type Leave = { id: number; employee_id: number; leave_type: Kind; status: Status; start_date: string; end_date: string; reason: string };
 export type Balance = { year: number; limit_days: number; approved_days: number; pending_days: number; available_days: number };
@@ -134,7 +134,7 @@ export async function decide(manager: Session, leave: Leave, status: 'APPROVED' 
   await row.getByRole('button', { name: 'Szczegóły', exact: true }).click();
   await expect(page.locator('#detailContent')).toContainText(leave.reason);
   await page.locator('#closeDetails').click();
-  if (status === 'REJECTED') page.once('dialog', dialog => dialog.accept());
+  if (status === 'REJECTED') page.once('dialog', dialog => dialog.accept('Fikcyjne uzasadnienie QA'));
   const response = await actionResponse(page, '/leaves/' + leave.id + '/status', 'PATCH', () =>
     row.getByRole('button', { name: status === 'APPROVED' ? 'Zatwierdź' : 'Odrzuć', exact: true }).click());
   const decided = await mutation(response, 200);

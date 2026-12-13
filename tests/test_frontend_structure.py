@@ -64,3 +64,36 @@ def test_favicon_is_local_and_present():
     root = ElementTree.parse(WEB / "favicon.svg").getroot()
     assert root.tag == "{http://www.w3.org/2000/svg}svg"
     assert root.attrib["viewBox"] == "0 0 64 64"
+
+
+def test_portal_sections_are_not_nested_inside_filter_disclosure():
+    from html.parser import HTMLParser
+
+    class PortalParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.details = []
+            self.sections = set()
+            self.filters = 0
+
+        def handle_starttag(self, tag, attrs):
+            values = dict(attrs)
+            if tag == "details":
+                self.details.append(values.get("class", ""))
+                if "filter-disclosure" in self.details[-1].split():
+                    self.filters += 1
+            if tag == "section" and "section" in values.get("class", "").split():
+                assert not self.details, f"Section {values.get('id')} nested inside details"
+                self.sections.add(values.get("id"))
+
+        def handle_endtag(self, tag):
+            if tag == "details":
+                assert self.details, "Unmatched closing details tag"
+                self.details.pop()
+
+    parser = PortalParser()
+    parser.feed(HTML)
+    assert not parser.details, "Unclosed details element"
+    assert parser.filters == 1
+    assert {"requests", "approvals", "calendarView", "profileView", "hrView",
+            "administration", "new", "teamView"} <= parser.sections
