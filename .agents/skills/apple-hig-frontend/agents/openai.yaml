@@ -1,0 +1,4 @@
+interface:
+  display_name: "Apple HIG Frontend"
+  short_description: "Design and review web interfaces with Apple HIG principles"
+  default_prompt: "Use $apple-hig-frontend to review this screen for visual hierarchy, responsive layout, and accessible interactions."

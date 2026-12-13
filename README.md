@@ -123,6 +123,17 @@ W projekcie są testy Python i JavaScript. GitHub Actions uruchamia testy, skano
 
 Zabezpieczenia obejmują między innymi: uwierzytelnianie przez Keycloak, uprawnienia do danych, kontrolę dostępu do PDF, limit 5 MiB na plik i zablokowanie historycznej trasy Path Traversal. Weryfikacja PDF jest podstawowa — nie zastępuje antywirusa ani pełnej analizy dokumentów.
 
+## Projektowanie interfejsu w Codex
+
+Repozytorium zawiera [Apple HIG Frontend](.agents/skills/apple-hig-frontend/SKILL.md). Po pobraniu zmian otwórz projekt w Codex i rozpocznij nową sesję. Możesz użyć `$apple-hig-frontend` bez osobnej instalacji. Przykładowe polecenie
+
+```text
+$apple-hig-frontend Oceń formularz „Złóż wniosek” na telefonie i komputerze.
+Sprawdź obsługę klawiaturą i czytelność błędów w obu motywach. Nie zmieniaj kodu.
+```
+
+Jeśli pracujesz bez Codex, możesz skorzystać bezpośrednio z zasad [wyglądu](.agents/skills/apple-hig-frontend/references/visual-system.md), [interakcji](.agents/skills/apple-hig-frontend/references/interactions.md) i [weryfikacji dostępności](.agents/skills/apple-hig-frontend/references/verification.md).
+
 ## Dokumentacja i dalsze etapy
 
 **[Otwórz centralny spis dokumentacji](docs/README.md)** — jeden punkt startowy dla programistów, operatorów i testerów.
