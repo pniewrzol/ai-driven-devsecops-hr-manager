@@ -98,3 +98,13 @@ class AccountAudit(Base):
     action: Mapped[str] = mapped_column(String(40), nullable=False)
     changed_fields: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+class LeaveDecision(Base):
+    __tablename__ = "leave_decisions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    leave_id: Mapped[int] = mapped_column(ForeignKey("leave_requests.id"), nullable=False, index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), nullable=False)
+    previous_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    new_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

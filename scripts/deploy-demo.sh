@@ -116,7 +116,7 @@ else
 fi
 version=$(compose exec -T db psql -X -U hr_owner -d hr -tAc \
   'SELECT version_num FROM alembic_version;' | tr -d '[:space:]') || die "Brak wersji Alembic."
-[[ "$version" == 20261213_06 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
+[[ "$version" == 20261213_07 ]] || die "Nieznana wersja schematu: $version; wymagany backup i ręczna migracja."
 log "Keycloak"
 if ! compose up -d --wait keycloak; then
   printf '\n=== LOGI KEYCLOAK PO NIEUDANYM STARCIE ===\n' >&2
