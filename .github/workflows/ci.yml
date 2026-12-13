@@ -1,4 +1,4 @@
-name: Phase 3 CI
+name: CI/CD - Build, Test & Publish
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ defaults:
 
 jobs:
   tests:
-    name: Application tests
+    name: Test - Application & Database
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -27,7 +27,7 @@ jobs:
       HR_UPLOAD_DIR: /tmp/hr-ci-uploads
       TEST_POSTGRES_URL: postgresql+psycopg://hr_test:disposable-test-password@127.0.0.1:5432/hr_test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Start disposable PostgreSQL for integration tests
@@ -68,6 +68,10 @@ jobs:
               assert definition["image"] == prefix + suffix + ":" + os.environ["GITHUB_SHA"]
           assert all(p["host_ip"] == "127.0.0.1" for p in cfg["services"]["caddy"]["ports"])
           PY
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Validate portal, calendar and administration JavaScript syntax
         run: |
           node --check app/web/app.js
@@ -90,11 +94,11 @@ jobs:
           node --test "${unit_tests[@]}"
 
   security:
-    name: Source and dependency security gate
+    name: Security - SAST & SCA
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -137,18 +141,22 @@ jobs:
           if-no-files-found: error
 
   portal-e2e:
-    name: Portal E2E (simulated IAM)
+    name: Test - Portal E2E (Mock IAM)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
-      - run: npm install --no-save --no-package-lock playwright@1.62.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Run isolated portal scenarios
         run: |
@@ -164,16 +172,16 @@ jobs:
           if-no-files-found: warn
 
   browser-e2e:
-    name: Browser E2E gate
+    name: Test - Browser E2E
     uses: ./.github/workflows/browser-e2e.yml
 
   image:
-    name: Build, scan and smoke-test image
+    name: Build - Scan & Validate Images
     needs: [tests, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -207,6 +215,8 @@ jobs:
           trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
             --format json --output reports/trivy.json hr-leave-manager:ci || status=1
           config=$(docker compose --env-file .env.example config --format json)
+          # Validate every service recipe, but scan each identical image ID once.
+          declare -A scanned=()
           for service in db identity-db keycloak caddy; do
             image=$(jq -er --arg service "$service" '.services[$service].image' <<< "$config")
             recipe=$(jq -er --arg service "$service" '.services[$service].build.dockerfile' <<< "$config")
@@ -217,7 +227,12 @@ jobs:
                 exit 1
               fi
             done < <(grep -Ei '^[[:space:]]*FROM[[:space:]]' "$recipe")
-            docker image inspect --format '{{.Id}}' "$image"
+            image_id=$(docker image inspect --format '{{.Id}}' "$image")
+            if [[ -n "${scanned[$image_id]:-}" ]]; then
+              echo "Image for $service already scanned as ${scanned[$image_id]}"
+              continue
+            fi
+            scanned[$image_id]=$service
             case "$service" in db) report=postgres ;; *) report=$service ;; esac
             trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
               --format json --output "reports/trivy-$report.json" "$image" || status=1
@@ -302,7 +317,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish approved main image to GHCR
+    name: Publish - GHCR
     needs: [image, browser-e2e, portal-e2e]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
@@ -335,3 +350,37 @@ jobs:
             digest=$(docker image inspect "$target" --format '{{index .RepoDigests 0}}')
             printf -- '- %s : %s\n' "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  summary:
+    name: Report - CI/CD Summary
+    if: ${{ always() }}
+    needs: [tests, security, portal-e2e, browser-e2e, image, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      TESTS: ${{ needs.tests.result }}
+      SECURITY: ${{ needs.security.result }}
+      PORTAL: ${{ needs.portal-e2e.result }}
+      BROWSER: ${{ needs.browser-e2e.result }}
+      IMAGE: ${{ needs.image.result }}
+      PUBLISH: ${{ needs.publish.result }}
+    steps:
+      - name: Report observed job conclusions
+        run: |
+          {
+            printf '### HR Manager CI/CD\n\nCommit: `%s`\n\n' "$GITHUB_SHA"
+            printf '| Gate | Result |\n|---|---|\n'
+            printf '| Application & Database | %s |\n' "$TESTS"
+            printf '| SAST & SCA | %s |\n' "$SECURITY"
+            printf '| Portal E2E | %s |\n' "$PORTAL"
+            printf '| Browser E2E | %s |\n' "$BROWSER"
+            printf '| Image build, scan & validation | %s |\n' "$IMAGE"
+            printf '| GHCR publication | %s |\n' "$PUBLISH"
+            printf '\nPublication is expected to be skipped outside a push to main.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$TESTS" "$SECURITY" "$PORTAL" "$BROWSER" "$IMAGE"; do
+            test "$result" = success || exit 1
+          done
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            test "$PUBLISH" = success
+          fi
