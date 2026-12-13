@@ -108,7 +108,8 @@ async function main() {
   assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
 
   stage = 'responsive portal navigation and UI design';
-  assert.equal(await page.locator('#primarySidebar .nav').count(), 7);
+  assert.equal(await page.locator('#primarySidebar .nav').count(), 8);
+  assert.equal(await page.locator('#primarySidebar [data-section=profileView]').isVisible(), true);
   assert.equal(await page.locator('#dashboard').isVisible(), true);
   assert(await page.locator('link[href="/portal/static/redesign.css"]').count() === 1);
   await page.setViewportSize({width: 390, height: 844});
@@ -126,6 +127,27 @@ async function main() {
   await page.locator('#primarySidebar [data-section=dashboard]').click();
   await page.locator('#dashboard').waitFor({state:'visible'});
   assert.equal(await page.locator('#primarySidebar [data-section=dashboard]').getAttribute('aria-current'),'page');
+
+  stage = 'self-service profile with real IAM';
+  await page.locator('#primarySidebar [data-section=profileView]').click();
+  await page.locator('#profileSave').waitFor({state:'visible'});
+  await page.waitForFunction(() => !document.querySelector('#profileSave').disabled);
+  assert.equal(await page.locator('#profileLogin').inputValue(), 'browser@example.test');
+  assert.equal(await page.locator('#profileLogin').getAttribute('readonly'), '');
+  await page.locator('#profilePhone').fill('+48 123 456 789');
+  await page.locator('#profileEmail').fill('browser-contact@example.test');
+  await page.locator('#profileSave').click();
+  await page.locator('#feedback').filter({hasText:'Zapisano dane kontaktowe.'}).waitFor({state:'visible'});
+  await page.reload();
+  await page.locator('#appShell').waitFor({state:'visible'});
+  await page.locator('#primarySidebar [data-section=profileView]').click();
+  await page.waitForFunction(() => !document.querySelector('#profileSave').disabled);
+  assert.equal(await page.locator('#profilePhone').inputValue(), '+48 123 456 789');
+  assert.equal(await page.locator('#profileEmail').inputValue(), 'browser-contact@example.test');
+  await page.locator('#profilePhone').fill('');
+  await page.locator('#profileEmail').fill('');
+  await page.locator('#profileSave').click();
+  await page.locator('#feedback').filter({hasText:'Zapisano dane kontaktowe.'}).waitFor({state:'visible'});
 
   stage = 'SSO continuity after full page reload';
   await page.reload();
