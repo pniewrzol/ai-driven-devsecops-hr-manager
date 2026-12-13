@@ -31,6 +31,7 @@ applyTheme();
 
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
 const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony',CANCELLED:'Anulowany',CANCEL_REQUESTED:'Prośba o cofnięcie'};
+let iamTarget=null,iamRequest=0,iamBusy=false;
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
 let requireFreshLogin = false;
 const documentUrls=new Set();
@@ -104,6 +105,7 @@ function notice(s,error=false){if(!account)return;const el=$('feedback');el.hidd
 function clearPortal(message=''){
  $('authLoading').hidden=true;
  sessionGeneration++;
+ iamRequest++;iamTarget=null;$('iamSessions').replaceChildren();$('iamTarget').textContent='';$('iamStatus').textContent='';if($('iamDialog').open)$('iamDialog').close();
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
  $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();$('hrRows').replaceChildren();$('hrTotals').textContent='';$('hrEmployee').replaceChildren();$('hrManager').replaceChildren();$('hrForm').reset();$('hrEditForm').reset();adminUI.reset?.();
@@ -276,7 +278,7 @@ function render(target,rows,approvals=false){const host=$(target);host.replaceCh
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){group.append(actionButton('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Usuń PDF',async()=>{if(!window.confirm('Usunąć fikcyjny PDF '+a.original_filename+'?'))return;try{await api('/attachments/'+a.id,{method:'DELETE'});await refresh();notice('Usunięto PDF.');}catch(e){notice(e.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  Array.from(tr.children).forEach((td,index)=>td.setAttribute('data-label',(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje'])[index]));body.append(tr);}table.append(body);host.append(table);
 }
-const adminUI=createAdminUI({api,notice,employeeName,getEmployees:()=>employees,onChange:()=>refresh()});
+const adminUI=createAdminUI({api,notice,employeeName,getEmployees:()=>employees,onChange:()=>refresh(),openSecurity:openIAM});
 const teamUI=createTeamUI({api,notice});
 const leaveUI=createLeaveUI({
   api,notice,render,
@@ -581,3 +583,49 @@ $('logoutButton').addEventListener('click',async()=>{
   $('loginError').textContent=message;
  }
 });
+
+
+function openIAM(target){
+ if(!account||!target||!(target.id===account.id||account.role==='ADMIN'))return;
+ iamTarget={id:target.id,email:target.email};$('iamTarget').textContent=target.email;
+ $('iamPassword').hidden=account.role!=='ADMIN'||target.id===account.id;
+ $('iamSessions').replaceChildren();$('iamStatus').textContent='';
+ if(!$('iamDialog').open)$('iamDialog').showModal();void loadIAM();
+}
+async function loadIAM(){
+ if(!iamTarget||!account)return;
+ const target=iamTarget.id,generation=sessionGeneration,request=++iamRequest;
+ $('iamSessions').replaceChildren();$('iamStatus').textContent='Ładowanie sesji…';
+ try{
+  const rows=await api('/iam/accounts/'+target+'/sessions');
+  if(generation!==sessionGeneration||request!==iamRequest||!$('iamDialog').open)return;
+  $('iamStatus').textContent=rows.length?'Aktywne sesje: '+rows.length:'Brak aktywnych sesji.';
+  for(const session of rows){
+   const line=document.createElement('p');
+   const format=value=>typeof value==='number'?new Date(value).toLocaleString('pl-PL'):'—';
+   line.textContent='Rozpoczęcie: '+format(session.start)+' · Ostatnia aktywność: '+format(session.last_access)+' ';
+   const end=document.createElement('button');end.type='button';end.className='secondary';end.textContent='Zakończ sesję';
+   end.addEventListener('click',()=>iamAction('end-session',session.id));line.append(end);$('iamSessions').append(line);
+  }
+ }catch(error){if(generation===sessionGeneration&&request===iamRequest)$('iamStatus').textContent=error.message;}
+}
+async function iamAction(action,sessionId){
+ if(!account||!iamTarget||iamBusy)return;
+ const target=iamTarget.id,generation=sessionGeneration;
+ const question=action==='password-change'?'Wymusić zmianę hasła przy następnym logowaniu?':'Zakończyć wybrane sesje?';
+ if(!window.confirm(question))return;
+ iamBusy=true;
+ try{
+  await api('/iam/accounts/'+target+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(sessionId?{confirm:true,session_id:sessionId}:{confirm:true})});
+  if(generation!==sessionGeneration)return;
+  if(action==='logout'&&target===account.id){await signOutLocally('Sesje zostały zakończone.');return;}
+  if(iamTarget?.id===target&&$('iamDialog').open){await loadIAM();notice('Operacja bezpieczeństwa wykonana.');}
+ }catch(error){if(generation===sessionGeneration)$('iamStatus').textContent=error.message;}
+ finally{iamBusy=false;}
+}
+$('profileSessions').addEventListener('click',()=>openIAM(account));
+$('iamReload').addEventListener('click',loadIAM);
+$('iamPassword').addEventListener('click',()=>iamAction('password-change'));
+$('iamLogout').addEventListener('click',()=>iamAction('logout'));
+$('iamClose').addEventListener('click',()=>{$('iamDialog').close();iamRequest++;iamTarget=null;$('iamSessions').replaceChildren();});
