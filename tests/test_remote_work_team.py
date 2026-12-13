@@ -73,10 +73,10 @@ def test_manager_team_availability_is_scoped_and_uses_approved_only(setup, login
     assert "reason" not in scoped.text and "attachment" not in scoped.text
 
     login(client, "admin@example.test")
-    assert client.patch(f"/leaves/{c}/status", json={"status": "APPROVED"}).status_code == 200
+    assert client.patch(f"/leaves/{c}/status", json={"status": "APPROVED"}).status_code == 403
     all_team = client.get("/team/availability", params={"day": "2027-06-07"}).json()
     assert all_team["total"] == 4  # Manager, Alice, Bob, Celia: all active linked HR accounts
-    assert {row["employee_id"]: row["status"] for row in all_team["employees"]}[celia] == "ABSENT_SICK"
+    assert {row["employee_id"]: row["status"] for row in all_team["employees"]}[celia] == "ON_SITE_PLANNED"
     assert "private medical note" not in str(all_team)
     # A statutory holiday takes precedence over planned remote work or an absence.
     holiday = client.get("/team/availability", params={"day": "2027-12-25"}).json()

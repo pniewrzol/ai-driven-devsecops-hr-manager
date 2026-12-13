@@ -40,15 +40,19 @@ class LeaveStatus(str, Enum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
+    CANCEL_REQUESTED = "CANCEL_REQUESTED"
+    CANCELLED = "CANCELLED"
 
 
 class StatusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     status: LeaveStatus
+    reason: str | None = Field(default=None, max_length=1000)
 
     @field_validator("status")
     @classmethod
     def final_status_only(cls, value: LeaveStatus) -> LeaveStatus:
-        if value == LeaveStatus.PENDING:
+        if value not in (LeaveStatus.APPROVED, LeaveStatus.REJECTED):
             raise ValueError("Only APPROVED or REJECTED are valid status updates")
         return value
 
@@ -71,3 +75,10 @@ class AttachmentOut(BaseModel):
     leave_id: int
     original_filename: str
     uploaded_at: datetime
+
+class CancellationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str | None = Field(default=None, max_length=1000)
+
+class CancellationDecision(CancellationIn):
+    accept: bool = Field(strict=True)

@@ -139,7 +139,8 @@ async function main() {
   assert.equal(unauth, 401, 'API must reject a request without bearer credentials');
 
   stage = 'responsive portal navigation and UI design';
-  assert.equal(await page.locator('#primarySidebar .nav').count(), 7);
+  assert.equal(await page.locator('#primarySidebar .nav').count(), 9);
+  assert.equal(await page.locator('#primarySidebar [data-section=profileView]').isVisible(), true);
   assert.equal(await page.locator('#dashboard').isVisible(), true);
   assert(await page.locator('link[href="/portal/static/redesign.css"]').count() === 1);
   await page.setViewportSize({width: 390, height: 844});
@@ -157,6 +158,27 @@ async function main() {
   await page.locator('#primarySidebar [data-section=dashboard]').click();
   await page.locator('#dashboard').waitFor({state:'visible'});
   assert.equal(await page.locator('#primarySidebar [data-section=dashboard]').getAttribute('aria-current'),'page');
+
+  stage = 'self-service profile with real IAM';
+  await page.locator('#primarySidebar [data-section=profileView]').click();
+  await page.locator('#profileSave').waitFor({state:'visible'});
+  await page.waitForFunction(() => !document.querySelector('#profileSave').disabled);
+  assert.equal(await page.locator('#profileLogin').inputValue(), 'browser@example.test');
+  assert.equal(await page.locator('#profileLogin').getAttribute('readonly'), '');
+  await page.locator('#profilePhone').fill('+48 123 456 789');
+  await page.locator('#profileEmail').fill('browser-contact@example.test');
+  await page.locator('#profileSave').click();
+  await page.locator('#feedback').filter({hasText:'Zapisano dane kontaktowe.'}).waitFor({state:'visible'});
+  await page.reload();
+  await page.locator('#appShell').waitFor({state:'visible'});
+  await page.locator('#primarySidebar [data-section=profileView]').click();
+  await page.waitForFunction(() => !document.querySelector('#profileSave').disabled);
+  assert.equal(await page.locator('#profilePhone').inputValue(), '+48 123 456 789');
+  assert.equal(await page.locator('#profileEmail').inputValue(), 'browser-contact@example.test');
+  await page.locator('#profilePhone').fill('');
+  await page.locator('#profileEmail').fill('');
+  await page.locator('#profileSave').click();
+  await page.locator('#feedback').filter({hasText:'Zapisano dane kontaktowe.'}).waitFor({state:'visible'});
 
   stage = 'SSO continuity after full page reload';
   await page.reload();
@@ -309,14 +331,14 @@ async function main() {
       await rolePage.locator('#saveTOTPBtn').click();
       await rolePage.locator('#appShell').waitFor({state:'visible', timeout:60000});
       assert.match(await rolePage.locator('#accountBadge').textContent(), new RegExp(role));
-      assert.equal(await rolePage.locator('#approvalNav').isVisible(), true);
+      assert.equal(await rolePage.locator('#approvalNav').isVisible(), role === 'MANAGER');
       assert.equal(await rolePage.locator('#teamNav').isVisible(), true);
       assert.equal(await rolePage.locator('#adminNav').isVisible(), role === 'ADMIN');
       await rolePage.locator('[data-section=teamView]').click();
       await rolePage.locator('#teamAvailability').waitFor({state:'visible'});
-      await rolePage.locator('[data-section=approvals]').click();
-      await rolePage.locator('#approvalRequests').waitFor({state:'visible'});
       if (role === 'MANAGER') {
+        await rolePage.locator('[data-section=approvals]').click();
+        await rolePage.locator('#approvalRequests').waitFor({state:'visible'});
         stage = 'manager approval';
         const approval = rolePage.locator('#approvalRequests').getByRole('button', {name:'Zatwierdź'}).first();
         await approval.waitFor({state:'visible'});
@@ -336,7 +358,6 @@ async function main() {
       console.log(role + ' passed real Keycloak MFA enrollment, role navigation, workflow, and logout.');
     } finally { await roleContext.close(); }
   }
-
   stage = 'request security checks';
   let credentialSubmission = false;
   const tokenPayloads = await Promise.all(tokenResults);
@@ -368,7 +389,6 @@ async function main() {
 
 main().catch(async error => {
   console.error(`Browser smoke failed during ${stage}: ${error.name}`);
-  if (error instanceof assert.AssertionError) console.error(error.message);
   if (page && !process.env.BROWSER_CA_PROBE) {
     for (const response of responses) {
       const path = new URL(response.url()).pathname;

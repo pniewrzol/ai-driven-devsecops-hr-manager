@@ -361,7 +361,8 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
     from fastapi import HTTPException
     from sqlalchemy.orm import Session
 
-    from app.models import Account, Employee, LeaveRequest
+    from app.models import Account, Employee, LeaveRequest, LeaveDecision
+    from sqlalchemy import select
     from app.routes import leaves as leave_routes
     from app.schemas import StatusPatch
 
@@ -385,20 +386,21 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
         db.commit()
 
     ready = Barrier(2, timeout=15)
-    original_require_manager = leave_routes.require_manager_of
+    original_locked_leave = leave_routes._locked_leave
 
-    def synchronize_after_initial_read(db, account, employee_id):
-        original_require_manager(db, account, employee_id)
-        # Oba wątki zdążyły już odczytać stare PENDING przed blokadą.
+    def synchronize_before_lock(db, account, leave_id):
+        # Oba żądania rozpoczynają decyzję przed uzyskaniem blokad.
+        # Nie czekamy na drugi wątek podczas posiadania blokady rekordu.
         ready.wait()
+        return original_locked_leave(db, account, leave_id)
 
-    monkeypatch.setattr(leave_routes, "require_manager_of", synchronize_after_initial_read)
+    monkeypatch.setattr(leave_routes, "_locked_leave", synchronize_before_lock)
 
     def decide(status):
         with Session(postgres_engine) as db:
             actor = db.get(Account, account_id)
             try:
-                leave_routes.update_status(leave_id, StatusPatch(status=status), db, actor)
+                leave_routes.update_status(leave_id, StatusPatch(status=status, reason="Fikcyjna decyzja testowa"), db, actor)
                 return 200
             except HTTPException as exc:
                 db.rollback()
@@ -411,4 +413,10 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
 
     assert results == [200, 409]
     with Session(postgres_engine) as db:
-        assert db.get(LeaveRequest, leave_id).status in {"APPROVED", "REJECTED"}
+        final = db.get(LeaveRequest, leave_id).status
+        assert final in {"APPROVED", "REJECTED"}
+        events = db.scalars(select(LeaveDecision).where(LeaveDecision.leave_id == leave_id)).all()
+        assert len(events) == 1
+        assert events[0].previous_status == "PENDING"
+        assert events[0].new_status == final
+        assert events[0].actor_id == account_id

@@ -58,7 +58,7 @@ def team_availability(
     ids = [employee.id for employee in employees]
     approved = db.scalars(select(LeaveRequest).where(
         LeaveRequest.employee_id.in_(ids),
-        LeaveRequest.status == "APPROVED",
+        LeaveRequest.status.in_(("APPROVED", "CANCEL_REQUESTED")),
         LeaveRequest.start_date <= chosen,
         LeaveRequest.end_date >= chosen,
     )).all() if ids else []
