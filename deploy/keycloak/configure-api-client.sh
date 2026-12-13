@@ -52,3 +52,36 @@ if ! "$kcadm" add-roles -r hr --uusername service-account-hr-api \
     exit 1
 fi
 printf "Configured the HR API client with read-only Keycloak user lookup access.\n"
+
+# Provision a separate confidential service account; existing realms are
+# updated explicitly instead of assuming startup realm import overwrites them.
+iam_secret=$(tr -d "\r\n" < /run/secrets/keycloak_iam_client_secret)
+case "$iam_secret" in
+    ''|*[!0-9a-fA-F]*) echo "Invalid IAM client secret" >&2; exit 1 ;;
+esac
+iam_id=$("$kcadm" get clients -r hr -q clientId=hr-iam-admin --fields id --format csv --noquotes)
+if [ -z "$iam_id" ]; then
+    "$kcadm" create clients -r hr -s clientId=hr-iam-admin -s protocol=openid-connect \
+        -s enabled=true -s publicClient=false -s serviceAccountsEnabled=true \
+        -s standardFlowEnabled=false -s implicitFlowEnabled=false -s directAccessGrantsEnabled=false \
+        -s fullScopeAllowed=false -s "secret=$iam_secret" >/dev/null 2>&1
+    iam_id=$("$kcadm" get clients -r hr -q clientId=hr-iam-admin --fields id --format csv --noquotes)
+fi
+test -n "$iam_id"
+"$kcadm" update "clients/$iam_id" -r hr -s publicClient=false -s serviceAccountsEnabled=true \
+    -s standardFlowEnabled=false -s implicitFlowEnabled=false -s directAccessGrantsEnabled=false \
+    -s fullScopeAllowed=false -s "secret=$iam_secret" >/dev/null 2>&1
+"$kcadm" update "clients/$iam_id/default-client-scopes/$admin_scope" -r hr --no-merge
+# Keycloak built-in manage-users is broader than the portal's narrow API.
+# No realm-admin, manage-realm or manage-clients grants are added.
+"$kcadm" add-roles -r hr --uusername service-account-hr-iam-admin \
+    --cclientid realm-management --rolename manage-users --rolename view-users >/dev/null 2>&1
+realm_management_id=$("$kcadm" get clients -r hr -q clientId=realm-management --fields id --format csv --noquotes)
+test -n "$realm_management_id"
+# Explicitly permit these roles in the service token with fullScopeAllowed=false.
+for role in manage-users view-users; do
+    "$kcadm" get "clients/$realm_management_id/roles/$role" -r hr --fields id,name,clientRole,containerId |
+        awk 'BEGIN {print "["} {print} END {print "]"}' |
+        "$kcadm" create "clients/$iam_id/scope-mappings/clients/$realm_management_id" -r hr -f - >/dev/null 2>&1
+done
+printf 'Configured separate IAM service client.\n'

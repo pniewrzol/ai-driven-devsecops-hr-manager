@@ -11,6 +11,7 @@ export HR_DB_OWNER_SECRET_FILE="$scratch/owner" HR_DB_APP_SECRET_FILE="$scratch/
 export HR_KEYCLOAK_DB_SECRET_FILE="$scratch/keycloak-db"
 export HR_KEYCLOAK_ADMIN_SECRET_FILE="$scratch/keycloak-admin"
 export HR_KEYCLOAK_API_CLIENT_SECRET_FILE="$scratch/keycloak-api"
+export HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE="$scratch/keycloak-iam"
 export BROWSER_USER_PASSWORD_FILE="$scratch/user"
 export HR_LOCAL_CA_CERT_FILE="$scratch/root.crt"
 export HR_CADDY_IP=127.0.0.1
@@ -23,7 +24,7 @@ cleanup() {
   "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || printf 'Could not remove project %s; clean it up manually.\n' "$project" >&2
   docker image rm "$HR_APP_IMAGE" >/dev/null 2>&1 || true
   docker image rm "${project}-verifier:latest" >/dev/null 2>&1 || true
-  rm -f "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE" "$HR_LOCAL_CA_CERT_FILE"
+  rm -f "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE" "$HR_LOCAL_CA_CERT_FILE"
   rmdir "$scratch" 2>/dev/null || true
   exit "$status"
 }
@@ -31,11 +32,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 umask 077
-for file in "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE"; do
+for file in "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE"; do
   openssl rand -hex 32 > "$file"
 done
 printf 'Aa1!%s\n' "$(openssl rand -hex 24)" > "$BROWSER_USER_PASSWORD_FILE"
-chmod 644 "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE"
+chmod 644 "$HR_DB_OWNER_SECRET_FILE" "$HR_DB_APP_SECRET_FILE" "$HR_KEYCLOAK_DB_SECRET_FILE" "$HR_KEYCLOAK_ADMIN_SECRET_FILE" "$HR_KEYCLOAK_API_CLIENT_SECRET_FILE" "$HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE" "$BROWSER_USER_PASSWORD_FILE"
 
 stage='deployment image builds'
 "${compose[@]}" build app db keycloak caddy

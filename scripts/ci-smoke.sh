@@ -25,7 +25,7 @@ compose() {
     HR_HTTP_BIND=127.0.0.1 HR_HTTPS_BIND=127.0.0.1 HR_HTTP_PORT=0 HR_HTTPS_PORT=0 \
     HR_DB_OWNER_SECRET_FILE="$scratch/owner" HR_DB_APP_SECRET_FILE="$scratch/app" \
     HR_KEYCLOAK_DB_SECRET_FILE="$scratch/keycloak-db" HR_KEYCLOAK_ADMIN_SECRET_FILE="$scratch/keycloak-admin" \
-    HR_KEYCLOAK_API_CLIENT_SECRET_FILE="$scratch/keycloak-api" HR_LOCAL_CA_CERT_FILE="$scratch/$project.crt" \
+    HR_KEYCLOAK_API_CLIENT_SECRET_FILE="$scratch/keycloak-api" HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE="$scratch/keycloak-iam" HR_LOCAL_CA_CERT_FILE="$scratch/$project.crt" \
     docker compose --env-file "$scratch/empty.env" --project-name "$project" \
       -f "$root/compose.yaml" -f "$root/scripts/ci-smoke.compose.yaml" "$@"
 }
@@ -58,7 +58,7 @@ cleanup() {
       fi
     done
   fi
-  rm -f "$scratch/owner" "$scratch/app" "$scratch/keycloak-db" "$scratch/keycloak-admin" "$scratch/keycloak-api" \
+  rm -f "$scratch/owner" "$scratch/app" "$scratch/keycloak-db" "$scratch/keycloak-admin" "$scratch/keycloak-api" "$scratch/keycloak-iam" \
     "$scratch/empty.env" "$scratch/$source_project.crt" "$scratch/$restore_project.crt" \
     "$scratch/$source_project.json" "$scratch/$restore_project.json" "$scratch/$source_project.cleanup.json" "$scratch/$restore_project.cleanup.json" \
     "$scratch/hr.dump" "$scratch/identity.dump" "$scratch/pdf.tar"
@@ -107,13 +107,13 @@ actual_binds = {(service, mount['target']): Path(mount['source'])
 assert actual_binds == binds, f'Unexpected bind mounts: {actual_binds}'
 assert sum(len(spec.get('volumes', [])) for spec in config['services'].values()) == len(mounts) + len(binds)
 secrets = {'db_owner_password': 'owner', 'db_app_password': 'app', 'keycloak_db_password': 'keycloak-db',
-           'keycloak_bootstrap_admin_password': 'keycloak-admin', 'keycloak_api_client_secret': 'keycloak-api'}
+           'keycloak_bootstrap_admin_password': 'keycloak-admin', 'keycloak_api_client_secret': 'keycloak-api', 'keycloak_iam_client_secret': 'keycloak-iam'}
 assert set(config['secrets']) == set(secrets)
 for name, filename in secrets.items():
     assert config['secrets'][name].get('file') == str(Path(scratch, filename))
 PY
 }
-for name in owner app keycloak-db keycloak-admin keycloak-api; do
+for name in owner app keycloak-db keycloak-admin keycloak-api keycloak-iam; do
   openssl rand -hex 32 > "$scratch/$name"
   chmod 644 "$scratch/$name"
 done
