@@ -1,0 +1,3 @@
+# Cykl życia wniosku
+
+Tylko właściwy manager rozpatruje wnioski podwładnych. Administrator zachowuje ewidencję bez kolejki decyzji. Właściciel może anulować PENDING; APPROVED może zgłosić do cofnięcia przed początkiem okresu według Europe/Warsaw. CANCEL_REQUESTED nadal zajmuje saldo i termin. Manager akceptuje cofnięcie przed rozpoczęciem lub odmawia, przywracając APPROVED. Uzasadnienie jest wymagane przy odrzuceniu, prośbie i decyzji cofnięcia. Historia przejść od migracji 20261213_07 zawiera aktora, statusy, czas UTC i uzasadnienie. Anulowanie nie usuwa PDF ani danych. Nie wpisywać danych medycznych w uzasadnieniach. Korekty rozpoczętych okresów są poza zakresem. Kolejka managera obejmuje PENDING i CANCEL_REQUESTED.

@@ -30,7 +30,7 @@ if(systemDark.addEventListener)systemDark.addEventListener('change',()=>{if(!sav
 applyTheme();
 
 const names={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
-const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
+const states={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony',CANCELLED:'Anulowany',CANCEL_REQUESTED:'Prośba o cofnięcie'};
 let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,identityAuth=null,identityReady=null,sessionGeneration=0,issuer='',clientId='';
 let requireFreshLogin = false;
 const documentUrls=new Set();
@@ -224,7 +224,11 @@ const actionIconPaths={
  'Usuń PDF':['M3 6h18','M8 6V4h8v2','M5 6l1 15h12l1-15','M10 10v7','M14 10v7'],
  'Dodaj PDF':['M12 5v14','M5 12h14'],
  'Zatwierdź':['M20 6 9 17l-5-5'],
- 'Odrzuć':['M18 6 6 18','M6 6l12 12']
+ 'Odrzuć':['M18 6 6 18','M6 6l12 12'],
+ 'Wycofaj wniosek':['M18 6 6 18','M6 6l12 12'],
+ 'Poproś o cofnięcie':['M9 10 4 15l5 5','M4 15h11a5 5 0 0 0 0-10'],
+ 'Akceptuj cofnięcie':['M20 6 9 17l-5-5'],
+ 'Odmów cofnięcia':['M18 6 6 18','M6 6l12 12']
 };
 function actionButton(label,action){
  const b=document.createElement('button');b.type='button';b.className='action-icon';
@@ -239,12 +243,14 @@ function actionButton(label,action){
 
 function empty(message){const el=document.createElement('p');el.className='empty';el.textContent=message;return el;}
 function employeeName(id){const e=employees.find(x=>x.id===id);return e?`${e.first_name} ${e.last_name}`:`Pracownik #${id}`;}
-function detail(leave){const box=$('detailContent');box.replaceChildren();for(const [key,value] of Object.entries({'Numer':`#${leave.id}`,'Pracownik':employeeName(leave.employee_id),'Rodzaj':names[leave.leave_type], 'Okres':`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`,'Liczba dni kalendarzowych':Math.round((new Date(leave.end_date)-new Date(leave.start_date))/86400000)+1,'Status':states[leave.status],'Uwagi':leave.reason||'—'})){const line=document.createElement('p');const bold=document.createElement('strong');bold.textContent=`${key}: `;line.append(bold,document.createTextNode(String(value)));box.append(line);} $('detailDialog').showModal();}
+async function detail(leave){const box=$('detailContent');box.replaceChildren();for(const [key,value] of Object.entries({'Numer':`#${leave.id}`,'Pracownik':employeeName(leave.employee_id),'Rodzaj':names[leave.leave_type], 'Okres':`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`,'Liczba dni kalendarzowych':Math.round((new Date(leave.end_date)-new Date(leave.start_date))/86400000)+1,'Status':states[leave.status],'Uwagi':leave.reason||'—'})){const line=document.createElement('p');const bold=document.createElement('strong');bold.textContent=`${key}: `;line.append(bold,document.createTextNode(String(value)));box.append(line);} $('detailDialog').showModal();const generation=sessionGeneration;try{const history=await api('/leaves/'+leave.id+'/history');if(generation!==sessionGeneration||!$('detailDialog').open)return;for(const event of history){const line=document.createElement('p');line.textContent=(states[event.previous_status]||event.previous_status)+' → '+(states[event.new_status]||event.new_status)+' · konto #'+event.actor_id+' · '+event.created_at+(event.reason?' · '+event.reason:'');box.append(line);}}catch(e){notice(e.message,true);}}
 $('closeDetails').addEventListener('click',()=>$('detailDialog').close());
 function render(target,rows,approvals=false){const host=$(target);host.replaceChildren();if(!rows.length){host.append(empty(approvals?'Brak wniosków do zatwierdzenia.':'Brak wniosków.'));return;}
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
  for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):(account?.role==='EMPLOYEE'?`#${leave.id}`:`#${leave.id} · ${employeeName(leave.employee_id)}`));cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');const group=document.createElement('div');group.className='table-actions';actions.append(group);group.append(actionButton('Szczegóły',()=>detail(leave)));if(['VACATION','SICK','REMOTE_WORK'].includes(leave.leave_type))group.append(actionButton('Pobierz wniosek PDF',()=>openPdf(`/leaves/${leave.id}/document`)));
- if(approvals&&account?.role==='MANAGER'){if(leave.status==='PENDING'){group.append(actionButton('Zatwierdź',()=>decide(leave,'APPROVED')));group.append(actionButton('Odrzuć',()=>decide(leave,'REJECTED')));}}
+ if(account?.employee_id===leave.employee_id&&leave.status==='PENDING')group.append(actionButton('Wycofaj wniosek',()=>cancelLeave(leave,false)));
+ if(account?.employee_id===leave.employee_id&&leave.status==='APPROVED')group.append(actionButton('Poproś o cofnięcie',()=>cancelLeave(leave,true)));
+ if(approvals&&account?.role==='MANAGER'){if(leave.status==='PENDING'){group.append(actionButton('Zatwierdź',()=>decide(leave,'APPROVED')));group.append(actionButton('Odrzuć',()=>decide(leave,'REJECTED')));}else if(leave.status==='CANCEL_REQUESTED'){group.append(actionButton('Akceptuj cofnięcie',()=>cancelDecision(leave,true)));group.append(actionButton('Odmów cofnięcia',()=>cancelDecision(leave,false)));}}
  else if(leave.leave_type==='SICK'){for(const a of leave.attachments||[]){group.append(actionButton('Pokaż PDF',()=>openPdf(a.id)));if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Usuń PDF',async()=>{if(!window.confirm('Usunąć fikcyjny PDF '+a.original_filename+'?'))return;try{await api('/attachments/'+a.id,{method:'DELETE'});await refresh();notice('Usunięto PDF.');}catch(e){notice(e.message,true);}}));}}if(leave.status==='PENDING'&&(account.role==='ADMIN'||account.employee_id===leave.employee_id)){group.append(actionButton('Dodaj PDF',()=>{$('existingPdfLeaveId').textContent=`#${leave.id}`;$('existingPdfForm').dataset.leaveId=String(leave.id);$('existingPdfDialog').showModal();}));}}
  body.append(tr);}table.append(body);host.append(table);
 }
@@ -287,7 +293,25 @@ async function refresh(){
   await leaveUI.loadLeavePage();
   if(account.role==='MANAGER')await leaveUI.loadApprovalPage();
 }
-async function decide(leave,status){try{await api(`/leaves/${leave.id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});await refresh();notice(`Zmieniono status wniosku #${leave.id}.`);}catch(e){notice(e.message,true);}}
+async function decide(leave,status){
+ const reason=status==='REJECTED'?window.prompt('Podaj uzasadnienie odrzucenia:'):null;
+ if(status==='REJECTED'&&!reason?.trim())return;
+ await leaveMutation(leave,'status','PATCH',{status,reason});
+}
+async function leaveMutation(leave,endpoint,method,payload){
+ try{await api('/leaves/'+leave.id+'/'+endpoint,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});await refresh();notice('Zmieniono status wniosku #'+leave.id+'.');}catch(e){notice(e.message,true);}
+}
+async function cancelLeave(leave,approved){
+ if(!window.confirm(approved?'Wysłać prośbę o cofnięcie?':'Wycofać oczekujący wniosek?'))return;
+ const reason=approved?window.prompt('Podaj uzasadnienie cofnięcia:'):null;
+ if(approved&&!reason?.trim())return;
+ await leaveMutation(leave,'cancel','POST',{reason});
+}
+async function cancelDecision(leave,accept){
+ const reason=window.prompt('Podaj uzasadnienie decyzji:');
+ if(!reason?.trim())return;
+ await leaveMutation(leave,'cancel-decision','POST',{accept,reason});
+}
 $('employeeSelect').addEventListener('change',async e=>{currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
 $('addEmployee').addEventListener('click',()=>$('employeeDialog').showModal());$('cancelEmployee').addEventListener('click',()=>$('employeeDialog').close());
 $('employeeForm').addEventListener('submit',async e=>{e.preventDefault();try{const employee=await api('/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});$('employeeDialog').close();e.target.reset();currentEmployee=String(employee.id);await refresh();if(account?.role==='ADMIN')await adminUI.refresh();notice('Dodano pracownika. Aby nadać mu dostęp, utwórz użytkownika w Keycloak i powiąż konto w panelu Administracja.');}catch(err){notice(err.message,true);}});

@@ -5,7 +5,7 @@ function requestCountLabel(count){
  return count+' '+word;
 }
 function calendarEventClass(events){
- const active=events.filter(x=>x.status==='APPROVED'||x.status==='PENDING');
+ const active=events.filter(x=>x.status==='APPROVED'||x.status==='PENDING'||x.status==='CANCEL_REQUESTED');
  if(!active.length)return '';
  // Keep status and request type independent: two different PENDING types
  // must render as mixed, not as one generic pending event.
@@ -24,7 +24,7 @@ function holidayTileLabel(name){
 export function createLeaveUI(deps) {
  const el = id => document.getElementById(id);
  const {api, notice, render, getAccount, getEmployees, getCurrentEmployee, dateText} = deps;
- const statuses={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony'};
+ const statuses={PENDING:'Oczekujący',APPROVED:'Zaakceptowany',REJECTED:'Odrzucony',CANCELLED:'Anulowany',CANCEL_REQUESTED:'Prośba o cofnięcie'};
  const types={VACATION:'Urlop wypoczynkowy',SICK:'Zwolnienie lekarskie',OTHER:'Inne',REMOTE_WORK:'Praca zdalna'};
  const labels=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
  const weekdays=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
@@ -69,7 +69,7 @@ export function createLeaveUI(deps) {
    const params=paramsFromForm('approvalSearchForm');
    params.set('page',String(approvalPage));
    params.set('page_size','20');
-   params.set('status','PENDING');
+   params.set('status','QUEUE');
    params.set('approval_only','true');
    const result=await api('/leaves/search?'+params.toString());
    render('approvalRequests',result.items,true);
