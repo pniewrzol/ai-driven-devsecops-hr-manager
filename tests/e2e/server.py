@@ -30,12 +30,13 @@ with Session(engine) as db:
     employee.manager_account_id = mgr.id
     db.add_all([
         Account(email=employee.email, role='EMPLOYEE', employee_id=employee.id, identity_issuer=issuer, identity_uid='employee'),
+        Account(email='hr@example.test', role='HR', identity_issuer=issuer, identity_uid='hr'),
         Account(email='admin@example.test', role='ADMIN', identity_issuer=issuer, identity_uid='admin'),
     ])
     db.commit()
 
 def fake_identity(authorization: str | None = Header(default=None)):
-    if authorization not in ('Bearer employee', 'Bearer manager', 'Bearer admin'):
+    if authorization not in ('Bearer employee', 'Bearer manager', 'Bearer admin', 'Bearer hr'):
         raise HTTPException(401, 'Bearer token required')
     return {'sub': authorization.split()[1], 'iss': issuer}
 

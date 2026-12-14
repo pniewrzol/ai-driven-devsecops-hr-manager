@@ -242,9 +242,13 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  ui-audit:
+    name: QA - UI/UX Audit
+    uses: ./.github/workflows/ui-ux-audit.yml
+
   publish:
     name: Publish - GHCR
-    needs: [image, browser-e2e, portal-e2e]
+    needs: [image, browser-e2e, portal-e2e, ui-audit]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -280,7 +284,7 @@ jobs:
   summary:
     name: Report - CI/CD Summary
     if: ${{ always() }}
-    needs: [tests, security, portal-e2e, browser-e2e, image, publish]
+    needs: [tests, security, portal-e2e, browser-e2e, image, ui-audit, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -289,6 +293,7 @@ jobs:
       PORTAL: ${{ needs.portal-e2e.result }}
       BROWSER: ${{ needs.browser-e2e.result }}
       IMAGE: ${{ needs.image.result }}
+      UI: ${{ needs.ui-audit.result }}
       PUBLISH: ${{ needs.publish.result }}
     steps:
       - name: Report observed job conclusions
@@ -301,10 +306,11 @@ jobs:
             printf '| Portal E2E | %s |\n' "$PORTAL"
             printf '| Browser E2E | %s |\n' "$BROWSER"
             printf '| Image build, scan & validation | %s |\n' "$IMAGE"
+            printf '| UI audit execution | %s |\n' "$UI"
             printf '| GHCR publication | %s |\n' "$PUBLISH"
             printf '\nPublication is expected to be skipped outside a push to main.\n'
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$TESTS" "$SECURITY" "$PORTAL" "$BROWSER" "$IMAGE"; do
+          for result in "$TESTS" "$SECURITY" "$PORTAL" "$BROWSER" "$IMAGE" "$UI"; do
             test "$result" = success || exit 1
           done
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
