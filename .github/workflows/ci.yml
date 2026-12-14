@@ -94,51 +94,10 @@ jobs:
           node --test "${unit_tests[@]}"
 
   security:
-    name: Security - SAST & SCA
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Install isolated scanners and resolve production dependencies
-        run: |
-          mkdir -p reports
-          python -m venv "$RUNNER_TEMP/scanners"
-          "$RUNNER_TEMP/scanners/bin/pip" install semgrep==1.185.0 pip-audit==2.10.1
-          python -m venv "$RUNNER_TEMP/production"
-          "$RUNNER_TEMP/production/bin/pip" install -r requirements.txt
-          "$RUNNER_TEMP/production/bin/pip" freeze > reports/requirements-resolved.txt
-      - name: Semgrep (findings and scan errors block the build)
-        run: |
-          "$RUNNER_TEMP/scanners/bin/semgrep" scan \
-            --config p/security-audit --config p/owasp-top-ten \
-            --metrics=off --error --strict --json \
-            --output reports/semgrep.json app/
-      - name: Audit resolved production dependencies
-        if: ${{ !cancelled() && hashFiles('reports/requirements-resolved.txt') != '' }}
-        run: |
-          "$RUNNER_TEMP/scanners/bin/pip-audit" \
-            -r reports/requirements-resolved.txt --no-deps --disable-pip \
-            --format json --output reports/pip-audit.json
-      - name: Keep security reports even on failure
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: source-security-reports
-          path: reports/
-          retention-days: 30
-          if-no-files-found: warn
-      - name: Pass audited dependency versions to the image build
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: audited-requirements
-          path: reports/requirements-resolved.txt
-          retention-days: 1
-          if-no-files-found: error
+    name: Security - Source Audit
+    uses: ./.github/workflows/security-audit.yml
+    with:
+      source_only: true
 
   portal-e2e:
     name: Test - Portal E2E (Mock IAM)
@@ -203,41 +162,8 @@ jobs:
         with:
           version: v0.76.2
           cache: false
-      - name: Scan tracked checkout for secrets
-        run: |
-          mkdir -p reports
-          trivy fs --scanners secret --exit-code 1 --format json \
-            --output reports/trivy-secrets.json .
-      - name: Scan image (including vulnerabilities without fixes)
-        run: |
-          mkdir -p reports
-          status=0
-          trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-            --format json --output reports/trivy.json hr-leave-manager:ci || status=1
-          config=$(docker compose --env-file .env.example config --format json)
-          # Validate every service recipe, but scan each identical image ID once.
-          declare -A scanned=()
-          for service in db identity-db keycloak caddy; do
-            image=$(jq -er --arg service "$service" '.services[$service].image' <<< "$config")
-            recipe=$(jq -er --arg service "$service" '.services[$service].build.dockerfile' <<< "$config")
-            # Every external stage in these deployment recipes must have a digest.
-            while read -r stage; do
-              if [[ ! $stage =~ @sha256:[0-9a-f]{64}([[:space:]]|$) ]]; then
-                echo "Unpinned base image in $recipe" >&2
-                exit 1
-              fi
-            done < <(grep -Ei '^[[:space:]]*FROM[[:space:]]' "$recipe")
-            image_id=$(docker image inspect --format '{{.Id}}' "$image")
-            if [[ -n "${scanned[$image_id]:-}" ]]; then
-              echo "Image for $service already scanned as ${scanned[$image_id]}"
-              continue
-            fi
-            scanned[$image_id]=$service
-            case "$service" in db) report=postgres ;; *) report=$service ;; esac
-            trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-              --format json --output "reports/trivy-$report.json" "$image" || status=1
-          done
-          exit "$status"
+      - name: Scan secrets and unique container images
+        run: bash scripts/ci-scan-images.sh
       - name: Verify health, permissions and persistent volumes
         if: ${{ !cancelled() && steps.build_image.outcome == 'success' }}
         run: bash scripts/ci-smoke.sh hr-leave-manager:ci
