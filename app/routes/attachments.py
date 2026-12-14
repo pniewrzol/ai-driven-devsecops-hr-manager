@@ -11,6 +11,7 @@ from ..config import UPLOAD_DIR
 from ..database import get_db
 from ..models import Attachment, Account
 from ..schemas import AttachmentOut
+from .leaves import _locked_leave
 
 router = APIRouter(tags=["Attachments"])
 MAX_PDF_BYTES = 5 * 1024 * 1024
@@ -42,6 +43,12 @@ async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Ses
         raise HTTPException(413, "PDF exceeds 5 MiB")
     if not validate_pdf(payload):
         raise HTTPException(400, "Invalid or unsupported PDF content")
+    # Recheck authorization and state under the same locks as leave transitions.
+    account, leave = _locked_leave(db, account, leave_id)
+    if not is_admin(account) and leave.employee_id != account.employee_id:
+        raise HTTPException(403, "Cannot upload for another employee")
+    if leave.status != "PENDING" or leave.leave_type != "SICK":
+        raise HTTPException(409, "Cannot modify finalized leave")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid4().hex}.pdf"
     path = UPLOAD_DIR / stored_filename
@@ -51,12 +58,12 @@ async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Ses
         attachment = Attachment(leave_id=leave_id, original_filename=filename[:255], stored_filename=stored_filename)
         db.add(attachment)
         db.commit()
-        db.refresh(attachment)
-        return attachment
     except Exception:
         db.rollback()
         path.unlink(missing_ok=True)
         raise
+    db.refresh(attachment)
+    return attachment
 
 @router.get("/leaves/{leave_id}/attachments", response_model=list[AttachmentOut])
 def list_attachments(leave_id: int, db: Session = Depends(get_db), account: Account = Depends(require_user)):
@@ -101,7 +108,10 @@ def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise HTTPException(404, "Attachment not found")
-    leave = ensure_leave_access(db, account, attachment.leave_id)
+    account, leave = _locked_leave(db, account, attachment.leave_id)
+    attachment = db.scalar(select(Attachment).where(Attachment.id == attachment_id).with_for_update().execution_options(populate_existing=True))
+    if attachment is None:
+        raise HTTPException(404, "Attachment not found")
     if not is_admin(account) and leave.employee_id != account.employee_id:
         raise HTTPException(403, "Cannot remove another employee's attachment")
     if leave.leave_type != "SICK":
