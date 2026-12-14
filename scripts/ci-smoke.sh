@@ -180,6 +180,12 @@ with engine.connect() as conn:
         {"email": "ci@example.test", "kind": "SICK"}).one()
     assert row == ("https://hr-test.invalid/identity/realms/hr", os.environ["CI_SUBJECT"], "ci-sentinel.pdf")
     assert conn.execute(text("SELECT has_schema_privilege(\u0027hr_app\u0027, \u0027public\u0027, \u0027CREATE\u0027)")).scalar_one() is False
+    assert conn.execute(text("SELECT current_user")).scalar_one() == "hr_app"
+    flags = conn.execute(text("SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
+    assert not any(flags), flags
+    assert conn.execute(text("SELECT pg_has_role(current_user, :owner, :membership)"), {"owner":"hr_owner", "membership":"MEMBER"})).scalar_one() is False
+    assert conn.execute(text("SELECT has_table_privilege(current_user, :table, :privilege)"), {"table":"public.leave_requests", "privilege":"TRUNCATE"})).scalar_one() is False
+
 assert Path("/app/uploads/ci-sentinel.pdf").read_bytes() == b"%PDF-fictional-ci\n"
 assert lookup_identity(os.environ["CI_SUBJECT"])["username"] == "ci-fictional"
 assert isinstance(operate(os.environ["CI_SUBJECT"], "ci@example.test", "sessions"), list)
