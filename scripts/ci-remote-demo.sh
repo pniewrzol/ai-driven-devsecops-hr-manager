@@ -44,6 +44,17 @@ cmp deploy/local-ca/root.crt "$scratch/restarted-root.crt"
 sha256sum -c "$scratch/ca.sha256"
 [[ $(compose exec -T db psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM accounts;') == 19 ]]
 [[ $(compose exec -T db psql -X -U hr_owner -d hr -tAc 'SELECT count(*) FROM leave_requests;') == 96 ]]
+compose exec -T app python -m app.attachment_audit
+compose exec -T app python - <<'PYTHON'
+import os
+from pathlib import Path
+
+allowed = {"db_app_password", "keycloak_api_client_secret", "keycloak_iam_client_secret"}
+mounted = list(Path("/run/secrets").iterdir())
+assert os.getuid() == 10001
+assert {p.name for p in mounted} == allowed
+assert all(os.access(p, os.R_OK) and not os.access(p, os.W_OK) for p in mounted)
+PYTHON
 echo 'IPAM regression: dynamic services started before static Caddy.'
 docker run -d --name hr-remote-ci-proxy --network host \
   -v "$PWD/deploy/Caddyfile.chr.example:/etc/caddy/Caddyfile:ro" \

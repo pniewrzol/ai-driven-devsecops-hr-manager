@@ -75,3 +75,69 @@ def test_approval_scope(matrix, login, email, expected):
     login(client, email)
     response = client.patch(f"/leaves/{leave_id}/status", json={"status": "APPROVED"})
     assert response.status_code == expected, response.text
+
+
+@pytest.mark.parametrize("email", ["bob@example.test", "celia@example.test", "marta@example.test", "hr@example.test"])
+def test_other_account_iam_access_denied_before_provider_call(matrix, login, monkeypatch, account_db, email):
+    from sqlalchemy import select
+    from app.models import AccountAudit
+    from app.routes import iam
+
+    client, _, _, _ = matrix
+    owner = login(client, "alice@example.test")
+    login(client, email)
+    monkeypatch.setattr(iam, "IDENTITY_ISSUER", "https://identity.example.test/realms/hr")
+    monkeypatch.setattr(iam, "operate", lambda *args: pytest.fail("Unauthorized IAM call"))
+    for target in [owner["id"], 999999]:
+        url = f"/iam/accounts/{target}"
+        assert client.get(url + "/sessions").status_code == 403
+        for action in ["logout", "end-session", "password-change"]:
+            payload = {"confirm": True}
+            if action == "end-session":
+                payload["session_id"] = "test-session"
+            response = client.post(f"{url}/{action}", json=payload)
+            assert response.status_code == 403, (email, action, response.text)
+    assert account_db.scalar(select(AccountAudit.id).where(AccountAudit.action.like("iam_%"))) is None
+
+
+@pytest.mark.parametrize("email,expected", [
+    ("bob@example.test", 404), ("celia@example.test", 404),
+    ("marta@example.test", 403), ("hr@example.test", 404),
+])
+def test_foreign_attachment_cannot_be_modified(matrix, login, email, expected, pdf):
+    client, _, leave_id, attachment_id = matrix
+    login(client, email)
+    url = f"/leaves/{leave_id}/attachments"
+    response = client.post(url, files={"file": ("other.pdf", pdf, "application/pdf")})
+    assert response.status_code == expected
+    assert client.delete(f"/attachments/{attachment_id}").status_code == expected
+    login(client, "alice@example.test")
+    assert [row["id"] for row in client.get(url).json()] == [attachment_id]
+    assert client.get(f"/attachments/{attachment_id}").content == pdf
+
+
+def test_optional_list_pages_apply_rbac_before_limit(matrix, login):
+    client, ids, leave_id, _ = matrix
+    login(client, "celia@example.test")
+    created = client.post("/leaves", json={
+        "employee_id": ids["celia@example.test"], "leave_type": "SICK",
+        "start_date": "2030-03-04", "end_date": "2030-03-05",
+    })
+    assert created.status_code == 201
+    other_id = created.json()["id"]
+    assert client.get("/leaves?limit=1").json()[0]["id"] == other_id
+
+    login(client, "marta@example.test")
+    for path in ["/employees", "/leaves"]:
+        original = client.get(path).json()
+        cursor = 0
+        for expected in original:
+            page = client.get(path, params={"limit": 1, "after_id": cursor})
+            assert page.status_code == 200 and page.json() == [expected]
+            cursor = expected["id"]
+        assert client.get(path, params={"limit": 1, "after_id": cursor}).json() == []
+        for invalid in [{"limit": 0}, {"limit": 101}, {"after_id": -1}]:
+            assert client.get(path, params=invalid).status_code == 422
+    assert [row["id"] for row in client.get("/leaves").json()] == [leave_id]
+    assert ids["celia@example.test"] not in [row["id"] for row in client.get("/employees").json()]
+    assert client.get("/leaves", params={"employee_id": ids["celia@example.test"], "limit": 1}).status_code == 404

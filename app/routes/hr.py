@@ -15,7 +15,7 @@ from ..auth import require_user
 from ..database import get_db
 from ..models import Account, Employee, LeaveRequest, AccountAudit, LeaveEntitlement
 from ..leave_calendar import days_off
-from ..leave_balances import usage
+from ..leave_balances import usage, usage_many
 from .management import EmployeeEdit
 from ..notifications import notify_employee
 
@@ -44,16 +44,17 @@ def _report(db, year, month, employee_id, manager_id):
         LeaveRequest.end_date >= first)).all() if ids else []
     # Count distinct working dates for each category, not full calendar duration.
     by_employee = {}
-    holidays = days_off(db, first, last)
+    holidays = days_off(db, date(year, 1, 1), date(year, 12, 31))
     for event in events:
         start, end = max(first, event.start_date), min(last, event.end_date)
         dates = {start + timedelta(days=i) for i in range((end-start).days+1)
                  if (start + timedelta(days=i)).weekday() < 5 and start + timedelta(days=i) not in holidays}
         by_employee.setdefault(event.employee_id, {}).setdefault(event.leave_type, set()).update(dates)
+    balances = usage_many(db, ids, year, holidays=holidays)
     rows = []
     for employee in staff:
         kinds = by_employee.get(employee.id, {})
-        balance = usage(db, employee.id, year)
+        balance = balances[employee.id]
         rows.append({
             "employee_id": employee.id, "first_name": employee.first_name,
             "last_name": employee.last_name, "manager_id": employee.manager_account_id,

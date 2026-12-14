@@ -45,3 +45,34 @@ def test_attachment_mutations_require_owner_and_pending_state(setup, login, pdf)
     assert client.delete(attachment_url).status_code == 409
     assert client.post(url, files={"file": ("test.pdf", pdf, "application/pdf")}).status_code == 409
     assert client.get(attachment_url).content == pdf
+
+
+def test_pdf_multipart_limits_prevent_partial_uploads(setup, login, pdf):
+    from app.routes import attachments
+
+    client, ids = setup
+    login(client, "alice@example.test")
+    created = client.post("/leaves", json={
+        "employee_id": ids["alice@example.test"], "leave_type": "SICK",
+        "start_date": "2030-03-04", "end_date": "2030-03-05",
+    })
+    assert created.status_code == 201
+    url = f"/leaves/{created.json()['id']}/attachments"
+    file = ("test.pdf", pdf, "application/pdf")
+    assert client.post(url, files=[("file", file), ("file", file)]).status_code == 400
+    assert client.post(url, files={"file": file}, data={"extra": "x"}).status_code == 400
+
+    def chunks():
+        yield b'--abc\r\nContent-Disposition: form-data; name="file"; filename="t.pdf"\r\n\r\n'
+        for _ in range(7):
+            yield b"x" * (1024 * 1024)
+        yield b"\r\n--abc--\r\n"
+
+    headers = {"Content-Type": "multipart/form-data; boundary=abc"}
+    oversized = client.post(url, content=chunks(), headers=headers)
+    assert oversized.status_code == 413
+    assert oversized.json()["detail"] == "Attachment request exceeds 6 MiB"
+    assert client.get(url).json() == []
+    assert not list(attachments.UPLOAD_DIR.iterdir())
+    exact = pdf.replace(b"%%EOF", b" " * (attachments.MAX_PDF_BYTES - len(pdf)) + b"%%EOF")
+    assert client.post(url, files={"file": ("full.pdf", exact, "application/pdf")}).status_code == 201
