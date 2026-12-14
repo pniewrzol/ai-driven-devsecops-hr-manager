@@ -192,6 +192,7 @@ jobs:
           docker push "$HR_IMAGE_REPOSITORY-keycloak:$HR_IMAGE_TAG"
           docker push "$HR_IMAGE_REPOSITORY-caddy:$HR_IMAGE_TAG"
 
+          python3 scripts/verify_release.py "$HR_IMAGE_REPOSITORY" "$HR_IMAGE_TAG" "$RUNNER_TEMP/test-release.json"
           bash scripts/deploy-demo.sh
 
           accounts=$(docker compose -f compose.demo.yaml exec -T db \
@@ -256,6 +257,11 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/verify_release.py
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: validated-image
@@ -270,7 +276,6 @@ jobs:
           docker load --input "$RUNNER_TEMP/validated/image.tar.gz"
           repository="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '### Validated GHCR images\n\n' >> "$GITHUB_STEP_SUMMARY"
-          : > "$RUNNER_TEMP/verified-images.md"
           images=("hr-leave-manager:ci|" "hr-postgres:local|-postgres"
                   "hr-keycloak:local|-keycloak" "hr-caddy:local|-caddy")
           for entry in "${images[@]}"; do
@@ -278,19 +283,15 @@ jobs:
             docker tag "${entry%%|*}" "$target"
             docker push "$target"
           done
-          # Re-read every tag after the last push. Only report a complete set.
-          for entry in "${images[@]}"; do
-            name="${repository}${entry#*|}"
-            target="$name:$GITHUB_SHA"
-            expected=$(docker image inspect "${entry%%|*}" --format '{{.Id}}')
-            docker pull "$target"
-            actual=$(docker image inspect "$target" --format '{{.Id}}')
-            test "$actual" = "$expected"
-            digest=$(docker image inspect "$target" --format '{{json .RepoDigests}}' |
-              jq -er --arg name "$name" '[.[] | select(startswith($name + "@sha256:"))] | unique | if length == 1 then .[0] else error("ambiguous repository digest") end')
-            printf -- '- %s : %s\n' "$target" "$digest" >> "$RUNNER_TEMP/verified-images.md"
-          done
-          cat "$RUNNER_TEMP/verified-images.md" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/verify_release.py "$repository" "$GITHUB_SHA" "$RUNNER_TEMP/release.json"
+          jq -r '.images[] | "- \(.tag) : \(.digest_ref)"' "$RUNNER_TEMP/release.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Record complete release with immutable references
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: ${{ runner.temp }}/release.json
+          retention-days: 90
+          if-no-files-found: error
 
   summary:
     name: Report - CI/CD Summary
