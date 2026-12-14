@@ -8,7 +8,8 @@ from .models import LeaveEntitlement, LeaveRequest
 
 DEFAULT_DEMO_LIMIT = 26
 
-def usage_many(db: Session, employee_ids: list[int], year: int) -> dict[int, dict]:
+def usage_many(db: Session, employee_ids: list[int], year: int, *,
+               holidays: dict[date, str] | None = None) -> dict[int, dict]:
     """Compute annual balances in bulk for employees already in the caller's scope."""
     if not employee_ids:
         return {}
@@ -33,7 +34,8 @@ def usage_many(db: Session, employee_ids: list[int], year: int) -> dict[int, dic
         LeaveRequest.start_date <= last,
         LeaveRequest.end_date >= first,
     )).all()
-    holidays = days_off(db, first, last) if leaves else {}
+    if holidays is None and leaves:
+        holidays = days_off(db, first, last)
     for leave in leaves:
         count = working_days_by_year(
             db, max(first, leave.start_date), min(last, leave.end_date), holidays=holidays
