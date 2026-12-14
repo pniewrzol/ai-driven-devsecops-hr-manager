@@ -298,6 +298,7 @@ input::placeholder,textarea::placeholder{color:var(--ui-subtle);opacity:1}
 button.primary,button.secondary,:root[data-theme="dark"] button.primary,:root[data-theme="dark"] button.secondary{min-height:44px;border-radius:12px;padding:10px 18px;font-size:15px}
 button.primary,:root[data-theme="dark"] button.primary{background:#0062d5;border-color:#0062d5;color:#fff;border-radius:999px}
 :root[data-theme="dark"] button.primary{background:#78b8ff;border-color:#78b8ff;color:#071931}
+:root[data-theme="dark"] button.primary:hover{background:#a6d0ff;border-color:#a6d0ff;color:#071931}
 input,select,textarea,:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{min-height:44px;border-radius:10px;font-size:15px}
 .formgrid label,.dialogbody label,.filter-form label{font-size:14px;line-height:1.4}
 .formpanel{max-width:680px}
