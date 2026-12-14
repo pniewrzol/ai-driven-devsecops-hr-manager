@@ -25,7 +25,6 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
-      - run: npm install --no-save --package-lock=false --ignore-scripts axe-core@4.10.3
       - run: npx playwright install --with-deps chromium
       - name: Capture responsive and accessibility evidence
         run: node --test tests/e2e/ui-audit.test.cjs

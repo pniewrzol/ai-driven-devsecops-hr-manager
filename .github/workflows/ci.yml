@@ -175,7 +175,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y acl
-          docker run -d --name hr-demo-registry -p 127.0.0.1:5000:5000 registry:2
+          docker run -d --name hr-demo-registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
           cleanup() {
             HR_IMAGE_REPOSITORY="$HR_IMAGE_REPOSITORY" HR_IMAGE_TAG="$HR_IMAGE_TAG" \
               docker compose -f compose.demo.yaml down -v --remove-orphans || true

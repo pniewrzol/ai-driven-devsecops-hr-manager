@@ -22,7 +22,7 @@ Ochronę main konfigurujemy osobno w ustawieniach GitHub (wymagane sprawdzenia C
 
 Trzy workflow zachowują dotychczasowe nazwy plików i identyfikatory zadań. Główny CI zawiera zbiorcze zadanie Report - CI/CD Summary, które raportuje rzeczywiste wyniki i wymaga sukcesu bramek (w tym publikacji dla push na main). PostgreSQL i identity-db są nadal kontrolowane konfiguracyjnie, a identyczne ID obrazu jest skanowane tylko raz. Node.js 24 jest jawnie wybrany dla testów JS i portalu; npm ci korzysta z istniejącego lockfile. Checkout i setup-node przypięto do pełnych SHA. Przed włączeniem ochrony main wybierz aktualne nazwy wymaganych checks po pierwszym udanym przebiegu.
 
-Ograniczenia: reguły Semgrep nadal pobierane dynamicznie; registry:2 pozostaje tagiem; publikacja czterech obrazów nie jest atomowa. Przed wdrożeniem sprawdź obecność całego zestawu SHA. Harmonogram skanów, pełny zakres SAST i te ograniczenia są otwartymi ustaleniami G2.
+CI pobiera lokalny obraz `registry:2` po digescie. `npm ci` sprawdza wersję i sumę kontrolną axe-core z `package-lock.json`. Reguły Semgrep nadal pobieramy dynamicznie. Publikacja czterech obrazów nie jest atomowa. Przed wdrożeniem sprawdź obecność całego zestawu SHA. Do odbioru G2 pozostała weryfikacja przebiegu okresowego i zakresu SAST.
 
 ## G2.2: automated audit suite
 
