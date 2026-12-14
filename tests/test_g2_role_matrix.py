@@ -75,3 +75,42 @@ def test_approval_scope(matrix, login, email, expected):
     login(client, email)
     response = client.patch(f"/leaves/{leave_id}/status", json={"status": "APPROVED"})
     assert response.status_code == expected, response.text
+
+
+@pytest.mark.parametrize("email", ["bob@example.test", "celia@example.test", "marta@example.test", "hr@example.test"])
+def test_other_account_iam_access_denied_before_provider_call(matrix, login, monkeypatch, account_db, email):
+    from sqlalchemy import select
+    from app.models import AccountAudit
+    from app.routes import iam
+
+    client, _, _, _ = matrix
+    owner = login(client, "alice@example.test")
+    login(client, email)
+    monkeypatch.setattr(iam, "IDENTITY_ISSUER", "https://identity.example.test/realms/hr")
+    monkeypatch.setattr(iam, "operate", lambda *args: pytest.fail("Unauthorized IAM call"))
+    for target in [owner["id"], 999999]:
+        url = f"/iam/accounts/{target}"
+        assert client.get(url + "/sessions").status_code == 403
+        for action in ["logout", "end-session", "password-change"]:
+            payload = {"confirm": True}
+            if action == "end-session":
+                payload["session_id"] = "test-session"
+            response = client.post(f"{url}/{action}", json=payload)
+            assert response.status_code == 403, (email, action, response.text)
+    assert account_db.scalar(select(AccountAudit.id).where(AccountAudit.action.like("iam_%"))) is None
+
+
+@pytest.mark.parametrize("email,expected", [
+    ("bob@example.test", 404), ("celia@example.test", 404),
+    ("marta@example.test", 403), ("hr@example.test", 404),
+])
+def test_foreign_attachment_cannot_be_modified(matrix, login, email, expected, pdf):
+    client, _, leave_id, attachment_id = matrix
+    login(client, email)
+    url = f"/leaves/{leave_id}/attachments"
+    response = client.post(url, files={"file": ("other.pdf", pdf, "application/pdf")})
+    assert response.status_code == expected
+    assert client.delete(f"/attachments/{attachment_id}").status_code == expected
+    login(client, "alice@example.test")
+    assert [row["id"] for row in client.get(url).json()] == [attachment_id]
+    assert client.get(f"/attachments/{attachment_id}").content == pdf
