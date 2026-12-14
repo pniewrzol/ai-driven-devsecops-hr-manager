@@ -251,12 +251,14 @@ async function main() {
   stage = 'token refresh';
   await page.waitForTimeout(20000);
   const refreshed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/protocol/openid-connect/token') && new URLSearchParams(response.request().postData() || '').get('grant_type') === 'refresh_token');
-  const employees = page.waitForResponse(response => new URL(response.url()).pathname === '/employees' && response.request().method() === 'GET');
-  await page.locator('#employeeSelect').dispatchEvent('change');
+  // The employee dashboard has no user switcher. Refresh via a real protected navigation.
+  assert.equal(await page.locator('#employeeSelect').isVisible(), false);
+  const profile = page.waitForResponse(response => new URL(response.url()).pathname === '/auth/profile' && response.request().method() === 'GET');
+  await page.locator('#primarySidebar [data-section=profileView]').click();
   assert.equal((await refreshed).status(), 200, 'Refresh token exchange failed');
-  const employeesResponse = await employees;
-  assert.equal(employeesResponse.status(), 200, 'API request after refresh failed');
-  assert(/^Bearer /.test(employeesResponse.request().headers().authorization || ''));
+  const profileResponse = await profile;
+  assert.equal(profileResponse.status(), 200, 'API request after refresh failed');
+  assert(/^Bearer /.test(profileResponse.request().headers().authorization || ''));
 
   stage = 'Keycloak logout without confirmation, token-free navigation';
   const logoutPost = page.waitForRequest(request =>
