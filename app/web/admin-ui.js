@@ -6,11 +6,19 @@ export function createAdminUI({api, notice, employeeName, getEmployees, onChange
  function field(row,value){const td=document.createElement('td');td.textContent=String(value??'—');row.append(td);return td;}
  function action(row,label,fn){const td=document.createElement('td');const button=document.createElement('button');button.type='button';button.className='linkbtn';button.textContent=label;button.addEventListener('click',fn);td.append(button);row.append(td);}
  function renderTable(host,headings,items,renderRow){
-   const el=$(host);el.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='empty';p.textContent='Brak danych.';el.append(p);return;}
+   const el=$(host);
+   el.replaceChildren();
+   el.tabIndex=items.length ? 0 : -1;
+   if(!items.length){const p=document.createElement('p');p.className='empty';p.textContent='Brak danych.';el.append(p);return;}
    const table=document.createElement('table');table.className='table';const head=document.createElement('thead');const tr=document.createElement('tr');
-   for(const name of headings){const th=document.createElement('th');th.textContent=name;tr.append(th);}
+   for(const name of headings){const th=document.createElement('th');th.scope='col';th.textContent=name;tr.append(th);}
    head.append(tr);table.append(head);const body=document.createElement('tbody');
-   for(const item of items){const row=document.createElement('tr');renderRow(row,item);body.append(row);}
+   for(const item of items){
+     const row=document.createElement('tr');
+     renderRow(row,item);
+     Array.from(row.children).forEach((cell,index)=>{cell.dataset.label=headings[index];});
+     body.append(row);
+   }
    table.append(body);el.append(table);
  }
  function selectOptions(el,items,placeholder){

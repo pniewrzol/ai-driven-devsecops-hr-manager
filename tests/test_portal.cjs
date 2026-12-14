@@ -29,7 +29,7 @@ function portal(settings = {}) {
       this.value = '';
       this.files = [];
       this.open = false;
-      this.style = {};
+      this.style = {setProperty(name, value) { this[name] = value; }};
       this.classList = {toggle() {},add() {},remove() {}};
       this.elements = {leave_type: {value: 'VACATION', addEventListener() {}},start_date:new ElementField(),end_date:new ElementField()};
     }

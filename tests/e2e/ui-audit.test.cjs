@@ -34,6 +34,28 @@ for (const role of roles) for (const [width,height] of sizes) for (const theme o
           }
           await page.waitForLoadState('networkidle');
           await page.evaluate(async () => { await document.fonts.ready; });
+          if (width <= 390 && view === 'dashboard') {
+            const header = page.locator('.topbar');
+            row.headerHeight = (await header.boundingBox()).height;
+            assert.ok(row.headerHeight <= 120, 'mobile controls should fit in two rows');
+            const account = header.locator('.account-menu summary');
+            await account.press('Enter');
+            const logout = header.locator('#logoutButton');
+            await logout.waitFor({state:'visible'});
+            const box = await logout.boundingBox();
+            assert.ok(box.x >= 0 && box.x + box.width <= width, 'logout must stay on screen');
+            await account.press('Enter');
+          }
+          if (id === 'hr-768x1024-dark' && view === 'hrView') {
+            const submit = page.locator('#hrForm > .primary[type=submit]');
+            await submit.hover();
+            await submit.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+            const contrast = await submit.evaluate(async el => {
+              const result = await window.axe.run(el, {runOnly:['color-contrast']});
+              return el.matches(':hover') && result.passes.some(rule => rule.id === 'color-contrast');
+            });
+            assert.ok(contrast, 'UX-01: axe must confirm HR submit contrast on hover');
+          }
           const screenshot=id+'-'+view+'.png';
           await page.screenshot({path:path.join(output,screenshot),fullPage:true,animations:'disabled'});
           const metrics=await page.evaluate(() => ({

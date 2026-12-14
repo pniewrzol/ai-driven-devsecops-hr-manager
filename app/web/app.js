@@ -108,11 +108,15 @@ function clearPortal(message=''){
  sessionGeneration++;
  resetNotifications();
  iamRequest++;iamTarget=null;$('iamSessions').replaceChildren();$('iamTarget').textContent='';$('iamStatus').textContent='';if($('iamDialog').open)$('iamDialog').close();
+ setMobileNav(false);
+ $('dashboardScope').textContent='';
+ $('recentEmpty').hidden=true;
+ $('showRequests').hidden=true;
  account=null;employees=[];leaves=[];currentEmployee='';latestLeaveId=null;
  $('appShell').hidden=true;$('loginScreen').hidden=false;$('loginError').textContent=message;
  $('teamAvailability').replaceChildren();$('recentRequests').replaceChildren();$('allRequests').replaceChildren();$('approvalRequests').replaceChildren();$('detailContent').replaceChildren();$('adminEmployees').replaceChildren();$('adminAccounts').replaceChildren();$('adminAudit').replaceChildren();$('hrRows').replaceChildren();$('hrTotals').textContent='';$('hrEmployee').replaceChildren();$('hrManager').replaceChildren();$('hrForm').reset();$('hrEditForm').reset();adminUI.reset?.();
  for(const id of ['leavePagination','approvalPagination','calendarGrid','calendarDayDetails','calendarBalance','dayOffList','calendarScope','entitlementEmployee'])$(id).replaceChildren();
- balanceRequest++; $('balanceAvailable').textContent='—'; $('balanceDetails').textContent=''; $('balanceRing').style['--balance-progress']='0%'; $('balanceRetry').hidden=true; $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';$('approvalCount').textContent='';$('approvalCount').hidden=true;$('approvalHistory').replaceChildren();$('approvalHistoryPagination').replaceChildren();
+ balanceRequest++; $('balanceAvailable').textContent='—'; $('balanceDetails').textContent=''; $('balanceRing').style.setProperty('--balance-progress','0%'); $('balanceRetry').hidden=true; $('employeeSelect').replaceChildren();$('countTotal').textContent='0';$('countPending').textContent='0';$('countApproved').textContent='0';$('approvalCount').textContent='';$('approvalCount').hidden=true;$('approvalHistory').replaceChildren();$('approvalHistoryPagination').replaceChildren();
  $('profileForm').reset();$('profileSave').disabled=true;$('accountBadge').textContent='';$('feedback').textContent='';$('feedback').hidden=true;$('uploadAfter').hidden=true;$('createdLeaveId').textContent='';$('existingPdfLeaveId').textContent='';
  for(const id of ['employeeForm','leaveForm','uploadForm','existingPdfForm','accountForm','managerForm','editAccountForm','editEmployeeForm'])$(id).reset();
  for(const id of ['employeeDialog','existingPdfDialog','detailDialog','accountDialog','managerDialog','editAccountDialog','editEmployeeDialog','hrEditDialog'])if($(id).open)$(id).close();
@@ -191,23 +195,34 @@ async function openPdf(documentPath){
   window.setTimeout(()=>{if(documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);},60_000);
  }catch(error){if(objectUrl&&documentUrls.delete(objectUrl))URL.revokeObjectURL(objectUrl);popup?.close();if(generation===sessionGeneration)notice(error.message,true);}
 }
+const mobileLayout = window.matchMedia('(max-width: 800px)');
+const sidebar = $('primarySidebar');
 function setMobileNav(open){
- const shell=$('appShell'),toggle=$('mobileNavToggle'),backdrop=$('navBackdrop');
- shell.classList.toggle('nav-open',open);
- backdrop.hidden=!open;
+ const toggle=$('mobileNavToggle');
+ $('appShell').classList.toggle('nav-open',open);
+ $('navBackdrop').hidden=!open;
+ $('portalMain').inert=open;
  toggle.setAttribute('aria-expanded',String(open));
- toggle.setAttribute('aria-label',open?'Zamknij nawigację':'Otwórz nawigację');
- if(open) $('primarySidebar').querySelector?.('.nav[aria-current=page]')?.focus?.();
- if(!open&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 800px)').matches)toggle.focus?.();
+ if(open) sidebar.querySelector('.nav[aria-current=page]').focus();
+ else if(mobileLayout.matches) toggle.focus();
 }
-$('mobileNavToggle').addEventListener('click',()=>setMobileNav(!$('appShell').classList.contains('nav-open')));
+$('mobileNavToggle').addEventListener('click',()=>setMobileNav(true));
+$('mobileNavClose').addEventListener('click',()=>setMobileNav(false));
 $('navBackdrop').addEventListener('click',()=>setMobileNav(false));
-if(typeof document.addEventListener==='function')document.addEventListener('keydown',event=>{
+mobileLayout.addEventListener('change',event=>{
+ if(!event.matches){
+  const wasOpen=$('appShell').classList.contains('nav-open');
+  setMobileNav(false);
+  if(wasOpen) sidebar.querySelector('.nav[aria-current=page]').focus();
+ }else if(sidebar.contains(document.activeElement)){
+  $('mobileNavToggle').focus();
+ }
+});
+sidebar.addEventListener('keydown',event=>{
  if(!$('appShell').classList.contains('nav-open')) return;
  if(event.key==='Escape'){setMobileNav(false);return;}
- if(event.key==='Tab' && window.matchMedia('(max-width: 800px)').matches) {
-  const links=Array.from($('primarySidebar').querySelectorAll('a[href], button:not([disabled])')).filter(item=>!item.hidden && item.getClientRects().length);
-  const items=[$('mobileNavToggle'),...links];
+ if(event.key==='Tab'){
+  const items=Array.from(sidebar.querySelectorAll('a[href], button:not([disabled])')).filter(item=>item.getClientRects().length);
   const first=items[0],last=items[items.length-1];
   if(event.shiftKey && document.activeElement===first){event.preventDefault();last.focus();}
   else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first.focus();}
@@ -224,9 +239,10 @@ function section(id){
    if(active)n.setAttribute('aria-current','page');
    else n.removeAttribute('aria-current');
  });
- const wasMobileOpen = $('appShell').classList.contains('nav-open');
- setMobileNav(false);
- if(wasMobileOpen){const heading=$(id)?.querySelector?.('h1');if(heading){heading.tabIndex=-1;heading.focus();}}
+ if($('appShell').classList.contains('nav-open')) setMobileNav(false);
+ const heading=$(id).querySelector('h1');
+ heading.tabIndex=-1;
+ heading.focus();
  $('feedback').hidden=true;if(id==='hrView')loadHR().catch(e=>notice(e.message,true));if(id==='profileView')loadProfile().catch(e=>notice(e.message,true));if(id==='calendarView')leaveUI.loadCalendar().catch(e=>notice(e.message,true));if(id==='requests')leaveUI.loadLeavePage().catch(e=>notice(e.message,true));if(id==='approvals')leaveUI.loadApprovalPage().catch(e=>notice(e.message,true));if(id==='administration'&&account?.role==='ADMIN')adminUI.refresh().catch(e=>notice(e.message,true));if(id==='teamView'&&account?.role!=='EMPLOYEE')teamUI.load().catch(e=>notice(e.message,true));}
 const leaveFilters = $('leaveSearchForm');
 function updateFilterCount() {
@@ -271,7 +287,21 @@ function empty(message){const el=document.createElement('p');el.className='empty
 function employeeName(id){const e=employees.find(x=>x.id===id);return e?`${e.first_name} ${e.last_name}`:`Pracownik #${id}`;}
 async function detail(leave){const box=$('detailContent');box.replaceChildren();for(const [key,value] of Object.entries({'Numer':`#${leave.id}`,'Pracownik':employeeName(leave.employee_id),'Rodzaj':names[leave.leave_type], 'Okres':`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`,'Liczba dni kalendarzowych':Math.round((new Date(leave.end_date)-new Date(leave.start_date))/86400000)+1,'Status':states[leave.status],'Uwagi':leave.reason||'—'})){const line=document.createElement('p');const bold=document.createElement('strong');bold.textContent=`${key}: `;line.append(bold,document.createTextNode(String(value)));box.append(line);} $('detailDialog').showModal();const generation=sessionGeneration;try{const history=await api('/leaves/'+leave.id+'/history');if(generation!==sessionGeneration||!$('detailDialog').open)return;for(const event of history){const line=document.createElement('p');line.textContent=(states[event.previous_status]||event.previous_status)+' → '+(states[event.new_status]||event.new_status)+' · konto #'+event.actor_id+' · '+event.created_at+(event.reason?' · '+event.reason:'');box.append(line);}}catch(e){notice(e.message,true);}}
 $('closeDetails').addEventListener('click',()=>$('detailDialog').close());
-function render(target,rows,approvals=false){const host=$(target);host.replaceChildren();if(!rows.length){host.append(empty(approvals?'Brak wniosków do zatwierdzenia.':'Brak wniosków.'));return;}
+function render(target,rows,approvals=false){
+ const host=$(target);
+ host.replaceChildren();
+ if(target==='recentRequests'){
+   $('recentEmpty').hidden=rows.length>0;
+   $('showRequests').hidden=!rows.length;
+   if(!rows.length)return;
+ }
+ if(!rows.length){
+   const filters=target==='allRequests' ? leaveFilters : $('approvalSearchForm');
+   const filtered=['name','date_from','date_to','leave_type','status'].some(name=>filters.elements[name]?.value?.trim());
+   const message=approvals?'Brak wniosków do zatwierdzenia.':'Brak wniosków.';
+   host.append(empty(filtered ? message+' Zmień lub wyczyść filtry, aby zobaczyć inne wyniki.' : message));
+   return;
+ }
  const table=document.createElement('table');table.className='table';const h=document.createElement('tr');(approvals?['Pracownik','Rodzaj','Termin','Status','Decyzja']:['Numer / Pracownik','Rodzaj','Termin','Status','Akcje']).forEach(v=>{const th=document.createElement('th');th.textContent=v;h.append(th);});const thead=document.createElement('thead');thead.append(h);table.append(thead);const body=document.createElement('tbody');
  for(const leave of rows){const tr=document.createElement('tr');cell(tr,approvals?employeeName(leave.employee_id):(account?.role==='EMPLOYEE'?`#${leave.id}`:`#${leave.id} · ${employeeName(leave.employee_id)}`));cell(tr,names[leave.leave_type]||leave.leave_type);cell(tr,`${dateText(leave.start_date)} – ${dateText(leave.end_date)}`);const state=cell(tr,'');const badge=document.createElement('span');badge.className=`pill ${leave.status}`;badge.textContent=states[leave.status];state.append(badge);const actions=cell(tr,'');const group=document.createElement('div');group.className='table-actions';actions.append(group);group.append(actionButton('Szczegóły',()=>detail(leave)));if(['VACATION','SICK','REMOTE_WORK'].includes(leave.leave_type))group.append(actionButton('Pobierz wniosek PDF',()=>openPdf(`/leaves/${leave.id}/document`)));
  if(account?.employee_id===leave.employee_id&&leave.status==='PENDING')group.append(actionButton('Wycofaj wniosek',()=>cancelLeave(leave,false)));
@@ -296,7 +326,7 @@ async function loadDashboardBalance() {
   available.textContent = '—';
   details.textContent = employee ? 'Ładowanie salda…' : 'Wybierz pracownika, aby sprawdzić saldo.';
   $('balanceRetry').hidden = true;
-  ring.style['--balance-progress']='0%';
+  ring.style.setProperty('--balance-progress','0%');
   if (!employee) return;
   const year = new Date().getFullYear();
   try {
@@ -304,7 +334,8 @@ async function loadDashboardBalance() {
     if (request !== balanceRequest || generation !== sessionGeneration || employee !== currentEmployee) return;
     available.textContent = balance.available_days;
     details.textContent = `Limit ${balance.year}: ${balance.limit_days} dni · Zatwierdzone: ${balance.approved_days} · Oczekujące: ${balance.pending_days}`;
-    ring.style['--balance-progress'] = balance.limit_days > 0 ? Math.max(0, Math.min(100, 100 * balance.available_days / balance.limit_days)) + '%' : '0%';
+    const percentage = balance.limit_days > 0 ? 100 * balance.available_days / balance.limit_days : 0;
+    ring.style.setProperty('--balance-progress', Math.max(0, Math.min(100, percentage)) + '%');
   } catch (error) {
     if (request !== balanceRequest || generation !== sessionGeneration || employee !== currentEmployee) return;
     details.textContent = 'Nie udało się pobrać salda.';
@@ -323,6 +354,7 @@ async function refresh(){
   currentEmployee=employees.some(e=>String(e.id)===prior)
     ?prior:String(account.employee_id||employees[0]?.id||'');
   sel.value=currentEmployee;
+  $('dashboardScope').textContent=currentEmployee ? employeeName(Number(currentEmployee)) : 'Wszystkie dostępne wnioski';
   void loadDashboardBalance();
   sel.disabled=account.role==='EMPLOYEE';
   document.querySelectorAll('.team-only').forEach(x=>x.hidden=account.role==='EMPLOYEE');

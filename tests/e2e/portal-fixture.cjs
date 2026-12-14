@@ -1,7 +1,7 @@
 // Real portal + API + disposable SQLite; the identity provider is intentionally simulated.
 const { before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -33,8 +33,15 @@ before(async () => {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   if (!ready) throw Error(`Test server did not start: ${errors}`);
-  browser = await chromium.launch({ headless: true, ...(process.env.E2E_BROWSER_PATH ? {executablePath: process.env.E2E_BROWSER_PATH} : {channel:'chromium'}) });
-  console.log('Browser:', browser.version());
+  const engine = process.env.E2E_BROWSER || 'chromium';
+  if (engine === 'firefox') {
+    browser = await firefox.launch({headless:true});
+  } else if (engine === 'chromium') {
+    browser = await chromium.launch({headless:true, ...(process.env.E2E_BROWSER_PATH ? {executablePath: process.env.E2E_BROWSER_PATH} : {channel:'chromium'})});
+  } else {
+    throw Error('Unsupported E2E_BROWSER');
+  }
+  console.log('Browser:', engine, browser.version());
 });
 after(async () => {
   if (browser) await browser.close();

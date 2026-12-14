@@ -31,6 +31,19 @@ export function createLeaveUI(deps) {
  let leavePage=1,approvalPage=1,historyPage=1;
  let monthYear=new Date().getFullYear(),monthNumber=new Date().getMonth()+1;
  let selectedDay=null;
+ let dayRequest=0;
+ const calendar=el('calendarGrid');
+ calendar.addEventListener('keydown',event=>{
+   if(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return;
+   const days=Array.from(calendar.querySelectorAll('.calendar-day'));
+   const current=days.indexOf(event.target);
+   if(current<0)return;
+   const next={ArrowLeft:current-1, ArrowRight:current+1, ArrowUp:current-7,
+               ArrowDown:current+7, Home:0, End:days.length-1}[event.key];
+   if(next===undefined)return;
+   event.preventDefault();
+   days[next]?.focus();
+ });
  function node(tag,text,className){
    const item=document.createElement(tag);
    if(text!==undefined)item.textContent=String(text);
@@ -160,7 +173,7 @@ export function createLeaveUI(deps) {
       api('/leaves/search?'+leaveParams.toString())
    ]);
    el('calendarLabel').textContent=labels[monthNumber-1]+' '+monthYear;
-   const grid=el('calendarGrid');grid.replaceChildren();
+   const grid=el('calendarGrid');grid.replaceChildren();dayRequest++;
    for(const label of weekdays)grid.append(node('div',label,'calendar-weekday'));
    const leading=(new Date(monthYear,monthNumber-1,1).getDay()+6)%7;
    for(let index=0;index<leading;index++)grid.append(node('div','','calendar-empty'));
@@ -175,24 +188,35 @@ export function createLeaveUI(deps) {
      if(dayOff)button.classList.add('is-dayoff');
      const eventClass=calendarEventClass(events);
      if(eventClass)button.classList.add(eventClass);
+     button.setAttribute('aria-pressed',String(selectedDay===dateString));
      if(selectedDay===dateString)button.classList.add('is-selected');
      if(dayOff){
        const holiday=node('span',holidayTileLabel(dayOff.name),'calendar-indicator calendar-holiday-name');
        holiday.title=dayOff.name;
        button.append(holiday);
      }
-     if(events.length)button.append(node('span',requestCountLabel(events.length),'calendar-indicator'));
+     if(events.length){
+       const count=node('span',requestCountLabel(events.length),'calendar-indicator calendar-count');
+       count.dataset.count=String(events.length);
+       button.append(count);
+     }
      button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+requestCountLabel(events.length)+' widocznych'+(events.length?', '+events.map(eventName).join('; '):''));
      button.addEventListener('click',async()=>{
-       for(const old of grid.querySelectorAll('.is-selected'))old.classList.remove('is-selected');
-       button.classList.add('is-selected');
+       const request=++dayRequest;
        const params=new URLSearchParams({date_from:dateString,date_to:dateString,page_size:'100'});
        if(scope!==null)params.set('employee_id',String(scope));
        try{
          const exact=await api('/leaves/search?'+params.toString());
+         if(request!==dayRequest || !button.isConnected)return;
+         for(const old of grid.querySelectorAll('.is-selected')){
+           old.classList.remove('is-selected');
+           old.setAttribute('aria-pressed','false');
+         }
+         button.classList.add('is-selected');
+         button.setAttribute('aria-pressed','true');
          await showDay(dateString,daysOff,exact.items);
          if(exact.pages>1)el('calendarDayDetails').append(node('p','Wyświetlono pierwsze 100 wniosków. Pozostałe znajdziesz w filtrowanej liście.')); 
-       }catch(e){notice(e.message,true);}
+       }catch(e){if(request===dayRequest)notice(e.message,true);}
      });
      grid.append(button);
    }
