@@ -1,6 +1,5 @@
 import pytest
 from app.models import Account, Employee
-from sqlalchemy import select
 
 
 @pytest.fixture
