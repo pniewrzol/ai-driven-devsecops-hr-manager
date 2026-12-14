@@ -1,7 +1,8 @@
 """PDF access restricted by ownership and leave type; no path input."""
 from pathlib import Path
 from uuid import uuid4
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.routing import APIRoute
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -13,8 +14,34 @@ from ..models import Attachment, Account
 from ..schemas import AttachmentOut
 from .leaves import _locked_leave
 
-router = APIRouter(tags=["Attachments"])
 MAX_PDF_BYTES = 5 * 1024 * 1024
+MAX_MULTIPART_BYTES = MAX_PDF_BYTES + 1024 * 1024  # Allow multipart framing.
+
+
+class UploadRequest(Request):
+    async def stream(self):
+        # Bound the parser's input even for streaming bodies without Content-Length.
+        total = 0
+        async for chunk in super().stream():
+            total += len(chunk)
+            if total > MAX_MULTIPART_BYTES:
+                raise HTTPException(413, "Attachment request exceeds 6 MiB")
+            yield chunk
+
+
+class AttachmentRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+        if "POST" not in self.methods:
+            return handler
+
+        async def limited(request: Request):
+            return await handler(UploadRequest(request.scope, request.receive))
+
+        return limited
+
+
+router = APIRouter(tags=["Attachments"], route_class=AttachmentRoute)
 
 
 def validate_pdf(payload: bytes) -> bool:
@@ -25,7 +52,8 @@ def validate_pdf(payload: bytes) -> bool:
         return False
     return True
 
-@router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201)
+@router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201,
+             form_limits={"max_files": 1, "max_fields": 0})
 async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), account: Account = Depends(require_user)):
     leave = ensure_leave_access(db, account, leave_id)
     if not is_admin(account) and leave.employee_id != account.employee_id:
