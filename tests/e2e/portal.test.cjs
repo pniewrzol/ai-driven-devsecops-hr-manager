@@ -1,10 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { open, withPage, navigate, seedLeave, dates } = require('./portal-fixture.cjs');
+const { withPage, navigate, seedLeave, dates, getBase } = require('./portal-fixture.cjs');
 
 test('E01: ekran logowania i odmowa API bez tokenu', async () => withPage(null, async page => {
   assert.equal(await page.locator('input[type=password]').count(), 0);
-  assert.equal((await page.request.get(base + '/auth/me')).status(), 401);
+  assert.equal((await page.request.get(getBase() + '/auth/me')).status(), 401);
 }));
 test('E02: dostępne sekcje pracownika i kalendarz', async () => withPage('employee', async page => {
   await page.locator('.account-menu summary').click();
@@ -22,7 +22,7 @@ test('E03: błędna kolejność dat blokuje formularz', async () => withPage('em
 }));
 test('E04: pracownik składa wniosek urlopowy i widzi go na liście', async () => withPage('employee', async page => {
   await navigate(page, 'new'); await dates(page, '2030-01-02', '2030-01-03');
-  const response = page.waitForResponse(r => r.url() === base+'/leaves' && r.request().method() === 'POST');
+  const response = page.waitForResponse(r => r.url() === getBase()+'/leaves' && r.request().method() === 'POST');
   await page.locator('#leaveForm button[type=submit]').click();
   assert.equal((await response).status(), 201);
   await page.locator('#feedback').filter({hasText:'Wniosek został zapisany.'}).waitFor();
@@ -33,7 +33,7 @@ test('E04: pracownik składa wniosek urlopowy i widzi go na liście', async () =
 test('E05: konflikt terminu jest odrzucony', async () => withPage('employee', async page => {
   await seedLeave(page, '2030-02-04', '2030-02-05');
   await navigate(page, 'new'); await dates(page, '2030-02-04', '2030-02-05');
-  const response = page.waitForResponse(r => r.url() === base+'/leaves' && r.request().method() === 'POST');
+  const response = page.waitForResponse(r => r.url() === getBase()+'/leaves' && r.request().method() === 'POST');
   await page.locator('#leaveForm button[type=submit]').click();
   assert.equal((await response).status(), 409);
   await page.locator('#feedback').filter({hasText:'nakładają się'}).waitFor();
@@ -43,7 +43,7 @@ test('E06: manager zatwierdza wniosek pracownika', async () => withPage('manager
   await navigate(page, 'approvals');
   const row = page.locator('#approvalRequests tr').filter({hasText:'Anna Testowa'}).filter({hasText: /4\.0?3\.2030/});
   await row.waitFor();
-  const response = page.waitForResponse(r => r.url() === base+'/leaves/'+leave.id+'/status' && r.request().method() === 'PATCH');
+  const response = page.waitForResponse(r => r.url() === getBase()+'/leaves/'+leave.id+'/status' && r.request().method() === 'PATCH');
   await row.getByRole('button', {name:'Zatwierdź'}).click();
   const decided=await response; assert.equal(decided.status(), 200); assert.equal((await decided.json()).id,leave.id);
   await page.locator('#feedback').filter({hasText:'Zmieniono status'}).waitFor();
@@ -51,7 +51,7 @@ test('E06: manager zatwierdza wniosek pracownika', async () => withPage('manager
 }));
 test('E07: pracownik nie może zmienić statusu wniosku', async () => withPage('employee', async page => {
   const leave = await seedLeave(page, '2030-04-04', '2030-04-04');
-  const response = await page.request.patch(base+'/leaves/'+leave.id+'/status', {headers:{Authorization:'Bearer employee'}, data:{status:'REJECTED'}});
+  const response = await page.request.patch(getBase()+'/leaves/'+leave.id+'/status', {headers:{Authorization:'Bearer employee'}, data:{status:'REJECTED'}});
   assert.equal(response.status(), 403);
 }));
 test('E08: administrator dodaje pracownika', async () => withPage('admin', async page => {
@@ -59,7 +59,7 @@ test('E08: administrator dodaje pracownika', async () => withPage('admin', async
   await page.locator('#employeeForm [name=first_name]').fill('Jan');
   await page.locator('#employeeForm [name=last_name]').fill('Fikcyjny');
   await page.locator('#employeeForm [name=email]').fill('jan@example.test');
-  const response = page.waitForResponse(r => r.url() === base+'/employees' && r.request().method() === 'POST');
+  const response = page.waitForResponse(r => r.url() === getBase()+'/employees' && r.request().method() === 'POST');
   await page.locator('#employeeForm button[type=submit]').click();
   assert.equal((await response).status(), 201);
   await page.locator('#feedback').filter({hasText:'Dodano pracownika'}).waitFor();
@@ -97,7 +97,7 @@ test('E11: zwolnienie z PDF i odczyt tego samego załącznika', async () => with
   const uploaded = await upload; assert.equal(uploaded.status(), 201); const attachment = await uploaded.json();
   await page.locator('#feedback').filter({hasText:'Zapisano zwolnienie. Dodano 1 PDF.'}).waitFor();
   await navigate(page, 'requests');
-  const download = page.waitForResponse(r => r.url() === base+'/attachments/'+attachment.id);
+  const download = page.waitForResponse(r => r.url() === getBase()+'/attachments/'+attachment.id);
   const popupPromise = page.waitForEvent('popup');
   await page.locator('#allRequests').getByRole('button', {name:'Pokaż PDF'}).click();
   const result = await download; assert.equal(result.status(), 200);
@@ -110,7 +110,7 @@ test('E11: zwolnienie z PDF i odczyt tego samego załącznika', async () => with
   const displayed = Buffer.from(await page.evaluate(async () =>
     Array.from(new Uint8Array(await window.__qaDisplayedPdf.arrayBuffer()))));
   assert.deepEqual(displayed, bytes, 'PDF displayed by portal must match uploaded fixture');
-  const direct = await page.request.get(base+'/attachments/'+attachment.id,{headers:{Authorization:'Bearer employee'}});
+  const direct = await page.request.get(getBase()+'/attachments/'+attachment.id,{headers:{Authorization:'Bearer employee'}});
   assert.equal(direct.status(),200);
   assert.deepEqual(await direct.body(),bytes,'Authenticated API must return the original PDF');
   await popup.close();

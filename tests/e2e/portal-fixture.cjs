@@ -82,4 +82,9 @@ async function seedLeave(page, start_date, end_date) {
 }
 async function dates(page, from, to) { await page.locator('#leaveForm [name=start_date]').fill(from); await page.locator('#leaveForm [name=end_date]').fill(to); }
 
-module.exports = { open, withPage, navigate, seedLeave, dates };
+function getBase() {
+  if (!base) throw new Error('Disposable test server is not initialized');
+  return base;
+}
+
+module.exports = { open, withPage, navigate, seedLeave, dates, getBase };
