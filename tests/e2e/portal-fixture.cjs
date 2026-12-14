@@ -1,7 +1,7 @@
 // Real portal + API + disposable SQLite; the identity provider is intentionally simulated.
 const { before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { chromium, firefox } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -34,8 +34,8 @@ before(async () => {
   }
   if (!ready) throw Error(`Test server did not start: ${errors}`);
   const engine = process.env.E2E_BROWSER || 'chromium';
-  if (engine === 'firefox') {
-    browser = await firefox.launch({headless:true});
+  if (engine === 'firefox' || engine === 'webkit') {
+    browser = await (engine === 'webkit' ? webkit : firefox).launch({headless:true});
   } else if (engine === 'chromium') {
     browser = await chromium.launch({headless:true, ...(process.env.E2E_BROWSER_PATH ? {executablePath: process.env.E2E_BROWSER_PATH} : {channel:'chromium'})});
   } else {
@@ -55,7 +55,7 @@ after(async () => {
 });
 
 async function open(role, viewport = {width:1280, height:900}) {
-  const context = await browser.newContext({ viewport, locale: 'pl-PL' });
+  const context = await browser.newContext({ viewport, locale: 'pl-PL', timezoneId:'Europe/Warsaw', colorScheme:'light' });
   await context.route('**/portal/static/keycloak-js-26.2.5/lib/keycloak.js', route => route.fulfill({status:200, contentType:'text/javascript', body:adapter}));
   if (role) await context.addInitScript(role => sessionStorage.setItem('e2e-role', role), role);
   await context.addInitScript(() => {

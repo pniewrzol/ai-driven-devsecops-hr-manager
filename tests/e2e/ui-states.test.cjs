@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withPage, seedLeave, navigate } = require('./portal-fixture.cjs');
-const output = path.resolve('reports/ui-audit',process.env.E2E_BROWSER === 'firefox' ? 'firefox' : 'chromium');
+const output = path.resolve('reports/ui-audit',process.env.E2E_BROWSER || 'chromium');
 fs.mkdirSync(output, {recursive:true});
 
 async function checkView(page, name) {
