@@ -86,6 +86,8 @@ services:
       HR_DATABASE_NAME: hr
       HR_DATABASE_USER: hr_app
       HR_DATABASE_PASSWORD_FILE: /run/secrets/db_app_password
+      HR_PDF_MAX_FILES_PER_LEAVE: ${HR_PDF_MAX_FILES_PER_LEAVE:-5}
+      HR_PDF_MAX_MIB_PER_LEAVE: ${HR_PDF_MAX_MIB_PER_LEAVE:-15}
       HR_IDENTITY_ISSUER: https://${HR_DOMAIN:?Set HR_DOMAIN}/identity/realms/hr
       HR_IDENTITY_CA_CERT_FILE: /run/certs/local-root.crt
       HR_KEYCLOAK_API_CLIENT_ID: hr-api
