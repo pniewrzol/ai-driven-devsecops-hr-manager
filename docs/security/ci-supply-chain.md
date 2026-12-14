@@ -29,3 +29,12 @@ CI pobiera lokalny obraz `registry:2` po digescie. `npm ci` sprawdza wersję i s
 `security-audit.yml` runs weekly (Monday 03:23 UTC) or manually, using the same source audit job and image scanning script as CI. It rebuilds and scans images without publication or deployment. Main CI calls the source-only variant and scans its own validated images once. The periodic audit is a rebuild of current source, not verification of the currently deployed image digest.
 
 `ui-ux-audit.yml` is called by main CI and can run manually. It uses a disposable loopback SQLite server with mock IAM, four fictional roles, six viewports and two themes. Dashboard and a role-specific view yield up to 96 screenshots. Automated WCAG-tagged axe results, document overflow and page errors are recorded in `ui-ux-audit` (HTML, JSON, PNG). Findings are evidence for G3, not certification or automatic proof of visual quality; a blocked scenario fails CI. Real Keycloak and remote QA remain independent. Manual CI runs all isolated jobs without publishing. Remote QA still requires separately configured environment secrets.
+
+
+## Dowody audytu G2
+
+Semgrep 1.185.0 z zestawami p/security-audit i p/owasp-top-ten obejmuje aplikację, skrypty Python z głównego katalogu scripts, migracje, konfigurację MFA i create_account.py. Raport JSON przechowuje ścieżki zeskanowane przez silnik. Artefakt source-security-reports zawiera listę ID reguł i jej SHA256. Suma identyfikuje zestaw nazw. Treść reguły może zmienić się pod tym samym ID. Nie należy traktować tej sumy jako przypięcia treści reguł.
+
+Po ostatnim pushu obrazu zadanie publikacji ponownie pobiera każdy z czterech tagów SHA i porównuje lokalne ID z obrazami z przekazanego archiwum. Podsumowanie podaje digesty z właściwych repozytoriów dopiero po weryfikacji całego zestawu. Przed wdrożeniem sprawdzić wynik Publish i Summary dla tego samego SHA oraz zgodność czterech digestów. Przy rozbieżności zatrzymać wdrożenie i pozostawić poprzedni komplet.
+
+Pełny audyt security-audit.yml można powtórzyć przez workflow_dispatch. Używa tej samej ścieżki skanowania obrazów co harmonogram. Udany przebieg ręczny potwierdza wykonanie zadań, lecz nie potwierdza automatycznego wyzwolenia przez cron.

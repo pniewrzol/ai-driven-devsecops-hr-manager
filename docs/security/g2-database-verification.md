@@ -28,7 +28,9 @@ W GitHub Actions brak `TEST_POSTGRES_URL` powoduje błąd testów PostgreSQL. Te
 | G2-R08 | Dla aplikacji dodano nodev do tmpfs w trzech wariantach Compose. Smoke sprawdza CapEff i NoNewPrivs procesu, a także UID i system plików. |
 | G2-R11 | Operator po migracji uruchamia `timeout 30 docker compose exec -T app python -m app.readiness`. Kod 0 oznacza odczyt schematu aplikacji i poprawną odpowiedź OIDC discovery oraz JWKS przez TLS. Błąd oznacza brak gotowości. Test nie wysyła tokenu, nie sprawdza logowania ani introspekcji. Publiczny `/health` pozostaje sondą procesu. |
 
-## Do odbioru
+## Zakres dalszej weryfikacji
+
+Aktualne wyniki i pozostałe decyzje opisuje [rejestr kontroli G2](g2-verification.md).
 
 - G2-R02 i R06 — awarie przy zapisie i sprzątanie osieroconych plików, kwoty oraz ocena walidacji zawartości PDF.
 - G2-R05 i R10 — plany zapytań przy reprezentatywnej historii, paginacja, obciążenie i zachowanie IAM przy rotacji kluczy.
