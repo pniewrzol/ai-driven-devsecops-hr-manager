@@ -114,3 +114,30 @@ def test_foreign_attachment_cannot_be_modified(matrix, login, email, expected, p
     login(client, "alice@example.test")
     assert [row["id"] for row in client.get(url).json()] == [attachment_id]
     assert client.get(f"/attachments/{attachment_id}").content == pdf
+
+
+def test_optional_list_pages_apply_rbac_before_limit(matrix, login):
+    client, ids, leave_id, _ = matrix
+    login(client, "celia@example.test")
+    created = client.post("/leaves", json={
+        "employee_id": ids["celia@example.test"], "leave_type": "SICK",
+        "start_date": "2030-03-04", "end_date": "2030-03-05",
+    })
+    assert created.status_code == 201
+    other_id = created.json()["id"]
+    assert client.get("/leaves?limit=1").json()[0]["id"] == other_id
+
+    login(client, "marta@example.test")
+    for path in ["/employees", "/leaves"]:
+        original = client.get(path).json()
+        cursor = 0
+        for expected in original:
+            page = client.get(path, params={"limit": 1, "after_id": cursor})
+            assert page.status_code == 200 and page.json() == [expected]
+            cursor = expected["id"]
+        assert client.get(path, params={"limit": 1, "after_id": cursor}).json() == []
+        for invalid in [{"limit": 0}, {"limit": 101}, {"after_id": -1}]:
+            assert client.get(path, params=invalid).status_code == 422
+    assert [row["id"] for row in client.get("/leaves").json()] == [leave_id]
+    assert ids["celia@example.test"] not in [row["id"] for row in client.get("/employees").json()]
+    assert client.get("/leaves", params={"employee_id": ids["celia@example.test"], "limit": 1}).status_code == 404

@@ -46,7 +46,14 @@ def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account 
     return leave
 
 @router.get("", response_model=list[LeaveOut])
-def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db), account: Account = Depends(require_user)):
+def list_leaves(
+    employee_id: int | None = None,
+    db: Session = Depends(get_db),
+    account: Account = Depends(require_user),
+    *,
+    after_id: int | None = Query(None, ge=0, le=2147483647),
+    limit: int | None = Query(None, ge=1, le=100),
+):
     q = select(LeaveRequest)
     if employee_id is not None:
         ensure_employee_access(db, account, employee_id)
@@ -57,7 +64,9 @@ def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db), a
             q = q.where(LeaveRequest.employee_id.in_(permitted))
         else:
             q = q.where(LeaveRequest.employee_id == account.employee_id)
-    return db.scalars(q.order_by(LeaveRequest.id)).all()
+    if after_id is not None:
+        q = q.where(LeaveRequest.id > after_id)
+    return db.scalars(q.order_by(LeaveRequest.id).limit(limit)).all()
 
 
 @router.get("/search")

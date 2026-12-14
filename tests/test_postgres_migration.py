@@ -614,3 +614,55 @@ def test_pending_vacation_blocks_concurrent_limit_reduction(postgres_engine):
     with Session(postgres_engine) as db:
         balance = usage(db, worker_id, 2030)
         assert (balance["limit_days"], balance["pending_days"], balance["available_days"]) == (2, 2, 0)
+
+
+def test_postgres_report_and_paged_history_under_load(postgres_engine):
+    """Measure disposable, populated schemas without asserting hardware-specific timings."""
+    from concurrent.futures import ThreadPoolExecutor
+    from time import perf_counter
+
+    from sqlalchemy.orm import Session
+
+    from app.models import Account
+    from app.routes.hr import _report
+    from app.routes.leaves import search_leaves
+
+    with postgres_engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO employees (first_name, last_name, email)
+            SELECT 'Test', i::text, 'staff-' || i || '@example.test'
+            FROM generate_series(1, 500) AS i
+        """))
+        conn.execute(text("""
+            INSERT INTO leave_requests (employee_id, leave_type, status, start_date, end_date, created_at)
+            SELECT e.id, 'VACATION', 'APPROVED', d, d, d
+            FROM employees e CROSS JOIN generate_series(
+                DATE '2026-01-04', DATE '2030-12-04', interval '1 month'
+            ) AS d
+        """))
+        conn.execute(text("ANALYZE leave_requests"))
+        plan = conn.scalar(text("""
+            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+            SELECT id FROM leave_requests WHERE employee_id = 1 ORDER BY id DESC LIMIT 20
+        """))[0]
+        print("History plan:", plan["Plan"]["Node Type"], plan["Execution Time"], "ms",
+              plan["Plan"]["Shared Hit Blocks"], "shared hits",
+              plan["Plan"]["Plans"][0]["Node Type"])
+
+    def read_report(_):
+        with Session(postgres_engine) as db:
+            report = _report(db, 2030, 3, None, None)
+            assert len(report["employees"]) == 500
+            assert report["totals"]["vacation_days"] == 500
+            actor = Account(id=1, employee_id=1, role="EMPLOYEE")
+            result = search_leaves(db=db, account=actor, page=2, page_size=20, name=None)
+            assert result["total"] == 60 and result["pages"] == 3
+            assert len(result["items"]) == 20
+            assert all(item["employee_id"] == 1 for item in result["items"])
+            return [item["id"] for item in result["items"]]
+
+    start = perf_counter()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(read_report, range(8)))
+    assert all(ids == results[0] for ids in results)
+    print("Eight reports and pages, four workers:", round(perf_counter() - start, 3), "s")
