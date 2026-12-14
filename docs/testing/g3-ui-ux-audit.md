@@ -16,7 +16,12 @@ Commit `71fe5337c85878f14f79ae580fc8d10aba4ca377`, [CI](https://github.com/pniew
 UX-01 potwierdzony przez axe. UX-02–06 to heurystyki z sześciu reprezentatywnych zrzutów, wymagają potwierdzenia na danych niepustych. Nie jest to certyfikacja WCAG. Brak ręcznego odbioru klawiatury, czytnika ekranu, Safari/Firefox i realnego IAM w tym audycie.
 
 ## Pierwsza poprawka
-Starszy selektor hover nadpisuje tło ciemnego przycisku głównego, ale nie jego ciemny tekst. Dodano jawny stan hover z istniejącym jasnoniebieskim kolorem akcentu i ciemnym tekstem. Wynik poprawki wymaga CI.
+Starszy selektor hover nadpisuje tło ciemnego przycisku głównego, ale nie jego ciemny tekst. Dodano jawny stan hover z istniejącym jasnoniebieskim kolorem akcentu i ciemnym tekstem. Test UX-01 wymusza hover na przycisku HR w ciemnym motywie przy 768×1024 i wymaga pozytywnego wyniku reguły kontrastu axe.
+
+## Weryfikacja UX-01 i UX-02
+W widoku pracownika 320×640 nagłówek zajmował 178 px, a etykieta „Widok” była w innym wierszu niż lista. Do 560 px kontrolki są rozłożone w dwóch wierszach. Zmiana motywu zachowuje etykietę dostępną dla czytników ekranu. Test sprawdza wysokość, otwieranie konta klawiszem Enter i położenie przycisku wylogowania.
+
+Lokalnie w Chromium 156 z axe-core 4.10.3 wszystkie 48 scenariuszy (96 widoków) miało status pass. Przy 320 i 390 px nagłówek miał 110 px dla każdej roli i obu motywów. Wynik dotyczy danych testowych i mock IAM. UX-03–06 oraz ręczny odbiór dostępności pozostają otwarte.
 
 ## Kolejność
 G3.1 baseline i potwierdzony kontrast; G3.2 tokeny i komponenty; G3.3 dashboard i nawigacja; G3.4 formularze, tabele, kalendarz i dialogi; G3.5 responsywność i dostępność; G3.6 regresja i odbiór. Bez zmian API, RBAC, IAM, schematu bazy i wdrożenia. Nie publikować raportów zawierających realne dane.

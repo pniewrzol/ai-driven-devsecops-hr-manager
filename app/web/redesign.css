@@ -351,7 +351,25 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
 .authcard p{color:var(--ui-muted)}
 @media(max-width:800px){.calendar-layout{grid-template-columns:1fr}.calendar-grid{grid-row:auto}}
 .filter-disclosure summary{gap:6px}
-@media(max-width:560px){.topbar,:root[data-theme="dark"] .topbar{align-items:flex-start}.topbar-left{width:100%;justify-content:flex-start}.topright{justify-content:flex-start}.formpanel .formactions .primary{width:100%}}
+@media(max-width:560px){
+ .topbar,:root[data-theme="dark"] .topbar{
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;
+  align-items:center;gap:6px 8px;padding:8px 12px
+ }
+ .topbar-title,.topbar [data-theme-label]{display:none}
+ .topright{display:contents}
+ .mobile-nav-toggle{flex-basis:44px}
+ .mobile-nav-toggle,.topbar .theme-toggle{width:44px;min-height:44px}
+ .topbar .theme-toggle [data-theme-icon]{font-size:20px}
+ .topbar #notificationOpen{grid-column:2/4;padding:8px;font-size:14px}
+ .account-menu summary{justify-content:center;min-width:48px}
+ .topright label[for="employeeSelect"]{grid-column:1;grid-row:2}
+ .topright #employeeSelect{grid-column:2/4;width:100%;min-width:0;max-width:none;min-height:44px}
+ .topright:has(#addEmployee:not([hidden])) #employeeSelect{grid-column:2}
+ #addEmployee{min-height:44px}
+ .topright .theme-toggle{grid-column:4;justify-self:end}
+ .formpanel .formactions .primary{width:100%}
+}
 
 .approval-count{margin-inline-start:auto;min-width:1.5rem;padding:2px 6px;border-radius:12px;background:#d97706;color:#fff;text-align:center;font-size:.75rem;font-weight:650}.approval-count[hidden]{display:none}
 
