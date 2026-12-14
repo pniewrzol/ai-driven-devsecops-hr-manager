@@ -18,7 +18,15 @@ test('E02: dostępne sekcje pracownika i kalendarz', async () => withPage('emplo
 test('E03: błędna kolejność dat blokuje formularz', async () => withPage('employee', async page => {
   await navigate(page, 'new'); await dates(page, '2030-01-05', '2030-01-02');
   assert.match(await page.locator('#leaveDateError').innerText(), /wcześniejsza/);
-  assert.equal(await page.locator('#leaveForm [name=end_date]').evaluate(el => el.checkValidity()), false);
+  const end = page.locator('#leaveForm [name=end_date]');
+  assert.equal(await end.evaluate(el => el.checkValidity()), false);
+  assert.equal(await end.getAttribute('aria-invalid'), 'true');
+  assert.equal(await end.getAttribute('aria-describedby'), 'leaveDateError');
+  await end.fill('2030-01-08');
+  assert.equal(await page.locator('#leaveForm [name=start_date]').inputValue(), '2030-01-05');
+  assert.equal(await end.getAttribute('aria-invalid'), null);
+  assert.equal(await end.evaluate(el => el.checkValidity()), true);
+  assert.equal(await page.locator('#leaveDateError').isVisible(), false);
 }));
 test('E04: pracownik składa wniosek urlopowy i widzi go na liście', async () => withPage('employee', async page => {
   await navigate(page, 'new'); await dates(page, '2030-01-02', '2030-01-03');
