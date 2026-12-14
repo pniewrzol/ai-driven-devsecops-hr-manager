@@ -32,7 +32,8 @@ for (const role of roles) for (const [width,height] of sizes) for (const theme o
             await page.locator('#primarySidebar [data-section="'+view+'"]').click();
             await page.locator('#'+view).waitFor({state:'visible'});
           }
-          await page.evaluate(() => document.fonts.ready);
+          await page.waitForLoadState('networkidle');
+          await page.evaluate(async () => { await document.fonts.ready; });
           const screenshot=id+'-'+view+'.png';
           await page.screenshot({path:path.join(output,screenshot),fullPage:true,animations:'disabled'});
           const metrics=await page.evaluate(() => ({
