@@ -37,6 +37,11 @@ let account=null,employees=[],leaves=[],currentEmployee='',latestLeaveId=null,id
 let requireFreshLogin = false;
 const documentUrls=new Set();
 const translations={
+ 'Attachment count limit reached':'Osiągnięto limit liczby plików dla tego wniosku.',
+ 'Attachment size limit reached':'Łączny rozmiar załączników przekracza limit dla tego wniosku.',
+ 'Attachment request exceeds 6 MiB':'Przesyłane dane przekraczają limit 6 MiB.',
+ 'Identity verification is temporarily unavailable':'Usługa logowania jest chwilowo niedostępna. Spróbuj ponownie później.',
+ 'No active HR account is linked to this identity':'Brak aktywnego konta w portalu. Skontaktuj się z administratorem.',
  'Invalid credentials':'Nieprawidłowy adres e-mail lub hasło.',
  'Authentication required':'Zaloguj się, aby kontynuować.',
  'Session missing or expired':'Sesja wygasła. Zaloguj się ponownie.',
@@ -65,7 +70,41 @@ const translations={
  'Invalid role':'Nieprawidłowa rola konta.',
  'Endpoint removed':'Ten adres nie jest już dostępny.'
 };
-function translateError(message){if(translations[message])return translations[message];if(message.includes('end_date must be on or after start_date'))return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';if(message.startsWith('Value error,'))return 'Nieprawidłowe dane formularza.';return message;}
+// Display only known business messages. Proxy and validation errors can include internal details.
+const businessMessages=new Set([
+  "Brak oczekującej prośby o cofnięcie.",
+  "Data poza obsługiwanym zakresem.",
+  "Dodatkowy dzień wolny już istnieje.",
+  "Dokument nie jest dostępny dla tego typu wniosku.",
+  "Konto nie ma prawidłowego powiązania Keycloak.",
+  "Najpierw przekaż podwładnych innemu aktywnemu managerowi.",
+  "Nie można cofnąć rozpoczętego wniosku.",
+  "Nie można odebrać sobie roli administratora ani zablokować własnego konta.",
+  "Nie można przypisać pracownika jako własnego managera.",
+  "Nie można wycofać wniosku w tym stanie.",
+  "Nieprawidłowy zakres dat.",
+  "Nowy limit jest niższy niż wykorzystane i oczekujące dni.",
+  "Ostatni aktywny administrator musi pozostać dostępny.",
+  "Praca zdalna musi obejmować przynajmniej jeden dzień roboczy.",
+  "Rok poza obsługiwanym zakresem.",
+  "To już jest dzień ustawowo wolny.",
+  "Tylko manager może przeglądać kolejkę zatwierdzeń.",
+  "Tylko właściciel może wycofać wniosek.",
+  "W obecnym grafiku soboty i niedziele są już wolne.",
+  "Widok dostępny tylko dla managera i administratora.",
+  "Wniosek nie może obejmować więcej niż 367 dni kalendarzowych.",
+  "Wpisz nazwę dnia wolnego."
+]);
+function translateError(message,status){
+ if(Object.hasOwn(translations,message))return translations[message];
+ if(status>=500)return 'Usługa jest chwilowo niedostępna. Spróbuj ponownie później.';
+ if(businessMessages.has(message)||/^Przekroczony limit urlopu w roku [0-9]{4}\.$/.test(message))return message;
+ if(message.includes('end_date must be on or after start_date'))return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';
+ if(status===403)return 'Nie masz uprawnień do tej operacji.';
+ if(status===404)return 'Nie znaleziono danych lub nie masz do nich dostępu.';
+ if(status===422||status===400)return 'Sprawdź dane formularza i spróbuj ponownie.';
+ return 'Nie udało się wykonać operacji. Odśwież dane i spróbuj ponownie.';
+}
 const mutating=new Set(['POST','PUT','PATCH','DELETE']);
 // Browser-native constraint-validation messages follow the browser locale,
 // which may be English even when the portal uses Polish.
@@ -143,7 +182,9 @@ async function authorizedFetch(url,options={}){
  if(generation!==sessionGeneration){await clearIdentityTokens();throw Error('Session ended');}
  if(!identityAuth.authenticated||!identityAuth.token){await signOutLocally('Sesja wygasła. Zaloguj się ponownie.');throw Error('Session refresh failed');}
  const headers=new Headers(options.headers||{});headers.set('Authorization',`Bearer ${identityAuth.token}`);
- const response=await fetch(target.href,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});
+ let response;
+ try{response=await fetch(target.href,{...options,headers,credentials:'same-origin',cache:'no-store',redirect:'error'});}
+ catch(cause){throw new Error('Nie udało się połączyć z serwerem. Sprawdź połączenie i odśwież dane.',{cause});}
  if(generation!==sessionGeneration)throw Error('Session ended');
  if (!response.ok) {
   let data = {};
@@ -159,7 +200,7 @@ async function authorizedFetch(url,options={}){
    await signOutLocally(message);
    throw Error(message);
   }
-  const message = translateError(typeof detail === 'string' ? detail : `Błąd HTTP ${response.status}`);
+  const message = translateError(typeof detail === 'string' ? detail : '',response.status);
   if ((response.status === 403 && detail === 'No active HR account is linked to this identity')
       || (response.status === 503 && detail === 'Identity verification is temporarily unavailable')) {
    await signOutLocally(message);
@@ -172,7 +213,9 @@ async function api(url,options={}){
  const generation=sessionGeneration;
  const response=await authorizedFetch(url,options);
  if(response.status===204||response.status===205)return null;
- const data=await response.json();
+ let data;
+ try{data=await response.json();}
+ catch{throw Error('Nie udało się odczytać odpowiedzi serwera. Odśwież dane.');}
  if(generation!==sessionGeneration)throw Error('Session ended');
  return data;
 }
@@ -345,31 +388,37 @@ async function loadDashboardBalance() {
 $('balanceRetry').addEventListener('click', loadDashboardBalance);
 async function refresh(){
   employees=await api('/employees');
-  const sel=$('employeeSelect'),prior=currentEmployee;
+  const sel=$('employeeSelect'),prior=currentEmployee,admin=account.role==='ADMIN';
+  sel.hidden=!admin;
+  $('employeeScopeLabel').hidden=!admin;
   sel.replaceChildren();
   for(const employee of employees){
+    if(!admin&&employee.id!==account.employee_id)continue;
     const option=document.createElement('option');option.value=employee.id;
     option.textContent=employeeName(employee.id);sel.append(option);
   }
-  currentEmployee=employees.some(e=>String(e.id)===prior)
-    ?prior:String(account.employee_id||employees[0]?.id||'');
+  currentEmployee=admin&&employees.some(e=>String(e.id)===prior)
+    ?prior:String(account.employee_id||(admin?employees[0]?.id:null)||'');
   sel.value=currentEmployee;
+  const scopeAtStart=currentEmployee;
   $('dashboardScope').textContent=currentEmployee ? employeeName(Number(currentEmployee)) : 'Wszystkie dostępne wnioski';
   void loadDashboardBalance();
-  sel.disabled=account.role==='EMPLOYEE';
+  sel.disabled=!admin;
   document.querySelectorAll('.team-only').forEach(x=>x.hidden=account.role==='EMPLOYEE');
   leaveUI.setScope();
   const canSubmit=Boolean(account.employee_id)&&Number(currentEmployee)===account.employee_id;
   $('submitScopeHint').hidden=canSubmit;
-  $('leaveForm').querySelector('button[type=submit]').disabled=!canSubmit;
+  $('leaveForm').querySelector('button[type=submit]').disabled=!canSubmit||leaveSubmitting;
   const scope=currentEmployee?'&employee_id='+encodeURIComponent(currentEmployee):'';
   const recent=await api('/leaves/search?page=1&page_size=5&sort_by=id&direction=desc'+scope);
+  if(scopeAtStart!==currentEmployee)return;
   leaves=recent.items;
   $('countTotal').textContent=recent.total;
   const [pending,approved]=await Promise.all([
      api('/leaves/search?page_size=1&status=PENDING'+scope),
      api('/leaves/search?page_size=1&status=APPROVED'+scope)
   ]);
+  if(scopeAtStart!==currentEmployee)return;
   $('countPending').textContent=pending.total;
   $('countApproved').textContent=approved.total;
   render('recentRequests',leaves);
@@ -395,7 +444,7 @@ async function cancelDecision(leave,accept){
  if(!reason?.trim())return;
  await leaveMutation(leave,'cancel-decision','POST',{accept,reason});
 }
-$('employeeSelect').addEventListener('change',async e=>{currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
+$('employeeSelect').addEventListener('change',async e=>{if(account?.role==='ADMIN')currentEmployee=e.target.value;try{await refresh();}catch(err){notice(err.message,true);}});
 $('addEmployee').addEventListener('click',()=>$('employeeDialog').showModal());$('cancelEmployee').addEventListener('click',()=>$('employeeDialog').close());
 $('employeeForm').addEventListener('submit',async e=>{e.preventDefault();try{const employee=await api('/employees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});$('employeeDialog').close();e.target.reset();currentEmployee=String(employee.id);await refresh();if(account?.role==='ADMIN')await adminUI.refresh();notice('Dodano pracownika. Aby nadać mu dostęp, utwórz użytkownika w Keycloak i powiąż konto w panelu Administracja.');}catch(err){notice(err.message,true);}});
 const dateForm=$('leaveForm'),dateFrom=dateForm.elements.start_date,dateTo=dateForm.elements.end_date;
@@ -427,7 +476,11 @@ $('leaveForm').addEventListener('submit',async e=>{
  if(payload.employee_id!==Number(currentEmployee)){notice('Wybierz własnego pracownika przed złożeniem wniosku.',true);return;}
  if(!payload.employee_id){notice('Brak przypisanego pracownika.',true);return;}
  if(files.some(f=>f.size>5*1024*1024)){notice('Jeden z PDF-ów przekracza 5 MiB.',true);return;}
+ const submit=form.querySelector('button[type=submit]');
  leaveSubmitting=true;
+ submit.disabled=true;
+ form.setAttribute('aria-busy','true');
+ notice('Trwa zapisywanie wniosku…');
  try{
   const result=await api('/leaves',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(generation!==sessionGeneration)return;
@@ -439,11 +492,16 @@ $('leaveForm').addEventListener('submit',async e=>{
   $('uploadAfter').hidden=!sick||(files.length>0&&outcome.errors.length===0);
   $('createdLeaveId').textContent='#'+result.id;
   form.reset();updateSickPdfField();validateDates();
-  await refresh();
+  try{await refresh();}
+  catch{notice('Wniosek #'+result.id+' zapisano. Odśwież listę i sprawdź załączniki.',true);return;}
   notice(outcome.errors.length?'Wniosek #'+result.id+' zapisano, dodano '+outcome.count+' PDF. Błędy: '+outcome.errors.join('; '):
     sick?'Zapisano zwolnienie. Dodano '+outcome.count+' PDF.':'Wniosek został zapisany.',outcome.errors.length>0);
  }catch(err){if(generation===sessionGeneration)notice(err.message,true);}
- finally{leaveSubmitting=false;}
+ finally{
+  leaveSubmitting=false;
+  form.removeAttribute('aria-busy');
+  submit.disabled=!account?.employee_id||Number(currentEmployee)!==account.employee_id;
+ }
 });
 $('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!latestLeaveId)return;const files=Array.from($('uploadFile').files);if(!files.length){notice('Wybierz PDF.',true);return;}try{const r=await uploadMany(latestLeaveId,files);if(!account)return;e.target.reset();await refresh();notice(r.errors.length?'Dodano '+r.count+' PDF. Błędy: '+r.errors.join('; '):'Zapisano '+r.count+' PDF.',r.errors.length>0);}catch(err){if(account)notice(err.message,true);}});
 async function loadProfile(){
@@ -577,7 +635,7 @@ $('loginForm').addEventListener('submit',async e=>{
   if(generation!==sessionGeneration)throw Error('Session ended');
   if(url.origin!==window.location.origin||url.username||url.password||url.hash||`${url.origin}${url.pathname}`!==`${issuer}/protocol/openid-connect/auth`||url.searchParams.getAll('redirect_uri').length!==1||url.searchParams.get('redirect_uri')!==redirectUri||url.searchParams.get('client_id')!==clientId||url.searchParams.get('response_type')!=='code'||url.searchParams.get('code_challenge_method')!=='S256'||!url.searchParams.get('code_challenge')||!url.searchParams.get('state')||['id_token_hint','access_token','refresh_token','id_token'].some(key=>url.searchParams.has(key)))throw Error('Nieprawidłowy adres logowania.');
   window.location.assign(url.href);
- }catch(error){$('loginError').textContent=error.message;}
+ }catch{$('loginError').textContent='Nie można rozpocząć logowania. Spróbuj ponownie później.';}
 });
 $('logoutButton').addEventListener('click',async()=>{
  // OIDC RP-Initiated Logout via POST: id_token_hint stays in the request BODY,

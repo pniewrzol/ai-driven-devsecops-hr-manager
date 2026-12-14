@@ -37,7 +37,7 @@ body,:root[data-theme="dark"] body{background:var(--ui-bg);color:var(--ui-ink)}
  padding:0 10px 24px;gap:12px;line-height:1.2}
 .brand-copy{display:block;min-width:0}
 .brand strong{color:inherit}.brand small{font-weight:400;font-size:11px;color:var(--ui-muted);margin-top:5px}
-.brandicon{width:34px;height:34px;border-radius:8px;background:#314f65;color:#fff;font-size:11px;font-weight:750;letter-spacing:-.03em;flex-shrink:0}
+.brandicon{width:38px;height:38px;border-radius:11px;background:#0052c2;color:#fff;font-size:13px;font-weight:750;letter-spacing:-.03em;flex-shrink:0}
 .navtitle{margin:8px 11px 6px;font-size:10px;font-weight:750;letter-spacing:.07em;color:var(--ui-subtle)}
 .nav-group{margin-top:24px}
 .navigation{display:grid;align-content:start;gap:2px}
@@ -166,7 +166,6 @@ dialog::backdrop{background:#10182088}
 }
 .authcard h1{font-size:20px;color:var(--ui-ink);font-weight:700}
 .authcard p,:root[data-theme="dark"] .authcard p{color:var(--ui-muted);font-size:12px}
-.authcard .brandicon{width:38px;height:38px}
 .calendar-controls h2{font-size:14px;color:var(--ui-ink)}
 .calendar-scope,.calendar-controls,.calendar-legend{color:var(--ui-muted)}
 .calendar-day{border-radius:5px}
@@ -212,7 +211,6 @@ dialog::backdrop{background:#10182088}
  .navigation .nav{justify-content:flex-start;font-size:12.5px}
  .navigation .nav svg{width:17px;height:17px}
  .brand{padding:0 10px 24px}
- .brandicon{width:34px;height:34px}
  .topbar{height:auto;min-height:59px;padding:10px 16px;flex-wrap:wrap}
  .content{padding:23px 15px 40px}
  .stats{gap:8px}
@@ -276,7 +274,6 @@ input::placeholder,textarea::placeholder{color:var(--ui-subtle);opacity:1}
 }
 .sidebar,:root[data-theme="dark"] .sidebar {width:236px;padding:24px 12px;border:0}
 .brand,.brand:hover{font-size:15px;padding:4px 10px 28px}
-.brandicon{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#299dff,#0052c2);color:white;font-size:13px}
 .navtitle{font-size:11px}
 .navigation .nav,.navigation .nav.active,.navigation .nav:hover{min-height:44px;border-radius:12px;font-size:15px;padding:10px 12px}
 .navigation .nav svg{width:20px;height:20px;color:var(--ui-accent)}
@@ -422,6 +419,9 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
  .mobile-nav-toggle,.topbar .theme-toggle{width:44px;min-height:44px}
  .topbar .theme-toggle [data-theme-icon]{font-size:20px}
  .topbar #notificationOpen{grid-column:2/4;padding:8px;font-size:14px}
+ .topbar:has(#employeeSelect[hidden]) #notificationOpen{grid-column:2;min-width:0;overflow-wrap:anywhere}
+ .topbar:has(#employeeSelect[hidden]) .theme-toggle{grid-row:1}
+ .account-menu{min-width:0}
  .account-menu summary{justify-content:center;min-width:48px}
  .topright label[for="employeeSelect"]{grid-column:1;grid-row:2}
  .topright #employeeSelect{grid-column:2/4;width:100%;min-width:0;max-width:none;min-height:44px}
@@ -434,3 +434,5 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
 .approval-count{margin-inline-start:auto;min-width:1.5rem;padding:2px 6px;border-radius:12px;text-align:center;font-size:.75rem;font-weight:650}.approval-count[hidden]{display:none}
 
 .notification-trigger{white-space:nowrap}.notification-trigger span{background:var(--ui-accent);color:var(--ui-surface);border-radius:1rem;padding:.1rem .4rem}.notification-row{padding:.75rem 0;border-bottom:1px solid var(--ui-border);display:grid;gap:.5rem}.notification-row p{margin:0}.notification-row button{justify-self:start}#notificationItems{max-height:50vh;overflow:auto}
+
+#leaveForm[aria-busy="true"] button[type=submit]{cursor:progress}
