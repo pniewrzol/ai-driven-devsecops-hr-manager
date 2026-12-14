@@ -10,6 +10,7 @@ from sqlalchemy import select
 from pydantic import Field
 from sqlalchemy.orm import Session
 
+from ..access import lock_actor
 from ..auth import require_user
 from ..database import get_db
 from ..models import Account, Employee, LeaveRequest, AccountAudit, LeaveEntitlement
@@ -135,8 +136,7 @@ def edit_staff_and_limit(employee_id: int, year: int, data: StaffEdit,
     if not 2000 <= year <= 2100:
         raise HTTPException(422, "Rok poza obsługiwanym zakresem.")
     # Lock actor before employee, like leave decisions. Recheck role after lock.
-    actor = db.scalar(select(Account).where(Account.id == actor.id).with_for_update()
-                      .execution_options(populate_existing=True))
+    actor = lock_actor(db, actor.id)
     if actor is None or not actor.is_active or actor.role != "HR":
         raise HTTPException(403, "HR permission required")
     employee = db.scalar(select(Employee).where(Employee.id == employee_id).with_for_update()

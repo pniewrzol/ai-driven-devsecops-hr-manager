@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..access import ensure_employee_access, require_admin, is_admin
+from ..access import lock_actor, ensure_employee_access, require_admin, is_admin
 from ..auth import require_user
 from ..database import get_db
 from ..leave_balances import usage
@@ -110,8 +110,7 @@ def set_entitlement(
     if not 2000 <= year <= 2100:
         raise HTTPException(422, "Rok poza obsługiwanym zakresem.")
     # Match the actor-before-employee lock order used by leave decisions.
-    account = db.scalar(select(Account).where(Account.id == account.id).with_for_update()
-                        .execution_options(populate_existing=True))
+    account = lock_actor(db, account.id)
     if account is None or not account.is_active or account.role not in ("ADMIN", "HR"):
         raise HTTPException(403, "HR or administrator permission required")
     # Lock employee record to serialize against new vacation requests.

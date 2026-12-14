@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, or_, and_, func
 from sqlalchemy.orm import Session, selectinload
 from ..auth import require_user
-from ..access import ensure_employee_access, ensure_leave_access, require_manager_of, is_admin
+from ..access import lock_actor, ensure_employee_access, ensure_leave_access, require_manager_of, is_admin
 from ..database import get_db
 from ..models import Employee, LeaveRequest, Account, LeaveDecision
 from ..leave_balances import check_available, usage
@@ -140,7 +140,7 @@ def get_leave(leave_id: int, db: Session = Depends(get_db), account: Account = D
 
 
 def _locked_leave(db, account, leave_id):
-    actor = db.scalar(select(Account).where(Account.id == account.id).with_for_update().execution_options(populate_existing=True))
+    actor = lock_actor(db, account.id)
     if actor is None or not actor.is_active:
         raise HTTPException(403, "No active HR account is linked to this identity")
     leave = ensure_leave_access(db, actor, leave_id)

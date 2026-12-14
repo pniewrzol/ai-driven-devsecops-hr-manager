@@ -15,15 +15,26 @@ from sqlalchemy.exc import IntegrityError
 from scripts.migrate_sqlite_to_postgres import import_snapshot
 
 
-@pytest.fixture
-def postgres_engine(monkeypatch):
+def _postgres_url():
     url = os.getenv("TEST_POSTGRES_URL")
     if not url:
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            pytest.fail("GitHub Actions must provide TEST_POSTGRES_URL for PostgreSQL tests")
         pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
     base_url = make_url(url)
     if base_url.get_backend_name() != "postgresql":
         pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    return base_url
 
+
+def test_postgres_schema_matches_models(postgres_engine):
+    # The fixture sets HR_DATABASE_URL to its isolated, fully migrated schema.
+    command.check(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
+
+
+@pytest.fixture
+def postgres_engine(monkeypatch):
+    base_url = _postgres_url()
     schema = f"migration_test_{uuid.uuid4().hex}"
     admin_engine = create_engine(base_url)
     with admin_engine.begin() as connection:
@@ -202,12 +213,7 @@ def test_keycloak_identity_migration_requires_confirmed_legacy_link_reset(tmp_pa
 
 
 def test_postgres_keycloak_cutover_preserves_records_and_requires_confirmation(monkeypatch):
-    url = os.getenv("TEST_POSTGRES_URL")
-    if not url:
-        pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
-    base_url = make_url(url)
-    if base_url.get_backend_name() != "postgresql":
-        pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    base_url = _postgres_url()
     schema = f"cutover_test_{uuid.uuid4().hex}"
     admin_engine = create_engine(base_url)
     with admin_engine.begin() as connection:
@@ -398,6 +404,7 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
 
     def decide(status):
         with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
             actor = db.get(Account, account_id)
             try:
                 leave_routes.update_status(leave_id, StatusPatch(status=status, reason="Fikcyjna decyzja testowa"), db, actor)
@@ -420,3 +427,116 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
         assert events[0].previous_status == "PENDING"
         assert events[0].new_status == final
         assert events[0].actor_id == account_id
+
+
+def test_concurrent_overlapping_requests_only_one_wins(postgres_engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+    from sqlalchemy import select
+    from app.models import Account, Employee, LeaveRequest
+    from app.routes.leaves import create_leave
+    from app.schemas import LeaveIn
+
+    with Session(postgres_engine) as db:
+        worker = Employee(first_name="Test", last_name="Worker", email="overlap@example.test")
+        db.add(worker)
+        db.flush()
+        actor = Account(email=worker.email, employee_id=worker.id, role="EMPLOYEE")
+        db.add(actor)
+        db.flush()
+        worker_id, actor_id = worker.id, actor.id
+        db.commit()
+
+    ready = Barrier(2, timeout=10)
+
+    def submit():
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            actor = db.get(Account, actor_id)
+            ready.wait()
+            try:
+                create_leave(LeaveIn(employee_id=worker_id, leave_type="SICK",
+                                     start_date=date(2030, 3, 4), end_date=date(2030, 3, 5)), db, actor)
+                return 201
+            except HTTPException as exc:
+                db.rollback()
+                return exc.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.submit(submit), pool.submit(submit)
+        assert sorted([first.result(timeout=20), second.result(timeout=20)]) == [201, 409]
+    with Session(postgres_engine) as db:
+        assert len(db.scalars(select(LeaveRequest).where(LeaveRequest.employee_id == worker_id)).all()) == 1
+
+
+def test_finalization_blocks_concurrent_pdf_upload(postgres_engine, monkeypatch, tmp_path, pdf):
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+    from time import monotonic, sleep
+    from io import BytesIO
+    from fastapi import HTTPException, UploadFile
+    from sqlalchemy.orm import Session
+    from sqlalchemy import select
+    from app.models import Account, Employee, LeaveRequest, Attachment, Notification
+    from app.routes import attachments, leaves
+    from app.schemas import StatusPatch
+
+    monkeypatch.setattr(attachments, "UPLOAD_DIR", tmp_path)
+    with Session(postgres_engine) as db:
+        manager = Employee(first_name="Test", last_name="Manager", email="pdf-manager@example.test")
+        worker = Employee(first_name="Test", last_name="Worker", email="pdf-worker@example.test")
+        db.add_all([manager, worker])
+        db.flush()
+        mgr = Account(email=manager.email, role="MANAGER", employee_id=manager.id)
+        actor = Account(email=worker.email, role="EMPLOYEE", employee_id=worker.id)
+        db.add_all([mgr, actor])
+        db.flush()
+        worker.manager_account_id = mgr.id
+        leave = LeaveRequest(employee_id=worker.id, leave_type="SICK", status="PENDING",
+                             start_date=date(2030, 3, 4), end_date=date(2030, 3, 5))
+        db.add(leave)
+        db.flush()
+        manager_id, actor_id, leave_id = mgr.id, actor.id, leave.id
+        db.commit()
+
+    upload_pid = Queue()
+
+    async def upload():
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            upload_pid.put(db.scalar(text("SELECT pg_backend_pid()")))
+            actor = db.get(Account, actor_id)
+            file = UploadFile(file=BytesIO(pdf), filename="test.pdf")
+            try:
+                await attachments.upload_attachment(leave_id, file, db, actor)
+                return 201
+            except HTTPException as exc:
+                db.rollback()
+                return exc.status_code
+            finally:
+                await file.close()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            actor, _ = leaves._locked_leave(db, db.get(Account, manager_id), leave_id)
+            future = pool.submit(asyncio.run, upload())
+            # Require the database to confirm contention, not just entry into Python.
+            pid = upload_pid.get(timeout=5)
+            deadline = monotonic() + 5
+            while not db.scalar(text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"), {"pid": pid}):
+                if future.done():
+                    pytest.fail(f"Upload returned before waiting for finalization: {future.result()}")
+                if monotonic() >= deadline:
+                    pytest.fail("Upload did not block on the manager transaction")
+                sleep(0.02)
+            leaves.update_status(leave_id, StatusPatch(status="APPROVED"), db, actor)
+        assert future.result(timeout=15) == 409
+    with Session(postgres_engine) as db:
+        assert db.get(LeaveRequest, leave_id).status == "APPROVED"
+        assert not db.scalars(select(Attachment).where(Attachment.leave_id == leave_id)).all()
+        assert db.scalars(select(Notification.kind).where(Notification.recipient_id == actor_id)).all() == ["leave_approved"]
+    assert not list(tmp_path.iterdir())
