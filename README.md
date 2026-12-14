@@ -34,9 +34,10 @@ Dane HR i dane logowania są przechowywane oddzielnie. Tylko Caddy publikuje por
 
 ## Co można zrobić w portalu
 
-- **Pracownik**: widzi swoje wnioski, składa wnioski o urlop, nieobecność chorobową i pracę zdalną, pobiera systemowe PDF-y oraz dodaje załączniki PDF do oczekujących zgłoszeń chorobowych.
-- **Manager**: widzi uprawniony zespół, zatwierdza lub odrzuca jego wnioski i przegląda planowaną dostępność pracowników.
-- **Administrator**: zarządza pracownikami, rolami HR, przypisaniem managerów, dodatkowymi dniami wolnymi i limitami urlopu.
+- **Pracownik** składa własne wnioski, pobiera systemowe PDF-y i dodaje załączniki do oczekującego zwolnienia. Domyślne limity wynoszą 5 MiB na plik oraz 5 plików i 15 MiB na wniosek.
+- **Manager** ma własny pulpit. Decyzje, historia, dostępność zespołu i filtry kalendarza działają niezależnie od pulpitu.
+- **HR** prowadzi miesięczną ewidencję, eksportuje CSV i edytuje dane kadrowe oraz limity. Filtr raportu nie zmienia właściciela pulpitu.
+- **Administrator** zarządza pracownikami, kontami, przypisaniem managerów, dniami wolnymi i limitami. Tylko ta rola ma wybór pracownika na pulpicie. Podgląd nie zmienia tożsamości i nie pozwala składać cudzych wniosków.
 - Każda rola może korzystać z kalendarza i dostępnych dla niej filtrów wniosków.
 - Portal ma interfejs dostosowany do komputera i telefonu z jasnym i ciemnym motywem, ikonami akcji i polskimi komunikatami formularzy.
 - Fikcyjne załączniki wygenerowane dla nowego zestawu demo są wyraźnie oznaczone jako demonstracyjne, nie stanowią zaświadczeń e-ZLA; starsze zapisane PDF-y nie zmieniają się samoczynnie po aktualizacji aplikacji.

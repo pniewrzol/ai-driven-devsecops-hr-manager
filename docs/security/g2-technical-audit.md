@@ -38,3 +38,5 @@ Identyfikatory poniżej są nowe, nie zastępują nieodzyskanych wcześniejszych
 
 ## G2.8 — regresja i odbiór
 Dodano testy walidacji limitów i odmowy operacji PDF dla obcego konta i po finalizacji. SQLite nie potwierdza blokad FOR UPDATE. Wymagane: istniejący CI bez błędów, testy dwóch niezależnych transakcji PostgreSQL, pełny przegląd uprawnień HR/ADMIN/MANAGER/EMPLOYEE, rzeczywiste IAM i kontrola wdrożenia bez operacji destrukcyjnych. Nie uznawać G2 za zakończony przed rozstrzygnięciem ustaleń i zapisaniem wyników. Nie wdrażano na serwerze.
+
+Powyższe obserwacje opisują stan początkowy. Aktualne wyniki dla każdego ID zawiera [rejestr G2](g2-verification.md).

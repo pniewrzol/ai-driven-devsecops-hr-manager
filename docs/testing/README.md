@@ -10,3 +10,5 @@ Przypisuj każdy wynik do SHA commita, roli i środowiska. Nie oznaczaj jako PAS
 - [Testy portalu Playwright (symulowany IAM)](../../tests/e2e/README.md)
 - [Raport testera 7.12.2026](evidence/2026-12-07/raport-e2e.md)
 - [Remote QA](remote-qa.md)
+
+- [G3 — audyt UI i dostępności](g3-ui-ux-audit.md)

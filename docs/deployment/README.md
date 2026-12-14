@@ -8,6 +8,8 @@
 
 ## Materiały planistyczne
 
+- [G4 — gotowość, wdrożenie i odtworzenie](g4-deployment-plan.md)
+
 - [GHCR + Cloudflare: kryteria i kolejność prac](ghcr-cloudflare-demo-release-plan.md)
 - [Wariant Proxmox + Cloudflare Tunnel](proxmox-cloudflare-deployment-option.md)
 
