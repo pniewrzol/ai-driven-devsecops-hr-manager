@@ -1,7 +1,16 @@
 """Central policy checks (deny by default, no cross-tenant leakage)."""
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .models import Account, Employee, LeaveRequest
+
+
+def lock_actor(db: Session, account_id: int) -> Account | None:
+    # PostgreSQL FOR NO KEY UPDATE still blocks role/status changes and deletion,
+    # but permits the FK KEY SHARE taken when another transaction notifies this
+    # actor while holding the employee row we are about to lock.
+    return db.scalar(select(Account).where(Account.id == account_id)
+                     .with_for_update(key_share=True).execution_options(populate_existing=True))
 
 
 def is_admin(account: Account) -> bool:

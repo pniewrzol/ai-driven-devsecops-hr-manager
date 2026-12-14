@@ -398,6 +398,7 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
 
     def decide(status):
         with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
             actor = db.get(Account, account_id)
             try:
                 leave_routes.update_status(leave_id, StatusPatch(status=status, reason="Fikcyjna decyzja testowa"), db, actor)
@@ -467,12 +468,13 @@ def test_concurrent_overlapping_requests_only_one_wins(postgres_engine):
 def test_finalization_blocks_concurrent_pdf_upload(postgres_engine, monkeypatch, tmp_path, pdf):
     import asyncio
     from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
+    from queue import Queue
+    from time import monotonic, sleep
     from io import BytesIO
     from fastapi import HTTPException, UploadFile
     from sqlalchemy.orm import Session
     from sqlalchemy import select
-    from app.models import Account, Employee, LeaveRequest, Attachment
+    from app.models import Account, Employee, LeaveRequest, Attachment, Notification
     from app.routes import attachments, leaves
     from app.schemas import StatusPatch
 
@@ -494,18 +496,12 @@ def test_finalization_blocks_concurrent_pdf_upload(postgres_engine, monkeypatch,
         manager_id, actor_id, leave_id = mgr.id, actor.id, leave.id
         db.commit()
 
-    entered = Event()
-    original = attachments._locked_leave
-
-    def observe_lock(db, account, leave_id):
-        entered.set()
-        return original(db, account, leave_id)
-
-    monkeypatch.setattr(attachments, "_locked_leave", observe_lock)
+    upload_pid = Queue()
 
     async def upload():
         with Session(postgres_engine) as db:
             db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            upload_pid.put(db.scalar(text("SELECT pg_backend_pid()")))
             actor = db.get(Account, actor_id)
             file = UploadFile(file=BytesIO(pdf), filename="test.pdf")
             try:
@@ -520,12 +516,21 @@ def test_finalization_blocks_concurrent_pdf_upload(postgres_engine, monkeypatch,
     with ThreadPoolExecutor(max_workers=1) as pool:
         with Session(postgres_engine) as db:
             db.execute(text("SET LOCAL lock_timeout = '8s'"))
-            actor, locked = leaves._locked_leave(db, db.get(Account, manager_id), leave_id)
+            actor, _ = leaves._locked_leave(db, db.get(Account, manager_id), leave_id)
             future = pool.submit(asyncio.run, upload())
-            assert entered.wait(5), "upload did not reach the shared lock"
+            # Require the database to confirm contention, not just entry into Python.
+            pid = upload_pid.get(timeout=5)
+            deadline = monotonic() + 5
+            while not db.scalar(text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"), {"pid": pid}):
+                if future.done():
+                    pytest.fail(f"Upload returned before waiting for finalization: {future.result()}")
+                if monotonic() >= deadline:
+                    pytest.fail("Upload did not block on the manager transaction")
+                sleep(0.02)
             leaves.update_status(leave_id, StatusPatch(status="APPROVED"), db, actor)
         assert future.result(timeout=15) == 409
     with Session(postgres_engine) as db:
         assert db.get(LeaveRequest, leave_id).status == "APPROVED"
         assert not db.scalars(select(Attachment).where(Attachment.leave_id == leave_id)).all()
+        assert db.scalars(select(Notification.kind).where(Notification.recipient_id == actor_id)).all() == ["leave_approved"]
     assert not list(tmp_path.iterdir())
