@@ -72,7 +72,7 @@ def _response_json(response: httpx.Response) -> Any:
         raise IdentityProviderUnavailable("Invalid identity provider response") from exc
 
 
-def _provider_keys(client: httpx.Client, force: bool = False):
+def _provider_keys(client: httpx.Client, *, force: bool = False, stale_keys=None):
     global _jwks_cache
     issuer = IDENTITY_ISSUER
     _url_parts(issuer)
@@ -82,8 +82,10 @@ def _provider_keys(client: httpx.Client, force: bool = False):
     with _cache_lock:
         if not force and _jwks_cache is not None:
             config, expires, keys, introspection = _jwks_cache
-            if config == cache_config and monotonic() < expires:
-                return keys, introspection, True
+            # Reuse a newer generation if another verifier already rotated the
+            # same cached keys under this lock. Never skip token introspection.
+            if config == cache_config and monotonic() < expires and keys is not stale_keys:
+                return keys, introspection, stale_keys is None
         discovery_url = _trusted_endpoint(f"{issuer}/.well-known/openid-configuration", issuer)
         discovery = _response_json(client.get(discovery_url))
         if not isinstance(discovery, dict) or discovery.get("issuer") != issuer:
@@ -169,7 +171,7 @@ def verify_identity_token(token: str) -> dict[str, Any]:
         with client:
             keys, endpoint, cached = _provider_keys(client)
             if kid not in keys and cached:
-                keys, endpoint, cached = _provider_keys(client, force=True)
+                keys, endpoint, cached = _provider_keys(client, stale_keys=keys)
             if kid not in keys:
                 raise InvalidIdentityToken
             try:
@@ -177,7 +179,7 @@ def verify_identity_token(token: str) -> dict[str, Any]:
             except jwt.InvalidSignatureError:
                 if not cached:
                     raise
-                keys, endpoint, _ = _provider_keys(client, force=True)
+                keys, endpoint, _ = _provider_keys(client, stale_keys=keys)
                 if kid not in keys:
                     raise InvalidIdentityToken
                 claims = _decode_token(token, keys[kid])

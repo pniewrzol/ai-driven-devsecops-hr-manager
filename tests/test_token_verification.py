@@ -302,3 +302,32 @@ def test_readiness_rejects_unmigrated_database_before_calling_keycloak(provider,
         assert not provider.requests
     finally:
         empty.dispose()
+
+
+@pytest.mark.parametrize("reuse_kid", [True, False])
+def test_concurrent_rotation_refreshes_one_generation(provider, monkeypatch, reuse_kid):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    auth.verify_identity_token(provider.token())
+    provider.requests.clear()
+    provider.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    if not reuse_kid:
+        provider.kid = "rotated"
+    token = provider.token()
+    workers = 8
+    ready = Barrier(workers, timeout=10)
+    original = auth._provider_keys
+
+    def simultaneous_cache_read(client, **kwargs):
+        result = original(client, **kwargs)
+        if not kwargs:
+            ready.wait()
+        return result
+
+    monkeypatch.setattr(auth, "_provider_keys", simultaneous_cache_read)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        claims = list(pool.map(auth.verify_identity_token, [token] * workers))
+    assert all(c["sub"] == provider.claims["sub"] for c in claims)
+    assert sum(str(r.url) == INTROSPECTION for r in provider.requests) == workers
+    assert sum(str(r.url) == JWKS for r in provider.requests) == 1
