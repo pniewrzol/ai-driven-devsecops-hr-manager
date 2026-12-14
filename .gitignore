@@ -51,3 +51,4 @@ node_modules/
 playwright-report/
 test-results/
 qa-results/
+/reports/ui-audit/

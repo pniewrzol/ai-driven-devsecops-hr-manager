@@ -25,9 +25,13 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       - name: Capture responsive and accessibility evidence
-        run: node --test tests/e2e/ui-audit.test.cjs
+        run: node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs
+      - name: Check populated views and keyboard navigation in Firefox
+        env:
+          E2E_BROWSER: firefox
+        run: node --test tests/e2e/ui-states.test.cjs
       - name: Upload UI audit evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
