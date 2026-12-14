@@ -163,6 +163,7 @@ wait_keycloak() {
   '
 }
 check_data() {
+  compose exec -T app python -m app.attachment_audit
   [[ $(compose exec -T identity-db psql -X -v ON_ERROR_STOP=1 -U keycloak -d keycloak -tAc "SELECT u.id FROM user_entity u JOIN realm r ON r.id=u.realm_id WHERE u.username='ci-fictional' AND r.name='hr'") == "$subject" ]]
   compose exec -T -e CI_SUBJECT="$subject" app python - <<'PY'
 import os
@@ -178,7 +179,7 @@ with engine.connect() as conn:
         JOIN leave_requests l ON l.employee_id=e.id JOIN attachments t ON t.leave_id=l.id
         WHERE a.email = :email AND e.email = :email AND l.leave_type = :kind"""),
         {"email": "ci@example.test", "kind": "SICK"}).one()
-    assert row == ("https://hr-test.invalid/identity/realms/hr", os.environ["CI_SUBJECT"], "ci-sentinel.pdf")
+    assert row == ("https://hr-test.invalid/identity/realms/hr", os.environ["CI_SUBJECT"], "11111111111141118111111111111111.pdf")
     assert conn.execute(text("SELECT has_schema_privilege('hr_app', 'public', 'CREATE')")).scalar_one() is False
     assert conn.execute(text("SELECT current_user")).scalar_one() == "hr_app"
     flags = conn.execute(text("SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -188,7 +189,7 @@ with engine.connect() as conn:
         "SELECT has_table_privilege(current_user, 'public.leave_requests', 'TRUNCATE')"
     )).scalar_one() is False
 
-assert Path("/app/uploads/ci-sentinel.pdf").read_bytes() == b"%PDF-fictional-ci\n"
+assert Path("/app/uploads/11111111111141118111111111111111.pdf").read_bytes() == b"%PDF-fictional-ci\n"
 assert lookup_identity(os.environ["CI_SUBJECT"])["username"] == "ci-fictional"
 assert isinstance(operate(os.environ["CI_SUBJECT"], "ci@example.test", "sessions"), list)
 PY
@@ -197,6 +198,14 @@ check_services() {
   timeout 30 "${docker_env[@]}" docker exec "$(compose ps -q app)" python -m app.readiness
   for service in db identity-db keycloak app; do
     [[ -z $(docker_clean port "$(compose ps -q "$service")") ]] || { printf 'Unexpected published port: %s\n' "$service" >&2; return 1; }
+  done
+  for network in database identity_database; do
+    [[ $(docker_clean network inspect -f '{{.Internal}}' "${project}_${network}") == true ]]
+  done
+  for service in db identity-db; do
+    network=database
+    if [[ $service == identity-db ]]; then network=identity_database; fi
+    [[ $(docker_clean inspect -f '{{range $name, $value := .NetworkSettings.Networks}}{{$name}}{{end}}' "$(compose ps -q "$service")") == "${project}_${network}" ]]
   done
   local port
   port=$(compose port caddy 443)
@@ -227,7 +236,7 @@ SELECT email, 'https://hr-test.invalid/identity/realms/hr', :'subject', 'EMPLOYE
 INSERT INTO leave_requests (employee_id, leave_type, start_date, end_date, status, created_at)
 SELECT id, 'SICK', '2026-01-01', '2026-01-02', 'PENDING', '2026-01-01' FROM employees WHERE email='ci@example.test';
 INSERT INTO attachments (leave_id, original_filename, stored_filename, uploaded_at)
-SELECT id, 'fictional.pdf', 'ci-sentinel.pdf', '2026-01-01' FROM leave_requests WHERE employee_id=(SELECT id FROM employees WHERE email='ci@example.test');
+SELECT id, 'fictional.pdf', '11111111111141118111111111111111.pdf', '2026-01-01' FROM leave_requests WHERE employee_id=(SELECT id FROM employees WHERE email='ci@example.test');
 SQL
 compose up -d --no-deps --wait app
 compose exec -T app python -c '
@@ -237,7 +246,7 @@ assert os.getuid() == 10001
 status = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines())
 assert int(status["CapEff"], 16) == 0
 assert int(status["NoNewPrivs"]) == 1
-Path("/app/uploads/ci-sentinel.pdf").write_bytes(b"%PDF-fictional-ci\n")
+Path("/app/uploads/11111111111141118111111111111111.pdf").write_bytes(b"%PDF-fictional-ci\n")
 try:
     Path("/app/app/ci-must-not-write").write_text("unexpected")
 except OSError as exc:
@@ -261,7 +270,7 @@ stage='quiesced matched backup'
 compose stop app keycloak
 compose exec -T db pg_dump -U hr_owner -d hr -Fc > "$scratch/hr.dump"
 compose exec -T identity-db pg_dump -U keycloak -d keycloak -Fc > "$scratch/identity.dump"
-compose run -T --rm --no-deps app tar -cf - -C /app/uploads ci-sentinel.pdf > "$scratch/pdf.tar"
+compose run -T --rm --no-deps app tar -cf - -C /app/uploads 11111111111141118111111111111111.pdf > "$scratch/pdf.tar"
 test -s "$scratch/hr.dump" && test -s "$scratch/identity.dump" && test -s "$scratch/pdf.tar"
 
 stage='isolated restore'
