@@ -194,6 +194,7 @@ assert isinstance(operate(os.environ["CI_SUBJECT"], "ci@example.test", "sessions
 PY
 }
 check_services() {
+  timeout 30 "${docker_env[@]}" docker exec "$(compose ps -q app)" python -m app.readiness
   for service in db identity-db keycloak app; do
     [[ -z $(docker_clean port "$(compose ps -q "$service")") ]] || { printf 'Unexpected published port: %s\n' "$service" >&2; return 1; }
   done
@@ -233,6 +234,9 @@ compose exec -T app python -c '
 import errno, os
 from pathlib import Path
 assert os.getuid() == 10001
+status = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines())
+assert int(status["CapEff"], 16) == 0
+assert int(status["NoNewPrivs"]) == 1
 Path("/app/uploads/ci-sentinel.pdf").write_bytes(b"%PDF-fictional-ci\n")
 try:
     Path("/app/app/ci-must-not-write").write_text("unexpected")
