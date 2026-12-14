@@ -73,3 +73,46 @@ def test_csv_formula_prefixes():
         assert _csv_cell(value) == "'" + value
     assert _csv_cell("Anna") == "Anna"
     assert _csv_cell(2) == 2
+
+
+def test_report_query_count_does_not_grow_per_employee(setup, account_db):
+    from sqlalchemy import event
+    from app.routes.hr import _report
+    from app.models import LeaveEntitlement
+
+    engine = account_db.get_bind()
+    ids = setup[1]
+    employee_id = ids["alice@example.test"]
+    account_db.add_all([
+        LeaveEntitlement(employee_id=employee_id, year=2030, days=30),
+        LeaveRequest(employee_id=employee_id, leave_type="VACATION", status="PENDING",
+                     start_date=date(2029, 12, 31), end_date=date(2030, 1, 3)),
+        LeaveRequest(employee_id=employee_id, leave_type="VACATION", status="CANCEL_REQUESTED",
+                     start_date=date(2030, 3, 4), end_date=date(2030, 3, 5)),
+    ])
+    account_db.commit()
+
+    def measured_report():
+        queries = []
+
+        def record(conn, cursor, statement, params, context, many):
+            queries.append(statement)
+
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            rows = _report(account_db, 2030, 3, None, None)["employees"]
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        return rows, len(queries)
+
+    initial, baseline = measured_report()
+    account_db.add_all(Employee(first_name="Test", last_name=str(i), email=f"staff{i}@example.test")
+                       for i in range(50))
+    account_db.commit()
+    rows, count = measured_report()
+    assert len(rows) == len(initial) + 50
+    assert count == baseline == 5
+    alice = next(row for row in rows if row["employee_id"] == employee_id)
+    assert (alice["vacation_days"], alice["approved_days"], alice["pending_days"]) == (2, 2, 2)
+    assert (alice["limit_days"], alice["available_days"]) == (30, 26)
+    assert all(row["available_days"] == 26 for row in rows if row["employee_id"] != employee_id)
