@@ -15,15 +15,26 @@ from sqlalchemy.exc import IntegrityError
 from scripts.migrate_sqlite_to_postgres import import_snapshot
 
 
-@pytest.fixture
-def postgres_engine(monkeypatch):
+def _postgres_url():
     url = os.getenv("TEST_POSTGRES_URL")
     if not url:
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            pytest.fail("GitHub Actions must provide TEST_POSTGRES_URL for PostgreSQL tests")
         pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
     base_url = make_url(url)
     if base_url.get_backend_name() != "postgresql":
         pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    return base_url
 
+
+def test_postgres_schema_matches_models(postgres_engine):
+    # The fixture sets HR_DATABASE_URL to its isolated, fully migrated schema.
+    command.check(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
+
+
+@pytest.fixture
+def postgres_engine(monkeypatch):
+    base_url = _postgres_url()
     schema = f"migration_test_{uuid.uuid4().hex}"
     admin_engine = create_engine(base_url)
     with admin_engine.begin() as connection:
@@ -202,12 +213,7 @@ def test_keycloak_identity_migration_requires_confirmed_legacy_link_reset(tmp_pa
 
 
 def test_postgres_keycloak_cutover_preserves_records_and_requires_confirmation(monkeypatch):
-    url = os.getenv("TEST_POSTGRES_URL")
-    if not url:
-        pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
-    base_url = make_url(url)
-    if base_url.get_backend_name() != "postgresql":
-        pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    base_url = _postgres_url()
     schema = f"cutover_test_{uuid.uuid4().hex}"
     admin_engine = create_engine(base_url)
     with admin_engine.begin() as connection:

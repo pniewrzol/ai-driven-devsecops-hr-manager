@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -15,7 +15,10 @@ class Employee(Base):
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    manager_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), nullable=True)
+    # Break the accounts ↔ employees DDL cycle as in migration 20261121_01.
+    manager_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", name="fk_employees_manager_account_id_accounts", use_alter=True), nullable=True
+    )
     leaves: Mapped[list["LeaveRequest"]] = relationship(back_populates="employee")
 
 
@@ -80,6 +83,7 @@ class LeaveEntitlement(Base):
     __tablename__ = "leave_entitlements"
     __table_args__ = (
         UniqueConstraint("employee_id", "year", name="uq_leave_entitlement_employee_year"),
+        Index("ix_leave_entitlements_employee_year", "employee_id", "year"),
         CheckConstraint("days >= 0 AND days <= 366", name="ck_leave_entitlement_days"),
     )
 
