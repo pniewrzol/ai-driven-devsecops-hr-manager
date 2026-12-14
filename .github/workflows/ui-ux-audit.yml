@@ -28,6 +28,10 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Capture responsive and accessibility evidence
         run: node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs tests/e2e/acceptance.test.cjs
+      - name: Compare controlled Chromium snapshots with reviewed references
+        run: |
+          node --test tests/e2e/visual.test.cjs
+          python tests/e2e/compare_visual.py
       - name: Check critical flows, populated views and keyboard navigation in Firefox and WebKit
         if: ${{ !cancelled() }}
         shell: bash
