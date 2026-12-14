@@ -1,0 +1,113 @@
+name: Security - Continuous Audit
+
+on:
+  workflow_call:
+    inputs:
+      source_only:
+        type: boolean
+        default: true
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  security:
+    name: Security - SAST & SCA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install isolated scanners and resolve production dependencies
+        run: |
+          mkdir -p reports
+          python -m venv "$RUNNER_TEMP/scanners"
+          "$RUNNER_TEMP/scanners/bin/pip" install semgrep==1.185.0 pip-audit==2.10.1
+          python -m venv "$RUNNER_TEMP/production"
+          "$RUNNER_TEMP/production/bin/pip" install -r requirements.txt
+          "$RUNNER_TEMP/production/bin/pip" freeze > reports/requirements-resolved.txt
+      - name: Semgrep (findings and scan errors block the build)
+        run: |
+          "$RUNNER_TEMP/scanners/bin/semgrep" scan \
+            --config p/security-audit --config p/owasp-top-ten \
+            --metrics=off --error --strict --json \
+            --output reports/semgrep.json app/
+      - name: Audit resolved production dependencies
+        if: ${{ !cancelled() && hashFiles('reports/requirements-resolved.txt') != '' }}
+        run: |
+          "$RUNNER_TEMP/scanners/bin/pip-audit" \
+            -r reports/requirements-resolved.txt --no-deps --disable-pip \
+            --format json --output reports/pip-audit.json
+      - name: Keep security reports even on failure
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-security-reports
+          path: reports/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Pass audited dependency versions to the image build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audited-requirements
+          path: reports/requirements-resolved.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  image:
+    if: inputs.source_only != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    name: Build - Scan & Validate Images
+    needs: [security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: audited-requirements
+          path: resolved/
+      - name: Build using the audited versions
+        id: build_image
+        run: |
+          cp resolved/requirements-resolved.txt requirements.txt
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t hr-leave-manager:ci .
+      - name: Build deployment images from pinned bases
+        run: |
+          docker compose --env-file .env.example build --pull db keycloak caddy
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+          cache: false
+      - name: Scan secrets and unique container images
+        run: bash scripts/ci-scan-images.sh
+      - name: Export CycloneDX SBOM for all four images
+        run: |
+          mkdir -p reports
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-app.cdx.json hr-leave-manager:ci
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-postgres.cdx.json hr-postgres:local
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-keycloak.cdx.json hr-keycloak:local
+          trivy image --image-src docker --format cyclonedx --output reports/sbom-caddy.cdx.json hr-caddy:local
+      - name: Keep image scan report even on failure
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-security-reports
+          path: reports/
+          retention-days: 30
+          if-no-files-found: warn

@@ -24,18 +24,20 @@ Base.metadata.create_all(engine)
 with Session(engine) as db:
     employee = Employee(first_name='Anna', last_name='Testowa', email='employee@example.test')
     manager = Employee(first_name='Marta', last_name='Testowa', email='manager@example.test')
-    db.add_all([employee, manager]); db.flush()
+    hr_employee = Employee(first_name='Karolina', last_name='Testowa', email='hr@example.test')
+    db.add_all([employee, manager, hr_employee]); db.flush()
     mgr = Account(email=manager.email, role='MANAGER', employee_id=manager.id, identity_issuer=issuer, identity_uid='manager')
     db.add(mgr); db.flush()
     employee.manager_account_id = mgr.id
     db.add_all([
         Account(email=employee.email, role='EMPLOYEE', employee_id=employee.id, identity_issuer=issuer, identity_uid='employee'),
+        Account(email='hr@example.test', role='HR', employee_id=hr_employee.id, identity_issuer=issuer, identity_uid='hr'),
         Account(email='admin@example.test', role='ADMIN', identity_issuer=issuer, identity_uid='admin'),
     ])
     db.commit()
 
 def fake_identity(authorization: str | None = Header(default=None)):
-    if authorization not in ('Bearer employee', 'Bearer manager', 'Bearer admin'):
+    if authorization not in ('Bearer employee', 'Bearer manager', 'Bearer admin', 'Bearer hr'):
         raise HTTPException(401, 'Bearer token required')
     return {'sub': authorization.split()[1], 'iss': issuer}
 
