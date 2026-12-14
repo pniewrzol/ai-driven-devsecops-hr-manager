@@ -270,16 +270,27 @@ jobs:
           docker load --input "$RUNNER_TEMP/validated/image.tar.gz"
           repository="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '### Validated GHCR images\n\n' >> "$GITHUB_STEP_SUMMARY"
-          for entry in "hr-leave-manager:ci|" "hr-postgres:local|-postgres" \
-                       "hr-keycloak:local|-keycloak" "hr-caddy:local|-caddy"; do
-            source_image="${entry%%|*}"
-            suffix="${entry#*|}"
-            target="${repository}${suffix}:$GITHUB_SHA"
-            docker tag "$source_image" "$target"
+          : > "$RUNNER_TEMP/verified-images.md"
+          images=("hr-leave-manager:ci|" "hr-postgres:local|-postgres"
+                  "hr-keycloak:local|-keycloak" "hr-caddy:local|-caddy")
+          for entry in "${images[@]}"; do
+            target="${repository}${entry#*|}:$GITHUB_SHA"
+            docker tag "${entry%%|*}" "$target"
             docker push "$target"
-            digest=$(docker image inspect "$target" --format '{{index .RepoDigests 0}}')
-            printf -- '- %s : %s\n' "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"
           done
+          # Re-read every tag after the last push. Only report a complete set.
+          for entry in "${images[@]}"; do
+            name="${repository}${entry#*|}"
+            target="$name:$GITHUB_SHA"
+            expected=$(docker image inspect "${entry%%|*}" --format '{{.Id}}')
+            docker pull "$target"
+            actual=$(docker image inspect "$target" --format '{{.Id}}')
+            test "$actual" = "$expected"
+            digest=$(docker image inspect "$target" --format '{{json .RepoDigests}}' |
+              jq -er --arg name "$name" '[.[] | select(startswith($name + "@sha256:"))] | unique | if length == 1 then .[0] else error("ambiguous repository digest") end')
+            printf -- '- %s : %s\n' "$target" "$digest" >> "$RUNNER_TEMP/verified-images.md"
+          done
+          cat "$RUNNER_TEMP/verified-images.md" >> "$GITHUB_STEP_SUMMARY"
 
   summary:
     name: Report - CI/CD Summary
