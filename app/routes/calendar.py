@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..access import ensure_employee_access, require_admin, is_admin
+from ..access import lock_actor, ensure_employee_access, require_admin, is_admin
 from ..auth import require_user
 from ..database import get_db
 from ..leave_balances import usage
@@ -28,7 +28,7 @@ class ExtraDayIn(BaseModel):
 
 
 class EntitlementIn(BaseModel):
-    days: int = Field(ge=0, le=366)
+    days: int = Field(ge=0, le=366, strict=True)
 
 
 @router.get("/days-off")
@@ -109,6 +109,10 @@ def set_entitlement(
         raise HTTPException(403, "HR or administrator permission required")
     if not 2000 <= year <= 2100:
         raise HTTPException(422, "Rok poza obsługiwanym zakresem.")
+    # Match the actor-before-employee lock order used by leave decisions.
+    account = lock_actor(db, account.id)
+    if account is None or not account.is_active or account.role not in ("ADMIN", "HR"):
+        raise HTTPException(403, "HR or administrator permission required")
     # Lock employee record to serialize against new vacation requests.
     employee = db.scalar(select(Employee).where(Employee.id == employee_id).with_for_update())
     if employee is None:

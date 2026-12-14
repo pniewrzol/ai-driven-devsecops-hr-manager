@@ -1,7 +1,10 @@
 """PDF access restricted by ownership and leave type; no path input."""
+import logging
+import os
 from pathlib import Path
 from uuid import uuid4
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.routing import APIRoute
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -11,9 +14,36 @@ from ..config import UPLOAD_DIR
 from ..database import get_db
 from ..models import Attachment, Account
 from ..schemas import AttachmentOut
+from .leaves import _locked_leave
 
-router = APIRouter(tags=["Attachments"])
 MAX_PDF_BYTES = 5 * 1024 * 1024
+MAX_MULTIPART_BYTES = MAX_PDF_BYTES + 1024 * 1024  # Allow multipart framing.
+
+
+class UploadRequest(Request):
+    async def stream(self):
+        # Bound the parser's input even for streaming bodies without Content-Length.
+        total = 0
+        async for chunk in super().stream():
+            total += len(chunk)
+            if total > MAX_MULTIPART_BYTES:
+                raise HTTPException(413, "Attachment request exceeds 6 MiB")
+            yield chunk
+
+
+class AttachmentRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+        if "POST" not in self.methods:
+            return handler
+
+        async def limited(request: Request):
+            return await handler(UploadRequest(request.scope, request.receive))
+
+        return limited
+
+
+router = APIRouter(tags=["Attachments"], route_class=AttachmentRoute)
 
 
 def validate_pdf(payload: bytes) -> bool:
@@ -24,7 +54,8 @@ def validate_pdf(payload: bytes) -> bool:
         return False
     return True
 
-@router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201)
+@router.post("/leaves/{leave_id}/attachments", response_model=AttachmentOut, status_code=201,
+             form_limits={"max_files": 1, "max_fields": 0})
 async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), account: Account = Depends(require_user)):
     leave = ensure_leave_access(db, account, leave_id)
     if not is_admin(account) and leave.employee_id != account.employee_id:
@@ -42,21 +73,34 @@ async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Ses
         raise HTTPException(413, "PDF exceeds 5 MiB")
     if not validate_pdf(payload):
         raise HTTPException(400, "Invalid or unsupported PDF content")
+    # Recheck authorization and state under the same locks as leave transitions.
+    account, leave = _locked_leave(db, account, leave_id)
+    if not is_admin(account) and leave.employee_id != account.employee_id:
+        raise HTTPException(403, "Cannot upload for another employee")
+    if leave.status != "PENDING" or leave.leave_type != "SICK":
+        raise HTTPException(409, "Cannot modify finalized leave")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid4().hex}.pdf"
     path = UPLOAD_DIR / stored_filename
+    # Only compensate writes to a file we successfully created.
+    created = path.open("xb")
     try:
-        with path.open("xb") as out:
+        with created as out:
             out.write(payload)
+            out.flush()
+            os.fsync(out.fileno())
         attachment = Attachment(leave_id=leave_id, original_filename=filename[:255], stored_filename=stored_filename)
         db.add(attachment)
-        db.commit()
-        db.refresh(attachment)
-        return attachment
+        db.flush()
     except Exception:
         db.rollback()
-        path.unlink(missing_ok=True)
+        _remove_unreferenced(path)
         raise
+    # A connection loss during COMMIT may mean the row is already durable.
+    # Preserve the file for reconciliation even if the driver raises.
+    db.commit()
+    db.refresh(attachment)
+    return attachment
 
 @router.get("/leaves/{leave_id}/attachments", response_model=list[AttachmentOut])
 def list_attachments(leave_id: int, db: Session = Depends(get_db), account: Account = Depends(require_user)):
@@ -101,7 +145,10 @@ def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise HTTPException(404, "Attachment not found")
-    leave = ensure_leave_access(db, account, attachment.leave_id)
+    account, leave = _locked_leave(db, account, attachment.leave_id)
+    attachment = db.scalar(select(Attachment).where(Attachment.id == attachment_id).with_for_update().execution_options(populate_existing=True))
+    if attachment is None:
+        raise HTTPException(404, "Attachment not found")
     if not is_admin(account) and leave.employee_id != account.employee_id:
         raise HTTPException(403, "Cannot remove another employee's attachment")
     if leave.leave_type != "SICK":
@@ -117,9 +164,11 @@ def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
     # file rather than risking loss of a still-referenced document.
     db.delete(attachment)
     db.commit()
+    _remove_unreferenced(path)
+
+
+def _remove_unreferenced(path: Path) -> None:
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        # A deployment can sweep unreferenced UUID files during maintenance.
-        import logging
-        logging.getLogger(__name__).exception("Could not unlink orphan attachment file")
+        logging.getLogger(__name__).warning("Attachment cleanup failed. Run the attachment audit.")

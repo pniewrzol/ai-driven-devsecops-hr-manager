@@ -276,3 +276,58 @@ def test_http_statuses_and_account_linking(provider, setup):
         db.commit()
     client.headers["Authorization"] = f"Bearer {provider.token()}"
     assert client.get("/auth/me").status_code == 403
+
+
+def test_readiness_uses_live_discovery_without_exposing_provider_errors(setup, provider, capsys):
+    from app.readiness import check_dependencies
+
+    client, _ = setup
+    engine = client.app.state.test_engine
+    assert check_dependencies(engine)
+    provider.failures[JWKS] = httpx.ReadTimeout("private connection details")
+    assert not check_dependencies(engine)
+    assert capsys.readouterr().err.strip() == "Identity provider unavailable"
+    assert all(request.method == "GET" for request in provider.requests)
+    assert client.get("/health").json()["status"] == "ok"
+
+
+def test_readiness_rejects_unmigrated_database_before_calling_keycloak(provider, capsys):
+    from sqlalchemy import create_engine
+    from app.readiness import check_dependencies
+
+    empty = create_engine("sqlite://")
+    try:
+        assert not check_dependencies(empty)
+        assert capsys.readouterr().err.strip() == "HR database unavailable or schema incomplete"
+        assert not provider.requests
+    finally:
+        empty.dispose()
+
+
+@pytest.mark.parametrize("reuse_kid", [True, False])
+def test_concurrent_rotation_refreshes_one_generation(provider, monkeypatch, reuse_kid):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    auth.verify_identity_token(provider.token())
+    provider.requests.clear()
+    provider.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    if not reuse_kid:
+        provider.kid = "rotated"
+    token = provider.token()
+    workers = 8
+    ready = Barrier(workers, timeout=10)
+    original = auth._provider_keys
+
+    def simultaneous_cache_read(client, **kwargs):
+        result = original(client, **kwargs)
+        if not kwargs:
+            ready.wait()
+        return result
+
+    monkeypatch.setattr(auth, "_provider_keys", simultaneous_cache_read)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        claims = list(pool.map(auth.verify_identity_token, [token] * workers))
+    assert all(c["sub"] == provider.claims["sub"] for c in claims)
+    assert sum(str(r.url) == INTROSPECTION for r in provider.requests) == workers
+    assert sum(str(r.url) == JWKS for r in provider.requests) == 1

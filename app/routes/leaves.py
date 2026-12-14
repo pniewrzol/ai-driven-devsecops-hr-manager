@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, or_, and_, func
 from sqlalchemy.orm import Session, selectinload
 from ..auth import require_user
-from ..access import ensure_employee_access, ensure_leave_access, require_manager_of, is_admin
+from ..access import lock_actor, ensure_employee_access, ensure_leave_access, require_manager_of, is_admin
 from ..database import get_db
 from ..models import Employee, LeaveRequest, Account, LeaveDecision
 from ..leave_balances import check_available, usage
@@ -46,7 +46,14 @@ def create_leave(data: LeaveIn, db: Session = Depends(get_db), account: Account 
     return leave
 
 @router.get("", response_model=list[LeaveOut])
-def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db), account: Account = Depends(require_user)):
+def list_leaves(
+    employee_id: int | None = None,
+    db: Session = Depends(get_db),
+    account: Account = Depends(require_user),
+    *,
+    after_id: int | None = Query(None, ge=0, le=2147483647),
+    limit: int | None = Query(None, ge=1, le=100),
+):
     q = select(LeaveRequest)
     if employee_id is not None:
         ensure_employee_access(db, account, employee_id)
@@ -57,7 +64,9 @@ def list_leaves(employee_id: int | None = None, db: Session = Depends(get_db), a
             q = q.where(LeaveRequest.employee_id.in_(permitted))
         else:
             q = q.where(LeaveRequest.employee_id == account.employee_id)
-    return db.scalars(q.order_by(LeaveRequest.id)).all()
+    if after_id is not None:
+        q = q.where(LeaveRequest.id > after_id)
+    return db.scalars(q.order_by(LeaveRequest.id).limit(limit)).all()
 
 
 @router.get("/search")
@@ -140,7 +149,7 @@ def get_leave(leave_id: int, db: Session = Depends(get_db), account: Account = D
 
 
 def _locked_leave(db, account, leave_id):
-    actor = db.scalar(select(Account).where(Account.id == account.id).with_for_update().execution_options(populate_existing=True))
+    actor = lock_actor(db, account.id)
     if actor is None or not actor.is_active:
         raise HTTPException(403, "No active HR account is linked to this identity")
     leave = ensure_leave_access(db, actor, leave_id)

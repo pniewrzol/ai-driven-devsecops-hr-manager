@@ -1,5 +1,6 @@
 # Bezpieczeństwo — aktualne dokumenty
 
+- [G2 — wyniki weryfikacji i odbiór operatora](g2-verification.md)
 - [Model zagrożeń STRIDE dla FastAPI, Keycloak, Caddy i PostgreSQL](keycloak-threat-model.md)
 - [Plan wdrożenia MFA w Keycloak](mfa-implementation-plan.md)
 - [Skanowanie obrazów Docker i ograniczenia wykrywania](image-scan-remediation.md)

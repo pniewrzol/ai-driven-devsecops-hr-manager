@@ -15,15 +15,26 @@ from sqlalchemy.exc import IntegrityError
 from scripts.migrate_sqlite_to_postgres import import_snapshot
 
 
-@pytest.fixture
-def postgres_engine(monkeypatch):
+def _postgres_url():
     url = os.getenv("TEST_POSTGRES_URL")
     if not url:
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            pytest.fail("GitHub Actions must provide TEST_POSTGRES_URL for PostgreSQL tests")
         pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
     base_url = make_url(url)
     if base_url.get_backend_name() != "postgresql":
         pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    return base_url
 
+
+def test_postgres_schema_matches_models(postgres_engine):
+    # The fixture sets HR_DATABASE_URL to its isolated, fully migrated schema.
+    command.check(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
+
+
+@pytest.fixture
+def postgres_engine(monkeypatch):
+    base_url = _postgres_url()
     schema = f"migration_test_{uuid.uuid4().hex}"
     admin_engine = create_engine(base_url)
     with admin_engine.begin() as connection:
@@ -202,12 +213,7 @@ def test_keycloak_identity_migration_requires_confirmed_legacy_link_reset(tmp_pa
 
 
 def test_postgres_keycloak_cutover_preserves_records_and_requires_confirmation(monkeypatch):
-    url = os.getenv("TEST_POSTGRES_URL")
-    if not url:
-        pytest.skip("Set TEST_POSTGRES_URL to a disposable PostgreSQL database to run migration integration tests")
-    base_url = make_url(url)
-    if base_url.get_backend_name() != "postgresql":
-        pytest.fail("TEST_POSTGRES_URL must use PostgreSQL")
+    base_url = _postgres_url()
     schema = f"cutover_test_{uuid.uuid4().hex}"
     admin_engine = create_engine(base_url)
     with admin_engine.begin() as connection:
@@ -398,6 +404,7 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
 
     def decide(status):
         with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
             actor = db.get(Account, account_id)
             try:
                 leave_routes.update_status(leave_id, StatusPatch(status=status, reason="Fikcyjna decyzja testowa"), db, actor)
@@ -420,3 +427,242 @@ def test_concurrent_manager_decisions_only_one_wins(postgres_engine, monkeypatch
         assert events[0].previous_status == "PENDING"
         assert events[0].new_status == final
         assert events[0].actor_id == account_id
+
+
+def test_concurrent_overlapping_requests_only_one_wins(postgres_engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+    from sqlalchemy import select
+    from app.models import Account, Employee, LeaveRequest
+    from app.routes.leaves import create_leave
+    from app.schemas import LeaveIn
+
+    with Session(postgres_engine) as db:
+        worker = Employee(first_name="Test", last_name="Worker", email="overlap@example.test")
+        db.add(worker)
+        db.flush()
+        actor = Account(email=worker.email, employee_id=worker.id, role="EMPLOYEE")
+        db.add(actor)
+        db.flush()
+        worker_id, actor_id = worker.id, actor.id
+        db.commit()
+
+    ready = Barrier(2, timeout=10)
+
+    def submit():
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            actor = db.get(Account, actor_id)
+            ready.wait()
+            try:
+                create_leave(LeaveIn(employee_id=worker_id, leave_type="SICK",
+                                     start_date=date(2030, 3, 4), end_date=date(2030, 3, 5)), db, actor)
+                return 201
+            except HTTPException as exc:
+                db.rollback()
+                return exc.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.submit(submit), pool.submit(submit)
+        assert sorted([first.result(timeout=20), second.result(timeout=20)]) == [201, 409]
+    with Session(postgres_engine) as db:
+        assert len(db.scalars(select(LeaveRequest).where(LeaveRequest.employee_id == worker_id)).all()) == 1
+
+
+def _wait_for_contention(db, backend, future):
+    from time import monotonic, sleep
+
+    pid = backend.get(timeout=5)
+    deadline = monotonic() + 5
+    while not db.scalar(text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"), {"pid": pid}):
+        if future.done():
+            pytest.fail(f"Operation finished without waiting for the lock: {future.result()}")
+        if monotonic() >= deadline:
+            pytest.fail("No contention on the expected transaction")
+        sleep(0.02)
+
+
+@pytest.mark.parametrize("operation", ["upload", "delete"])
+def test_finalization_blocks_concurrent_pdf_mutation(postgres_engine, monkeypatch, tmp_path, pdf, operation):
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+    from io import BytesIO
+    from fastapi import HTTPException, UploadFile
+    from sqlalchemy.orm import Session
+    from sqlalchemy import select
+    from app.models import Account, Employee, LeaveRequest, Attachment, Notification
+    from app.routes import attachments, leaves
+    from app.schemas import StatusPatch
+
+    monkeypatch.setattr(attachments, "UPLOAD_DIR", tmp_path)
+    with Session(postgres_engine) as db:
+        manager = Employee(first_name="Test", last_name="Manager", email="pdf-manager@example.test")
+        worker = Employee(first_name="Test", last_name="Worker", email="pdf-worker@example.test")
+        db.add_all([manager, worker])
+        db.flush()
+        mgr = Account(email=manager.email, role="MANAGER", employee_id=manager.id)
+        actor = Account(email=worker.email, role="EMPLOYEE", employee_id=worker.id)
+        db.add_all([mgr, actor])
+        db.flush()
+        worker.manager_account_id = mgr.id
+        leave = LeaveRequest(employee_id=worker.id, leave_type="SICK", status="PENDING",
+                             start_date=date(2030, 3, 4), end_date=date(2030, 3, 5))
+        db.add(leave)
+        db.flush()
+        manager_id, actor_id, leave_id = mgr.id, actor.id, leave.id
+        if operation == "delete":
+            path = tmp_path / (uuid.uuid4().hex + ".pdf")
+            path.write_bytes(pdf)
+            attachment = Attachment(leave_id=leave_id, stored_filename=path.name, original_filename="test.pdf")
+            db.add(attachment)
+            db.flush()
+            attachment_id = attachment.id
+        db.commit()
+
+    backend = Queue()
+
+    def mutate_pdf():
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            backend.put(db.scalar(text("SELECT pg_backend_pid()")))
+            actor = db.get(Account, actor_id)
+            try:
+                if operation == "delete":
+                    attachments.delete_attachment(attachment_id, db, actor)
+                    return 204
+                with BytesIO(pdf) as stream:
+                    file = UploadFile(file=stream, filename="test.pdf")
+                    asyncio.run(attachments.upload_attachment(leave_id, file, db, actor))
+                return 201
+            except HTTPException as exc:
+                db.rollback()
+                return exc.status_code
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            actor, _ = leaves._locked_leave(db, db.get(Account, manager_id), leave_id)
+            future = pool.submit(mutate_pdf)
+            _wait_for_contention(db, backend, future)
+            leaves.update_status(leave_id, StatusPatch(status="APPROVED"), db, actor)
+        assert future.result(timeout=15) == 409
+    with Session(postgres_engine) as db:
+        assert db.get(LeaveRequest, leave_id).status == "APPROVED"
+        rows = db.scalars(select(Attachment).where(Attachment.leave_id == leave_id)).all()
+        if operation == "delete":
+            assert [(r.id, r.stored_filename) for r in rows] == [(attachment_id, path.name)]
+            assert list(tmp_path.iterdir()) == [path]
+            assert path.read_bytes() == pdf
+        else:
+            assert not rows
+            assert not list(tmp_path.iterdir())
+        assert db.scalars(select(Notification.kind).where(Notification.recipient_id == actor_id)).all() == ["leave_approved"]
+
+
+def test_pending_vacation_blocks_concurrent_limit_reduction(postgres_engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from queue import Queue
+
+    from fastapi import HTTPException
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.leave_balances import usage
+    from app.models import Account, Employee, LeaveEntitlement
+    from app.routes.calendar import EntitlementIn, set_entitlement
+    from app.routes.leaves import create_leave
+    from app.schemas import LeaveIn
+
+    with Session(postgres_engine) as db:
+        worker = Employee(first_name="Test", last_name="Worker", email="worker@example.test")
+        db.add(worker)
+        db.flush()
+        employee = Account(email=worker.email, employee_id=worker.id, role="EMPLOYEE")
+        admin = Account(email="admin@example.test", role="ADMIN")
+        db.add_all([employee, admin, LeaveEntitlement(employee_id=worker.id, year=2030, days=2)])
+        db.flush()
+        worker_id, employee_id, admin_id = worker.id, employee.id, admin.id
+        db.commit()
+
+    backend = Queue()
+
+    def reduce_limit():
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            backend.put(db.scalar(text("SELECT pg_backend_pid()")))
+            try:
+                set_entitlement(worker_id, 2030, EntitlementIn(days=1), db, db.get(Account, admin_id))
+            except HTTPException as exc:
+                db.rollback()
+                return exc.status_code
+            return 200
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with Session(postgres_engine) as db:
+            db.execute(text("SET LOCAL lock_timeout = '8s'"))
+            db.execute(select(Employee.id).where(Employee.id == worker_id).with_for_update()).one()
+            future = pool.submit(reduce_limit)
+            _wait_for_contention(db, backend, future)
+            request = LeaveIn(employee_id=worker_id, leave_type="VACATION",
+                              start_date=date(2030, 3, 4), end_date=date(2030, 3, 5))
+            assert create_leave(request, db, db.get(Account, employee_id)).status == "PENDING"
+        assert future.result(timeout=15) == 409
+
+    with Session(postgres_engine) as db:
+        balance = usage(db, worker_id, 2030)
+        assert (balance["limit_days"], balance["pending_days"], balance["available_days"]) == (2, 2, 0)
+
+
+def test_postgres_report_and_paged_history_under_load(postgres_engine):
+    """Measure disposable, populated schemas without asserting hardware-specific timings."""
+    from concurrent.futures import ThreadPoolExecutor
+    from time import perf_counter
+
+    from sqlalchemy.orm import Session
+
+    from app.models import Account
+    from app.routes.hr import _report
+    from app.routes.leaves import search_leaves
+
+    with postgres_engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO employees (first_name, last_name, email)
+            SELECT 'Test', i::text, 'staff-' || i || '@example.test'
+            FROM generate_series(1, 500) AS i
+        """))
+        conn.execute(text("""
+            INSERT INTO leave_requests (employee_id, leave_type, status, start_date, end_date, created_at)
+            SELECT e.id, 'VACATION', 'APPROVED', d, d, d
+            FROM employees e CROSS JOIN generate_series(
+                DATE '2026-01-04', DATE '2030-12-04', interval '1 month'
+            ) AS d
+        """))
+        conn.execute(text("ANALYZE leave_requests"))
+        plan = conn.scalar(text("""
+            EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+            SELECT id FROM leave_requests WHERE employee_id = 1 ORDER BY id DESC LIMIT 20
+        """))[0]
+        print("History plan:", plan["Plan"]["Node Type"], plan["Execution Time"], "ms",
+              plan["Plan"]["Shared Hit Blocks"], "shared hits",
+              plan["Plan"]["Plans"][0]["Node Type"])
+
+    def read_report(_):
+        with Session(postgres_engine) as db:
+            report = _report(db, 2030, 3, None, None)
+            assert len(report["employees"]) == 500
+            assert report["totals"]["vacation_days"] == 500
+            actor = Account(id=1, employee_id=1, role="EMPLOYEE")
+            result = search_leaves(db=db, account=actor, page=2, page_size=20, name=None)
+            assert result["total"] == 60 and result["pages"] == 3
+            assert len(result["items"]) == 20
+            assert all(item["employee_id"] == 1 for item in result["items"])
+            return [item["id"] for item in result["items"]]
+
+    start = perf_counter()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(read_report, range(8)))
+    assert all(ids == results[0] for ids in results)
+    print("Eight reports and pages, four workers:", round(perf_counter() - start, 3), "s")

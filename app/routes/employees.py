@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -24,7 +24,13 @@ def create_employee(data: EmployeeIn, db: Session = Depends(get_db), account: Ac
     return employee
 
 @router.get("", response_model=list[EmployeeOut])
-def list_employees(db: Session = Depends(get_db), account: Account = Depends(require_user)):
+def list_employees(
+    db: Session = Depends(get_db),
+    account: Account = Depends(require_user),
+    *,
+    after_id: int | None = Query(None, ge=0, le=2147483647),
+    limit: int | None = Query(None, ge=1, le=100),
+):
     q = select(Employee)
     if not is_admin(account):
         if account.role == "MANAGER":
@@ -32,4 +38,6 @@ def list_employees(db: Session = Depends(get_db), account: Account = Depends(req
             q = q.where(or_(Employee.id == account.employee_id, Employee.manager_account_id == account.id))
         else:
             q = q.where(Employee.id == account.employee_id)
-    return db.scalars(q.order_by(Employee.id)).all()
+    if after_id is not None:
+        q = q.where(Employee.id > after_id)
+    return db.scalars(q.order_by(Employee.id).limit(limit)).all()
