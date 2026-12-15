@@ -31,3 +31,15 @@ Na Proxmox sprawdzić konfigurację VM, wszystkie dyski, politykę backupu, auto
 7. Decyzja o publikacji, monitoring, restart i raport odbioru.
 
 Nie wykonano żadnych działań na VM. Aktualizator i automatyczny rollback pozostają kolejnym pakietem po weryfikacji formatu manifestu #77 i rzeczywistej inwentaryzacji.
+
+## Wynik inwentaryzacji operatora — 15.12.2026
+
+- Źródło: f1fdaaf9530d6256448d665a9d967ec0f7ebfbc9, brak zmian śledzonych; cel: ae65b3be3fa4ce1158e4c6e3dfd717cac6c6a94a. Porównanie GitHub: 104 commity do przodu, bez rozbieżności.
+- Debian 13, 3921 MiB RAM, 2122 MiB dostępne, swap niewykorzystany, 18 GB wolnego miejsca. Pięć usług działa, cztery healthy; wszystkie restart unless-stopped.
+- Dwie sieci baz internal, osobne wolumeny; frontend ma wydzieloną pulę dynamiczną. App UID 10001, read-only. Caddy ma oczekiwane dwa bindy TCP. Nie jest to dowód izolacji CHR ani autostartu.
+- Schemat 20261127_04 -> 20261213_08 (cztery migracje). Zmienia się również konfiguracja Compose i obraz IAM; nie stosować aktualizacji app-only.
+- CA ważne do 11.10.2036; zachować istniejące CA. Nie publikujemy pełnych identyfikatorów lokalnych kopii ani raportów.
+- Starszy obraz nie zawiera app.readiness; attachment_audit nie wykonano. Oba wyniki pozostają NOT VERIFIED. Skrypt uzupełniono o niezależne kontrole i raport miejsca, z niezerowym kodem gdy kontrola nie jest potwierdzona.
+- CI #246 na docelowym SHA: Publish i Summary success; manifest istnieje. Zawartość manifestu, kopia poza hostem, restore, kompatybilność IAM i test migracji z kopii źródłowej pozostają bramkami.
+
+Nie wykonano aktualizacji ani backupu na VM. Nie uruchamiać bootstrapu ani down -v. Inwentaryzacja wstępna zakończona, odbiór infrastruktury pozostaje otwarty.
