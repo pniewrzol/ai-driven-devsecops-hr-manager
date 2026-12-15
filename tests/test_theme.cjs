@@ -11,7 +11,7 @@ assert.ok(start>=0 && stop>start,'Theme implementation is present');
 function setup({dark=false,stored=null}={}){
  const buttons=[0,1].map(()=>{
    const attrs={},parts={'[data-theme-icon] use':{attrs:{},setAttribute(key,value){this.attrs[key]=value}},'[data-theme-label]':{textContent:''}};
-   return {attrs,parts,events:{},setAttribute:(key,value)=>attrs[key]=value,
+   return {attrs,parts,events:{},setAttribute:(key,value)=>attrs[key]=value,getAttribute:key=>attrs[key]??null,
      querySelector:selector=>parts[selector],addEventListener(name,handler){this.events[name]=handler}};
  });
  const storage=new Map();if(stored)storage.set('hr-leave-manager-theme',stored);
