@@ -16,7 +16,8 @@ function applyTheme(){
  document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
    button.setAttribute('aria-label',next==='dark'?'Zmień motyw na ciemny':'Zmień motyw na jasny');
    button.setAttribute('aria-pressed',String(effective==='dark'));
-   button.querySelector('[data-theme-icon]').textContent=next==='dark'?'☾':'☀';
+   button.querySelector('[data-theme-icon] use').setAttribute('href',next==='dark'?'#ico-moon':'#ico-sun');
+   button.title=button.getAttribute('aria-label');
    button.querySelector('[data-theme-label]').textContent=next==='dark'?'Tryb ciemny':'Tryb jasny';
  });
 }
