@@ -489,3 +489,6 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
  .topright #addEmployee{grid-column:4;grid-row:2;justify-self:stretch;min-width:0;padding:0;white-space:normal;font-size:11px;line-height:1.15}
  .account-popover{max-width:calc(100vw - 24px)}
 }
+
+/* One shared brand asset for browser, sidebar and authentication screens. */
+.brandicon{background:transparent url("/portal/static/favicon.svg") center/contain no-repeat}
