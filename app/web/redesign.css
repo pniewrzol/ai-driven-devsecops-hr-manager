@@ -440,3 +440,55 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
 .notification-trigger{white-space:nowrap}.notification-trigger span{background:var(--ui-accent);color:var(--ui-surface);border-radius:1rem;padding:.1rem .4rem}.notification-row{padding:.75rem 0;border-bottom:1px solid var(--ui-border);display:grid;gap:.5rem}.notification-row p{margin:0}.notification-row button{justify-self:start}#notificationItems{max-height:50vh;overflow:auto}
 
 #leaveForm[aria-busy="true"] button[type=submit]{cursor:progress}
+
+/* Outline navigation: use the same local SVG sprite in both color schemes.
+   Icon-only controls keep accessible names and 44px interaction targets. */
+.navigation .nav svg{width:20px;height:20px;color:var(--ui-ink);stroke-width:1.75}
+.navigation .nav.active svg,.navigation .nav[aria-current="page"] svg{color:var(--ui-accent)}
+.toolbar-icon{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.theme-login .toolbar-icon{width:18px;height:18px;display:inline-block;vertical-align:middle}
+.topbar #notificationOpen,.topbar .theme-toggle,
+:root[data-theme="dark"] .topbar #notificationOpen,:root[data-theme="dark"] .topbar .theme-toggle{
+ position:relative;display:inline-flex;align-items:center;justify-content:center;
+ width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+ background:transparent;border:0;border-radius:12px;color:var(--ui-ink);flex:none
+}
+.topbar [data-theme-label]{display:none}
+.topbar #notificationOpen:hover,.topbar .theme-toggle:hover,
+:root[data-theme="dark"] .topbar #notificationOpen:hover,:root[data-theme="dark"] .topbar .theme-toggle:hover{background:var(--ui-nav-hover);color:var(--ui-ink)}
+.topbar #notificationCount:not([hidden]){
+ position:absolute;top:0;right:0;display:grid;place-items:center;
+ min-width:17px;height:17px;padding:0 3px;margin:0;
+ border-radius:12px;background:#b42330;color:#fff;font-size:10px;font-weight:700;line-height:1;
+ box-shadow:0 0 0 2px var(--ui-bg)
+}
+.topbar #notificationCount[hidden]{display:none}
+.topbar .account-menu summary{
+ width:44px;height:44px;min-width:44px;min-height:44px;
+ justify-content:center;border-radius:50%;background:var(--ui-nav-current);color:var(--ui-ink)
+}
+.topbar .account-menu summary:hover{background:var(--ui-nav-hover)}
+.topbar .account-menu .toolbar-icon{width:24px;height:24px}
+.topbar .mobile-nav-toggle{border-radius:11px;color:var(--ui-ink)}
+.topbar .mobile-nav-toggle svg{width:24px;height:24px}
+@media(min-width:561px){
+ .topbar #notificationOpen{order:10}
+ .topbar .theme-toggle{order:11}
+ .topbar .account-menu{order:12}
+}
+@media(max-width:560px){
+ .topbar,:root[data-theme="dark"] .topbar{grid-template-columns:minmax(44px,1fr) 44px 44px 44px}
+ .topbar-left{grid-column:1;grid-row:1}
+ .topbar #notificationOpen,.topbar:has(#employeeSelect[hidden]) #notificationOpen{grid-column:2;grid-row:1;justify-self:end}
+ .topbar .theme-toggle{grid-column:3;grid-row:1;justify-self:end}
+ .topbar .account-menu{grid-column:4;grid-row:1;justify-self:end}
+ .topright label[for="employeeSelect"]{grid-column:1;grid-row:2}
+ .topright #employeeSelect{grid-column:2/5;grid-row:2}
+ .topright:has(#addEmployee:not([hidden])) #employeeSelect{grid-column:1/4}
+ .topright:has(#addEmployee:not([hidden])) label[for="employeeSelect"]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .topright #addEmployee{grid-column:4;grid-row:2;justify-self:stretch;min-width:0;padding:0;white-space:normal;font-size:11px;line-height:1.15}
+ .account-popover{max-width:calc(100vw - 24px)}
+}
+
+/* One shared brand asset for browser, sidebar and authentication screens. */
+.brandicon{background:transparent url("/portal/static/favicon.svg") center/contain no-repeat}
