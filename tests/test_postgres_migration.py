@@ -484,7 +484,7 @@ def _wait_for_contention(db, backend, future):
         sleep(0.02)
 
 
-@pytest.mark.parametrize("operation", ["upload", "delete"])
+@pytest.mark.parametrize("operation", ["upload", "delete", "quota"])
 def test_finalization_blocks_concurrent_pdf_mutation(postgres_engine, monkeypatch, tmp_path, pdf, operation):
     import asyncio
     from concurrent.futures import ThreadPoolExecutor
@@ -522,6 +522,8 @@ def test_finalization_blocks_concurrent_pdf_mutation(postgres_engine, monkeypatc
             attachment_id = attachment.id
         db.commit()
 
+    if operation == "quota":
+        monkeypatch.setattr(attachments, "MAX_FILES_PER_LEAVE", 1)
     backend = Queue()
 
     def mutate_pdf():
@@ -544,12 +546,24 @@ def test_finalization_blocks_concurrent_pdf_mutation(postgres_engine, monkeypatc
     with ThreadPoolExecutor(max_workers=1) as pool:
         with Session(postgres_engine) as db:
             db.execute(text("SET LOCAL lock_timeout = '8s'"))
-            actor, _ = leaves._locked_leave(db, db.get(Account, manager_id), leave_id)
+            first_actor = actor_id if operation == "quota" else manager_id
+            actor, _ = leaves._locked_leave(db, db.get(Account, first_actor), leave_id)
             future = pool.submit(mutate_pdf)
             _wait_for_contention(db, backend, future)
-            leaves.update_status(leave_id, StatusPatch(status="APPROVED"), db, actor)
+            if operation == "quota":
+                with BytesIO(pdf) as stream:
+                    file = UploadFile(file=stream, filename="first.pdf")
+                    asyncio.run(attachments.upload_attachment(leave_id, file, db, actor))
+            else:
+                leaves.update_status(leave_id, StatusPatch(status="APPROVED"), db, actor)
         assert future.result(timeout=15) == 409
     with Session(postgres_engine) as db:
+        if operation == "quota":
+            assert db.get(LeaveRequest, leave_id).status == "PENDING"
+            saved, = db.scalars(select(Attachment).where(Attachment.leave_id == leave_id))
+            assert saved.original_filename == "first.pdf"
+            assert list(tmp_path.iterdir()) == [tmp_path / saved.stored_filename]
+            return
         assert db.get(LeaveRequest, leave_id).status == "APPROVED"
         rows = db.scalars(select(Attachment).where(Attachment.leave_id == leave_id)).all()
         if operation == "delete":

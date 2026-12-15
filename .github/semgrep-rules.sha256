@@ -1,0 +1,6 @@
+c18dd17b792204e1b5ff85ccefdf2d25662a14ee9bc7c09b1778bf2268fed27c  python/jwt/security/jwt-none-alg.yaml
+19bc9e5c38aa7516619747064d158dfbfb7acc5428d55bdafb6a15b62400ea65  python/jwt/security/jwt-hardcode.yaml
+a205f87a1cc121ff00331805e55a6c8bbfbd82e1a3913c246d6725dd91945f4a  python/jwt/security/unverified-jwt-decode.yaml
+6b3c74d269a97818065d42d916c748b2b01f5f85c81d877b85f8908fd923247f  python/lang/security/audit/network/disabled-cert-validation.yaml
+356589363d16cda8bd2ca1d296ce2b6953105ee4c751ddbbc9bcde5849341811  javascript/browser/security/eval-detected.yaml
+3f2854f92c3c8a1ba3a107a140a5b31789650851be57586fd21a409e129193e4  javascript/browser/security/insecure-innerhtml.yaml

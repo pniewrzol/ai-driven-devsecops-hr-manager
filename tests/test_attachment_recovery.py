@@ -108,3 +108,36 @@ def test_storage_failure_leaves_no_row_or_partial_pdf(sick_leave, monkeypatch, p
         client.post(url, files={"file": ("sample.pdf", pdf)})
     assert client.get(url).json() == []
     assert not list(attachments.UPLOAD_DIR.iterdir())
+
+
+def test_quota_includes_existing_files_and_releases_capacity(sick_leave, monkeypatch, pdf):
+    client, url = sick_leave
+    monkeypatch.setattr(attachments, "MAX_FILES_PER_LEAVE", 2)
+    monkeypatch.setattr(attachments, "MAX_BYTES_PER_LEAVE", 2 * len(pdf))
+
+    def submit():
+        return client.post(url, files={"file": ("sample.pdf", pdf)})
+
+    first = submit()
+    assert first.status_code == submit().status_code == 201
+    original = set(attachments.UPLOAD_DIR.iterdir())
+    assert submit().status_code == 409
+    monkeypatch.setattr(attachments, "MAX_FILES_PER_LEAVE", 3)
+    assert submit().status_code == 413
+    assert len(client.get(url).json()) == 2
+    assert set(attachments.UPLOAD_DIR.iterdir()) == original
+    download = f"/attachments/{first.json()['id']}"
+    assert client.get(download).content == pdf
+    assert client.delete(download).status_code == 204
+    assert submit().status_code == 201
+
+
+def test_quota_fails_closed_when_existing_pdf_missing(sick_leave, pdf):
+    client, url = sick_leave
+    upload = {"file": ("sample.pdf", pdf)}
+    assert client.post(url, files=upload).status_code == 201
+    path, = attachments.UPLOAD_DIR.iterdir()
+    path.unlink()
+    assert client.post(url, files=upload).status_code == 409
+    assert not list(attachments.UPLOAD_DIR.iterdir())
+    assert len(client.get(url).json()) == 1

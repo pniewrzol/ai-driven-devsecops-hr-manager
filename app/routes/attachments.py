@@ -1,6 +1,8 @@
 """PDF access restricted by ownership and leave type; no path input."""
 import logging
 import os
+import re
+import stat
 from pathlib import Path
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -18,6 +20,39 @@ from .leaves import _locked_leave
 
 MAX_PDF_BYTES = 5 * 1024 * 1024
 MAX_MULTIPART_BYTES = MAX_PDF_BYTES + 1024 * 1024  # Allow multipart framing.
+
+
+def _positive_limit(name: str, default: int) -> int:
+    limit = int(os.environ.get(name, default))
+    if limit < 1:
+        raise ValueError(f"{name} must be positive")
+    return limit
+
+
+MAX_FILES_PER_LEAVE = _positive_limit("HR_PDF_MAX_FILES_PER_LEAVE", 5)
+MAX_BYTES_PER_LEAVE = _positive_limit("HR_PDF_MAX_MIB_PER_LEAVE", 15) * 1024 * 1024
+
+
+def _check_quota(db: Session, leave_id: int, incoming: int) -> None:
+    # Called under the same row lock as deletion. Include historical files
+    # without migrating records or trusting a client-supplied size.
+    names = db.scalars(select(Attachment.stored_filename).where(
+        Attachment.leave_id == leave_id).limit(MAX_FILES_PER_LEAVE)).all()
+    if len(names) >= MAX_FILES_PER_LEAVE:
+        raise HTTPException(409, "Attachment count limit reached")
+    total = incoming
+    for name in names:
+        if not re.fullmatch(r"[0-9a-f]{32}\.pdf", name):
+            raise HTTPException(409, "Attachment file unavailable")
+        try:
+            info = (UPLOAD_DIR / name).lstat()
+        except OSError:
+            raise HTTPException(409, "Attachment file unavailable") from None
+        if not stat.S_ISREG(info.st_mode):
+            raise HTTPException(409, "Attachment file unavailable")
+        total += info.st_size
+    if total > MAX_BYTES_PER_LEAVE:
+        raise HTTPException(413, "Attachment size limit reached")
 
 
 class UploadRequest(Request):
@@ -79,6 +114,7 @@ async def upload_attachment(leave_id: int, file: UploadFile = File(...), db: Ses
         raise HTTPException(403, "Cannot upload for another employee")
     if leave.status != "PENDING" or leave.leave_type != "SICK":
         raise HTTPException(409, "Cannot modify finalized leave")
+    _check_quota(db, leave_id, len(payload))
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid4().hex}.pdf"
     path = UPLOAD_DIR / stored_filename
@@ -123,8 +159,7 @@ def download_attachment(attachment_id: int, db: Session = Depends(get_db), accou
     if leave.leave_type != "SICK":
         raise HTTPException(404, "Attachment not found")
     # Database filename must match the internally generated UUID format.
-    from re import fullmatch
-    if not fullmatch(r"[0-9a-f]{32}\.pdf", attachment.stored_filename):
+    if not re.fullmatch(r"[0-9a-f]{32}\.pdf", attachment.stored_filename):
         raise HTTPException(404, "Attachment file unavailable")
     path = UPLOAD_DIR / attachment.stored_filename
     if not path.is_file() or path.is_symlink():
@@ -140,8 +175,6 @@ def delete_attachment(attachment_id: int, db: Session = Depends(get_db),
     Authorization is evaluated against the *leave*, not just the file id.
     Always retain uploads on any unauthorized or finalized requests.
     """
-    import re
-
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise HTTPException(404, "Attachment not found")

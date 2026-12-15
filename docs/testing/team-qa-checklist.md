@@ -3,7 +3,7 @@
 **Wersja testowana:** commit `main` (wpisać SHA: `________`)  
 **Data / tester:** `________`  
 **Środowisko:** `________` (Compose, domena, przeglądarka, rozdzielczość)  
-**Konta:** wyłącznie fikcyjne, oddzielne EMPLOYEE, MANAGER i ADMIN  
+**Konta:** wyłącznie fikcyjne, oddzielne EMPLOYEE, MANAGER, HR i ADMIN<br>
 **Status dokumentu:** scenariusze do wykonania; poniższe pola nie stanowią potwierdzenia wykonania testów.
 
 ## Zasady pracy i raportowania
@@ -19,9 +19,9 @@
 | ID | Test | Oczekiwany rezultat | Status | Dowód / SHA |
 | --- | --- | --- | --- | --- |
 | A01 | `python -m pytest -q` na testowej bazie PostgreSQL | Brak FAIL; wszystkie SKIP opisane | ☐ | |
-| A02 | Testy Node Testy offline Node (polecenie poniżej tabeli) | Brak FAIL | ☐ | |
-| A03 | Workflow `Phase 3 CI` | Wszystkie wymagane joby zielone | ☐ | |
-| A04 | Workflow `Isolated Keycloak browser E2E` | Logowanie, odświeżanie SSO, PDF, logout, TLS działają | ☐ | |
+| A02 | Testy offline Node (polecenie poniżej tabeli) | Brak FAIL | ☐ | |
+| A03 | Workflow `CI/CD - Build, Test & Publish` | Wszystkie wymagane joby zielone | ☐ | |
+| A04 | Workflow `QA - Isolated Browser E2E` | Logowanie, odświeżanie SSO, PDF, logout, TLS działają | ☐ | |
 | A05 | Semgrep + pip-audit | Brak niezaakceptowanych ustaleń | ☐ | |
 | A06 | Trivy — obraz aplikacji | Brak niezaakceptowanych podatności wg polityki pipeline | ☐ | |
 | A07 | Budowa Docker i izolowany smoke-test | Uruchamianie, health i API bez błędów | ☐ | |
@@ -46,7 +46,7 @@ node --test "${tests[@]}"
 | ID | Scenariusz | Oczekiwany rezultat | Status | Dowód / issue |
 | --- | --- | --- | --- | --- |
 | V01 | Rozdzielczości 1440, 1280, 768 i 375 px | Brak nachodzenia elementów i poziomego przewijania całej strony | ☐ | |
-| V02 | Nawigacja pracownika, managera i admina | Widać tylko odpowiednie sekcje; aktywna pozycja jest czytelna | ☐ | |
+| V02 | Nawigacja pracownika, managera, HR i admina | Widać tylko odpowiednie sekcje; aktywna pozycja jest czytelna | ☐ | |
 | V03 | Wysuwane menu mobilne | Otwarcie/zamknięcie, Escape, zasłona, zmiana ekranu | ☐ | |
 | V04 | Motyw jasny/ciemny i odświeżenie | Czytelne teksty, kontrasty, brak „białych” kart w trybie ciemnym | ☐ | |
 | V05 | Dashboard i tabele | Statystyki, wiersze, filtry, paginacja i ikony nie nachodzą na siebie | ☐ | |
@@ -55,7 +55,7 @@ node --test "${tests[@]}"
 | V08 | Kalendarz | Rozróżnienie urlopu, chorobowego, pracy zdalnej, świąt i zdarzeń mieszanych | ☐ | |
 | V09 | Formularze i załączniki PDF | Polskie znaki, jednolity wygląd, brak uciętych pól | ☐ | |
 | V10 | Zoom 200%, nawigacja Tab, czytnik ekranu | Fokus i opisy zrozumiałe; treść pozostaje dostępna | ☐ | |
-| V11 | Przeglądarki Chromium i Firefox | Spójna obsługa kluczowych ścieżek | ☐ | |
+| V11 | Przeglądarki Chromium, Firefox i WebKit | Spójna obsługa kluczowych ścieżek | ☐ | |
 
 ## C. Funkcjonalne — EMPLOYEE
 
@@ -71,7 +71,7 @@ node --test "${tests[@]}"
 | F08 | Dodawanie/usuwanie załącznika oczekującego SICK | Poprawny rezultat i brak usunięcia cudzego pliku | ☐ | |
 | F09 | Filtrowanie, sortowanie, paginacja | Spójne dane i liczby wyników | ☐ | |
 
-## D. Funkcjonalne — MANAGER i ADMIN
+## D. Funkcjonalne — MANAGER, ADMIN i HR
 
 | ID | Rola / scenariusz | Oczekiwany rezultat | Status | Dowód / issue |
 | --- | --- | --- | --- | --- |
@@ -83,6 +83,11 @@ node --test "${tests[@]}"
 | M06 | ADMIN: powiązanie UUID Keycloak i roli HR | Dostęp według przypisanej roli | ☐ | |
 | M07 | ADMIN: przypisanie managera | Zmiana zakresu dostępu zgodnie z zespołem | ☐ | |
 | M08 | ADMIN: limit i dzień wolny | Zmiana kalendarza i limitów po zapisaniu | ☐ | |
+| M09 | Manager zmienia osobę w kalendarzu | Własny pulpit i własny wniosek pozostają dostępne. Wybór pracownika na pulpicie ma tylko admin | ☐ | |
+| H01 | Raport HR przed decyzją i po zatwierdzeniu 2 dni roboczych | Oczekujące 2 → 0, wykorzystane 0 → 2. Przy limicie 26 pozostają 24 dni | ☐ | |
+| H02 | Miesiąc, manager i pracownik w raporcie oraz CSV | Tylko właściwe dni i osoby, 12 kolumn zgodnych z API, brak uwag pracownika | ☐ | |
+| H03 | Zmiana nazwiska i limitu poniżej wykorzystania | Odmowa 409, brak częściowej zmiany i wpisu sukcesu. Poprawny zapis zmienia oba pola | ☐ | |
+| H04 | Granice roli HR | Brak zarządzania kontami i decyzji managera. Pozostałe role nie mają dostępu do raportu ani CSV | ☐ | |
 
 ## E. Bezpieczeństwo — Security
 
@@ -106,7 +111,7 @@ Testy podatności wykonujemy **wyłącznie w uprawnionym środowisku testowym**,
 ## F. Warunki publikacji demonstracji przez GHCR i Cloudflare
 
 - [ ] Zespół potwierdził testy automatyczne na jednym wskazanym SHA i wszystkie uruchomienia CI są zielone.
-- [ ] Testy wizualne, funkcjonalne oraz bezpieczeństwa zostały wykonane dla wszystkich trzech ról.
+- [ ] Testy wizualne, funkcjonalne oraz bezpieczeństwa zostały wykonane dla wszystkich czterech ról.
 - [ ] Krytyczne i wysokie błędy są poprawione oraz ponownie przetestowane; pozostałe odstępstwa mają uzasadnienie i właściciela.
 - [ ] Uzgodniono wersję wydania, changelog, minimalne wymagania infrastrukturalne i instrukcję przywrócenia backupu.
 - [ ] Przed publikacją uzgodniono oddzielny profil demonstracyjny, konfigurację domeny, zabezpieczenie dostępu i zasady aktualizacji.
