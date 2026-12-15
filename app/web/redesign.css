@@ -408,6 +408,7 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
 .authcard p{color:var(--ui-muted)}
 @media(max-width:1050px){.calendar-layout{grid-template-columns:1fr}.calendar-grid{grid-row:auto}}
 .filter-disclosure summary{gap:6px}
+#addEmployee{min-height:44px}
 @media(max-width:560px){
  .topbar,:root[data-theme="dark"] .topbar{
   display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;
@@ -421,12 +422,15 @@ dialog,:root[data-theme="dark"] dialog{border-radius:20px}
  .topbar #notificationOpen{grid-column:2/4;padding:8px;font-size:14px}
  .topbar:has(#employeeSelect[hidden]) #notificationOpen{grid-column:2;min-width:0;overflow-wrap:anywhere}
  .topbar:has(#employeeSelect[hidden]) .theme-toggle{grid-row:1}
+ .topbar #notificationOpen:has(#notificationCount:not([hidden])){
+  white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding-inline:3px
+ }
+ .topbar #notificationCount:not([hidden]){display:block;width:fit-content;margin-inline:auto;white-space:nowrap}
  .account-menu{min-width:0}
  .account-menu summary{justify-content:center;min-width:48px}
  .topright label[for="employeeSelect"]{grid-column:1;grid-row:2}
  .topright #employeeSelect{grid-column:2/4;width:100%;min-width:0;max-width:none;min-height:44px}
  .topright:has(#addEmployee:not([hidden])) #employeeSelect{grid-column:2}
- #addEmployee{min-height:44px}
  .topright .theme-toggle{grid-column:4;justify-self:end}
  .formpanel .formactions .primary{width:100%}
 }
