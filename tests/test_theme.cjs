@@ -10,7 +10,7 @@ assert.ok(start>=0 && stop>start,'Theme implementation is present');
 
 function setup({dark=false,stored=null}={}){
  const buttons=[0,1].map(()=>{
-   const attrs={},parts={'[data-theme-icon]':{textContent:''},'[data-theme-label]':{textContent:''}};
+   const attrs={},parts={'[data-theme-icon] use':{attrs:{},setAttribute(key,value){this.attrs[key]=value}},'[data-theme-label]':{textContent:''}};
    return {attrs,parts,events:{},setAttribute:(key,value)=>attrs[key]=value,
      querySelector:selector=>parts[selector],addEventListener(name,handler){this.events[name]=handler}};
  });
@@ -26,6 +26,7 @@ test('OS dark preference is used by default',()=>{
  const x=setup({dark:true});assert.equal(x.root.dataset.theme,'dark');
  assert.equal(x.buttons[0].attrs['aria-label'],'Zmień motyw na jasny');
  assert.equal(x.buttons[1].attrs['aria-pressed'],'true');
+ for(const button of x.buttons) assert.equal(button.parts['[data-theme-icon] use'].attrs.href,'#ico-sun');
 });
 test('explicit light preference wins and persists across controls',()=>{
  const x=setup({dark:true,stored:'light'});
@@ -40,4 +41,5 @@ test('system light changes via toggle on login',()=>{
  const x=setup();assert.equal(x.root.dataset.theme,'light');
  x.buttons[0].events.click();assert.equal(x.root.dataset.theme,'dark');
  x.buttons[0].events.click();assert.equal(x.root.dataset.theme,'light');
+ for(const button of x.buttons) assert.equal(button.parts['[data-theme-icon] use'].attrs.href,'#ico-moon');
 });
