@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only inventory. Never print environment values, secret contents or logs.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "${1:-$(dirname "$0")/..}"
 project=hr-manager-remote-demo
 compose() { docker compose --env-file .env -p "$project" -f compose.remote-demo.yaml "$@"; }
 [[ -f .env ]] || { echo "Missing .env; use existing remote deployment checkout" >&2; exit 1; }
@@ -37,5 +37,15 @@ printf '\n=== Origin CA ===\n'
 openssl x509 -in deploy/local-ca/root.crt -noout -fingerprint -sha256 -dates
 printf '\n=== Process and attachment checks ===\n'
 compose exec -T app id -u
-compose exec -T app python -m app.readiness
-compose exec -T app python -m app.attachment_audit
+failed=0
+for module in app.readiness app.attachment_audit; do
+  if compose exec -T app python -c 'import importlib.util,sys; sys.exit(0 if importlib.util.find_spec(sys.argv[1]) else 3)' "$module"; then
+    compose exec -T app python -m "$module" || failed=1
+  else
+    printf '%s: unavailable or cannot be inspected on current image; NOT VERIFIED\n' "$module"
+    failed=1
+  fi
+done
+printf '\n=== Storage ===\n'
+docker system df
+exit "$failed"
