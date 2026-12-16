@@ -11,14 +11,12 @@ g4_init "$1"
 python3 "$here/g4_release.py" "$manifest" "$revision" --check-local
 [[ "$(git rev-parse HEAD)" == "$revision" ]]
 [[ -f .g4-images.json ]] && cmp -s .g4-images.json "$override" || g4_die 'approved override must match persistent .g4-images.json'
-python3 - "$manifest" "$override" "$here" <<'PY'
-import json, sys
+python3 - "$manifest" "$override" "$here" "$revision" <<'PY'
+import sys
+from pathlib import Path
 sys.path.insert(0, sys.argv[3])
-from g4_release import SERVICES
-images = json.load(open(sys.argv[1]))["images"]
-expected = {"services": {svc: {"image": images[key]["digest_ref"], "pull_policy": "never"} for svc, key in SERVICES.items()}}
-if json.load(open(sys.argv[2])) != expected:
-    raise SystemExit("Override differs from approved manifest")
+from g4_release import load_manifest, validate_override
+validate_override(load_manifest(Path(sys.argv[1]), sys.argv[4]), Path(sys.argv[2]))
 PY
 compose config --quiet
 for svc in app db identity-db keycloak caddy; do

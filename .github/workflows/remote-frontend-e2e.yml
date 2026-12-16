@@ -92,14 +92,13 @@ jobs:
           package-manager-cache: false
       - name: Install browser dependencies
         run: |
-          npm ci
           case "$QA_BROWSER" in
-            chromium|firefox) npx playwright install --with-deps "$QA_BROWSER" ;;
-            both) npx playwright install --with-deps chromium firefox ;;
+            chromium|firefox) bash scripts/ci-browser-tools.sh browsers "$QA_BROWSER" ;;
+            both) bash scripts/ci-browser-tools.sh browsers chromium firefox ;;
             *) exit 1 ;;
           esac
           if [[ "$QA_SUITE" != smoke ]]; then
-            sudo apt-get install -y poppler-utils
+            bash scripts/ci-browser-tools.sh packages poppler-utils
           fi
       - name: Validate and materialize QA secrets
         env:

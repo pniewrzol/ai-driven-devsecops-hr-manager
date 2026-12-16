@@ -11,7 +11,7 @@ g4_init() {
   [[ -f .env && -f compose.remote-demo.yaml ]] || g4_die 'existing deployment required'
   G4_ROOT=$(pwd -P)
   G4_COMPOSE=(docker compose --env-file .env -p hr-manager-remote-demo -f compose.remote-demo.yaml)
-  if [[ -e .g4-images.json ]]; then
+  if [[ -e .g4-images.json || -L .g4-images.json ]]; then
     [[ -f .g4-images.json && ! -L .g4-images.json ]] || g4_die 'invalid persistent image override'
     G4_COMPOSE+=(-f .g4-images.json)
   fi

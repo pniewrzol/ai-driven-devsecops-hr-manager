@@ -11,7 +11,7 @@ jobs:
   audit:
     name: Audit - Responsive UI & Accessibility
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,8 +24,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Install browsers and dependencies
+        run: bash scripts/ci-browser-tools.sh browsers chromium firefox webkit
       - name: Capture responsive and accessibility evidence
         run: node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs tests/e2e/acceptance.test.cjs
       - name: Compare controlled Chromium snapshots with reviewed references

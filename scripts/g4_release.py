@@ -59,10 +59,20 @@ def check_images(images, pull=False):
             raise ValueError(f"{key}: downloaded image differs from approved manifest")
 
 
+def expected_override(images):
+    return {"services": {service: {"image": images[key]["digest_ref"], "pull_policy": "never"}
+                         for service, key in SERVICES.items()}}
+
+
+def validate_override(images, path):
+    with path.open(encoding="utf-8") as file:
+        if json.load(file, object_pairs_hook=unique_pairs) != expected_override(images):
+            raise ValueError("Override differs from approved manifest")
+
+
 def write_override(images, path):
     # JSON is a valid Compose configuration. No interpolation or mutable tags.
-    override = {"services": {service: {"image": images[key]["digest_ref"], "pull_policy": "never"}
-                              for service, key in SERVICES.items()}}
+    override = expected_override(images)
     with path.open("x", encoding="utf-8") as file:
         json.dump(override, file, indent=2)
         file.write("\n")
