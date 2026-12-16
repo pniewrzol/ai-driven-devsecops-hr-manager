@@ -6,14 +6,20 @@ here=$(cd "$(dirname "$0")" && pwd)
 manifest=$(realpath "$2")
 revision=$3
 override=$(realpath "$4")
-cd "$1"
-while IFS= read -r name; do
-  case "$name" in HR_*|COMPOSE_*|DOCKER_HOST|DOCKER_CONTEXT) echo "Unset $name" >&2; exit 2;; esac
-done < <(compgen -e)
-[[ "$(docker context show)" == default ]]
+source "$here/g4-common.sh"
+g4_init "$1"
 python3 "$here/g4_release.py" "$manifest" "$revision" --check-local
 [[ "$(git rev-parse HEAD)" == "$revision" ]]
-compose() { docker compose --env-file .env -p hr-manager-remote-demo -f compose.remote-demo.yaml -f "$override" "$@"; }
+[[ -f .g4-images.json ]] && cmp -s .g4-images.json "$override" || g4_die 'approved override must match persistent .g4-images.json'
+python3 - "$manifest" "$override" "$here" <<'PY'
+import json, sys
+sys.path.insert(0, sys.argv[3])
+from g4_release import SERVICES
+images = json.load(open(sys.argv[1]))["images"]
+expected = {"services": {svc: {"image": images[key]["digest_ref"], "pull_policy": "never"} for svc, key in SERVICES.items()}}
+if json.load(open(sys.argv[2])) != expected:
+    raise SystemExit("Override differs from approved manifest")
+PY
 compose config --quiet
 for svc in app db identity-db keycloak caddy; do
   id=$(compose ps -q "$svc")

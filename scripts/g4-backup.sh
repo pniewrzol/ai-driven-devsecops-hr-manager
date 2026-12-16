@@ -5,22 +5,16 @@ set -Eeuo pipefail
 umask 077
 die() { echo "Backup refused: $*" >&2; exit 1; }
 [[ $# == 3 && $3 == --confirm-offline ]] || die 'usage: bash g4-backup.sh DEPLOYMENT_DIR NEW_BACKUP_DIR --confirm-offline'
-cd "$1"
-root=$(pwd -P)
+here=$(cd "$(dirname "$0")" && pwd)
+source "$here/g4-common.sh"
 dest=$(realpath -m "$2")
+g4_init "$1"
+root=$G4_ROOT
 [[ "$dest" != "$root" && "$dest" != "$root/"* ]] || die 'backup must be outside checkout'
 [[ -f .env && -f compose.remote-demo.yaml ]] || die 'existing deployment required'
 [[ ! -e "$dest" ]] || die 'destination already exists'
 for tool in docker git python3 tar sha256sum flock; do command -v "$tool" >/dev/null || die "missing $tool"; done
-# Refuse ambient settings that could select another daemon or secret path.
-while IFS= read -r name; do
-  case "$name" in HR_*|COMPOSE_*|DOCKER_HOST|DOCKER_CONTEXT) die "unset ambient variable $name";; esac
-done < <(compgen -e)
-[[ "$(docker context show)" == default ]] || die 'default local Docker context required'
-exec 9>"$root/.git/g4-operations.lock"
-flock -n 9 || die 'another G4 operation is running'
-project=hr-manager-remote-demo
-compose() { docker compose --env-file .env -p "$project" -f compose.remote-demo.yaml "$@"; }
+g4_lock
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || die 'tracked checkout is dirty'
 # Require the known existing stack, volume layout and local configuration paths.
 compose config --format json | python3 -c '
@@ -66,7 +60,9 @@ docker cp "${ids[app]}:/app/uploads/." - > "$dest/uploads.tar"
 docker cp "${ids[caddy]}:/data/." - > "$dest/caddy-data.tar"
 docker cp "${ids[caddy]}:/config/." - > "$dest/caddy-config.tar"
 # GNU tar preserves operator ACLs and modes for secrets and CA.
-tar --acls --xattrs --numeric-owner -cf "$dest/config.tar" .env compose.remote-demo.yaml deploy
+config_files=(.env compose.remote-demo.yaml deploy)
+[[ ! -e .g4-images.json ]] || config_files+=(.g4-images.json)
+tar --acls --xattrs --numeric-owner -cf "$dest/config.tar" "${config_files[@]}"
 for dump in hr identity; do
   svc=db; [[ "$dump" != identity ]] || svc=identity-db
   compose exec -T "$svc" pg_restore --list < "$dest/$dump.dump" > "$dest/$dump.toc"

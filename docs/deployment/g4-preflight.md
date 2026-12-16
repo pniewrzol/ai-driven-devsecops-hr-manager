@@ -1,6 +1,6 @@
 # G4.1–G4.2 — audyt i przygotowanie wdrożenia
 
-Stan 15.12.2026. Baza audytu: main 710a877. PR #77 pozostaje otwarty; nie jest to zgoda na jego scalenie ani wdrożenie. Zakres: wyłącznie fikcyjne dane demonstracyjne.
+Stan 15.12.2026. Baza audytu: main 710a877. PR #77 scalony; CI #246 na ae65b3b zakończony sukcesem. Nie jest to zgoda na wdrożenie. Zakres: wyłącznie fikcyjne dane demonstracyjne.
 
 ## Ustalenia
 | ID | Stan repozytorium | Działanie / dowód |
@@ -30,7 +30,7 @@ Na Proxmox sprawdzić konfigurację VM, wszystkie dyski, politykę backupu, auto
 6. Odbiór sieciowy: TLS, blokady administracji, Remote QA smoke, następnie zatwierdzone testy zapisu na demo.
 7. Decyzja o publikacji, monitoring, restart i raport odbioru.
 
-Nie wykonano żadnych działań na VM. Aktualizator i automatyczny rollback pozostają kolejnym pakietem po weryfikacji formatu manifestu #77 i rzeczywistej inwentaryzacji.
+Nie wykonano żadnych działań na VM. Aktualizację i rollback prowadzi operator według g4-operations.md.
 
 ## Wynik inwentaryzacji operatora — 15.12.2026
 

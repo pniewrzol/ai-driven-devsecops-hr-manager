@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Read-only inventory. Never print environment values, secret contents or logs.
 set -euo pipefail
-cd "${1:-$(dirname "$0")/..}"
+here=$(cd "$(dirname "$0")" && pwd)
+source "$here/g4-common.sh"
+g4_init "${1:-$here/..}"
 project=hr-manager-remote-demo
-compose() { docker compose --env-file .env -p "$project" -f compose.remote-demo.yaml "$@"; }
-[[ -f .env ]] || { echo "Missing .env; use existing remote deployment checkout" >&2; exit 1; }
-unset COMPOSE_ENV_FILES COMPOSE_PROFILES
 printf '=== Host ===\n'
 date -u +%FT%TZ
 uname -sr

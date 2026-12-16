@@ -6,7 +6,7 @@ Nie wykonywać na działającej VM przed akceptacją próby na odizolowanym klon
 
 1. Uzgodnić okno, RPO/RTO, dostęp do konsoli Proxmox i wyłączyć zewnętrzne zapisy oraz publikację (tunel/proxy). Zweryfikować brak alternatywnej drogi zapisu.
 2. Zabezpieczyć pełny backup VM ze wszystkimi dyskami na niezależnym repozytorium kopii; zweryfikować szyfrowanie i dostęp do klucza. Przygotować odizolowany klon bez tunelu, bez konfliktu IP, bez dostępu do produkcyjnej sieci.
-3. Uruchomić status i preflight. Manifest musi pochodzić z udanego CI na main. Pobrać obrazy przez preflight --pull --override NOWY_PLIK; nie nadpisywać istniejącego override. Zapisać manifest i override.
+3. Uruchomić status i preflight. Manifest musi pochodzić z udanego CI na main. Pobrać obrazy przez preflight --pull --override NOWY_PLIK; nie nadpisywać istniejącego override. Zapisać manifest i override. Po przełączeniu checkoutu umieścić zweryfikowany override pod nazwą .g4-images.json (lokalny plik poza Git); wszystkie narzędzia G4 korzystają z tej samej konfiguracji. Nie wykonywać zwykłego compose up bez override.
 4. Sprawdzić dostępne miejsce (obrazy, oba dumpy, pliki, archiwa oraz eksport); przygotować zaszyfrowany system plików poza checkoutem. Nie zapisywać kopii na niezaszyfrowanym nośniku.
 
 ## Backup i eksport
@@ -22,7 +22,7 @@ W pierwszym wdrożeniu stosujemy pełne odtworzenie VM jako ścieżkę powrotu, 
 
 ## Aktualizacja — kontrolowana, najpierw klon
 
-Wersja źródłowa 20261127_04; cel 20261213_08. Przed zmianami potwierdzić kompatybilność wersji silników, zachować istniejące CA, role i sekrety. Po kopii i próbie odtworzenia przełączyć checkout do zatwierdzonego SHA w trybie detached, bez kasowania plików lokalnych. Ustawić HR_IMAGE_TAG na ten sam SHA w .env; używać zawsze jawnego projektu hr-manager-remote-demo, compose.remote-demo.yaml i wygenerowanego override. Nie używać bootstrapu demo. Dodać brakujący sekret IAM przez istniejący create-local-secrets.sh (po potwierdzeniu standardowych ścieżek i istniejących sekretów); nadać UID 10001 odczyt przez setfacl. Sprawdzić konfigurację Compose i wolumeny przed startem.
+Wersja źródłowa 20261127_04; cel 20261213_08. Przed zmianami potwierdzić kompatybilność wersji silników, zachować istniejące CA, role i sekrety. Po kopii i próbie odtworzenia przełączyć checkout do zatwierdzonego SHA w trybie detached, bez kasowania plików lokalnych. Ustawić HR_IMAGE_TAG na ten sam SHA w .env; używać zawsze jawnego projektu hr-manager-remote-demo, compose.remote-demo.yaml i wygenerowanego override .g4-images.json. Nie używać bootstrapu demo. Dodać brakujący sekret IAM przez istniejący create-local-secrets.sh (po potwierdzeniu standardowych ścieżek i istniejących sekretów); nadać UID 10001 odczyt przez setfacl. Sprawdzić konfigurację Compose i wolumeny przed startem.
 
 Uruchomić bazy po sprawdzeniu kompatybilności. Wykonać migrację przez jednorazowy kontener app z montowanym sekretem hr_owner, zgodnie z mechanizmem alembic upgrade head w deploy-remote-demo.sh, bez seedowania. Sprawdzić rewizję i uprawnienia hr_app. Uruchomić Keycloak, Caddy i wykonać istniejące configure-keycloak-client.sh w tym samym projekcie i z tym samym override (COMPOSE_FILE, COMPOSE_PROJECT_NAME, jawny env-file dla poleceń compose). Nie aktywować MFA dla nieprzygotowanych użytkowników. Uruchomić app. Wykonać hrctl verify DEPLOYMENT MANIFEST SHA OVERRIDE; następnie lokalny TLS, blokady administracji, testy logowania i PDF. Zatrzymać przy dowolnej rozbieżności, pozostawić publikację odłączoną, wykonać rollback z przetestowanej kopii VM.
 
