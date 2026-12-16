@@ -63,3 +63,39 @@ def test_ci_discovers_offline_javascript_tests_without_running_browser_e2e():
 def test_named_regression_tests_are_not_tied_to_previous_pr_numbers():
     assert not list((ROOT / "tests").glob("test_pr*.py"))
     assert not list((ROOT / "tests").glob("test_pr*.cjs"))
+
+
+def test_external_actions_and_build_stages_have_immutable_references():
+    import re
+
+    for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+        for line in workflow.read_text().splitlines():
+            match = re.match(r"\s*(?:-\s+)?uses:\s*([^\s#]+)", line)
+            if match and not match[1].startswith("./"):
+                assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", match[1]), (workflow, line)
+    for dockerfile in [ROOT / "Dockerfile", *ROOT.glob("deploy/*.Dockerfile")]:
+        stages = set()
+        for line in dockerfile.read_text().splitlines():
+            parts = line.split()
+            if not parts or parts[0].upper() != "FROM":
+                continue
+            image = next(word for word in parts[1:] if not word.startswith("--"))
+            assert image in stages or re.fullmatch(r".+@sha256:[a-f0-9]{64}", image), (dockerfile, image)
+            if parts[-2].upper() == "AS":
+                stages.add(parts[-1])
+
+
+def test_dependency_versions_and_npm_integrity_are_locked():
+    import json
+    from packaging.requirements import Requirement
+
+    for path in ("requirements.txt", "requirements-dev.txt"):
+        for line in (ROOT / path).read_text().splitlines():
+            if line.strip() and not line.startswith("#") and line != "-r requirements.txt":
+                spec, = Requirement(line).specifier
+                assert spec.operator == "==" and "*" not in spec.version, line
+    packages = json.loads((ROOT / "package-lock.json").read_text())["packages"]
+    for name, metadata in packages.items():
+        if name:
+            assert metadata["resolved"].startswith("https://registry.npmjs.org/"), name
+            assert metadata["integrity"].startswith("sha512-"), name

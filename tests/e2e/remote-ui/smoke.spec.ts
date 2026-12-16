@@ -48,7 +48,10 @@ test('FE02 reload, logout, Back and anonymous enforcement', { tag: '@smoke' }, a
 test('FE03 dashboard counts for each role', { tag: '@smoke' }, async ({ signIn }) => {
   for (const alias of ['qa.emp.1', 'qa.manager.a', 'qa.admin'] as const) {
     const s = await signIn(alias);
-    const selected = await s.page.locator('#employeeSelect').inputValue();
+    const preview = s.page.locator('#employeeSelect');
+    if (s.me.role === 'ADMIN') await expect(preview).toBeVisible();
+    else await expect(preview).toBeHidden();
+    const selected = s.me.role === 'ADMIN' ? await preview.inputValue() : s.me.employee_id;
     const records = await s.api('/leaves' + (selected ? '?employee_id=' + selected : '')) as Leave[];
     for (const [selector, count] of [
       ['#countTotal', records.length],

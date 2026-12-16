@@ -165,7 +165,7 @@ test('callback loads account and refreshes access token before every protected c
   assert.equal(p.requests.at(-1).options.redirect, 'error');
   await assert.rejects(p.hooks.api('https://elsewhere.example.test/steal'), /Invalid API origin/);
   p.flags.redirect = '/leaves';
-  await assert.rejects(p.hooks.api('/leaves'), /redirect rejected/);
+  await assert.rejects(p.hooks.api('/leaves'), error => error.cause.message === 'redirect rejected' && /Sprawdź połączenie/.test(error.message));
   p.flags.redirect = '/realms/hr/protocol/openid-connect/token';
   await assert.rejects(p.window.fetch('https://hr.example.test/realms/hr/protocol/openid-connect/token', {method: 'POST', body: 'secret'}), /redirect rejected/);
 });
@@ -196,7 +196,7 @@ test('denied account leaves no HR data or tokens', async () => {
   await login(p);
   assert.equal(p.auth.token, undefined);
   assert.equal(p.elements.get('appShell').hidden, true);
-  assert.equal(p.elements.get('loginError').textContent, 'Not linked');
+  assert.equal(p.elements.get('loginError').textContent, 'Nie masz uprawnień do tej operacji.');
 });
 
 test('PDF requires authorization and safe content and releases object URLs', async () => {

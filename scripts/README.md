@@ -7,6 +7,7 @@ Skrypty z tego katalogu obsługują lokalne środowisko i warianty GHCR HR Leave
 | `local-compose-up.sh` | Uruchomienie lokalnego Compose |
 | `deploy-demo.sh` | Pierwsza instalacja lokalnego demo GHCR i kontrolowane ponowienie |
 | `deploy-remote-demo.sh` | Pierwsza instalacja Remote Demo GHCR; nie jest ogólnym aktualizatorem |
+| `verify_release.py` | Kontrola obrazów pobranych z rejestru względem lokalnie zweryfikowanego kompletu w CI. [Manifest wydania](../docs/security/ci-supply-chain.md) |
 | `ci-remote-demo.sh` | Izolowany test wdrożenia zdalnego w CI |
 | `create-local-secrets.sh` | Utworzenie brakujących lokalnych sekretów |
 | `configure-keycloak-client.sh` | Konfiguracja klienta API i MFA w Keycloak. Aktualizację istniejącego realmu opisuje [instrukcja administracji](../docs/operations/keycloak-hr-administration.md#aktualizacja-istniejącego-realmu-do-mfa). |

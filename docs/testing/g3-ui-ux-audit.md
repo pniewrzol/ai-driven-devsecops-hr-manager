@@ -38,16 +38,37 @@ Gałąź PR #73 zawiera zmiany G2 z main (`95ee83e`). Dane i konta używane w pr
 | Nawigacja | Shift+Tab z pierwszego odnośnika wychodził z szuflady. Zmiana szerokości mogła ukryć element z fokusem. | Tło jest nieaktywne podczas otwarcia. Test obejmuje Tab, Shift+Tab, Escape, przejście do formularza i zmianę 320 → 900 → 320 px z ograniczeniem ruchu. Dialogi korzystają z nazw swoich nagłówków. |
 | Kalendarz | Axe zgłaszał aria-required-children dla roli grid z bezpośrednimi przyciskami. Przy 320 px tekst nazwy święta zajmował do 57 px w polu 33 px. | Nazwana grupa przycisków, aria-pressed, strzałki oraz Home i End. W wąskim kalendarzu skrócone oznaczenie dnia wolnego. Pełna nazwa jest dostępna na przycisku i po wybraniu dnia. Test wybiera 25 grudnia 2026 i sprawdza treść, stan, wybrane reguły axe oraz szerokość pól. |
 
-## G3.6 — odtwarzanie i odbiór
+## G3.6 — końcowa regresja i odbiór
 
-Po instalacji zależności projektu oraz przeglądarek Playwright uruchomić z katalogu repozytorium
+Punktem odniesienia jest PR #73 na `710a877`. Zastosowano [lokalne wskazówki HIG](../../.agents/skills/apple-hig-frontend/SKILL.md) i kryteria WCAG 2.2 AA dla kluczowych ścieżek. Zachowano typografię systemową, paletę, karty, siatkę, statusy tekstowe i świadomy wybór motywu. Skonsolidowano reguły znaku HR. Rozdzielono osobisty pulpit od filtrów zespołu. Przełącznik pracownika „Pulpit” jest dostępny wyłącznie dla ADMIN. Nie daje możliwości działania w imieniu tej osoby. MANAGER nadal ma kolejkę, historię, kalendarz i dostępność zespołu. HR zachowuje filtry raportu. Uprawnienia API pozostały bez zmian.
 
-```sh
-node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs
-E2E_BROWSER=firefox node --test tests/e2e/ui-states.test.cjs
+| Próba | Zakres i wynik lokalny |
+| --- | --- |
+| Macierz Chromium 156 | Cztery role, jasny i ciemny motyw, 1920×1080, 1366×768, 1024×768, 768×1024, 390×844, 320×640. 48 scenariuszy, po dwa widoki. Zero błędów JS, przepełnień dokumentu i naruszeń axe w 96 widokach. Pulpit oraz odpowiednio formularz pracownika, decyzje managera, raport HR i administracja |
+| Kontrola kontrastu | Dla 274 wystąpień oznaczonych przez axe jako niejednoznaczne zmierzono kolory w DOM. Uwzględniono tło pseudoelementu salda, placeholder, ikonę motywu i tabelę. Minimum 6,42:1. Pozostałe wcześniej przypadki znaku HR z gradientem usunięto przez jednolite tło #0052c2 i biel. Surowe wyniki axe pozostają w JSON |
+| Stany i treść | Cztery testy stanów i cztery testy odbioru przeszły. Obejmują puste i wypełnione tabele, powolny zapis, ponowienie podczas zapisu, błąd 503, utratę sieci, zachowanie danych, powiadomienia, profil, niedostępne sesje IAM i wygaśnięcie konta w portalu. Przy 844×390 i wężej sprawdzono 50 wierszy z długimi nazwiskami, powiększenie tekstu i dialog edycji |
+| Nawigacja | Przy 320 i 390 px nagłówek pracownika, managera i HR ma 64 px zamiast 110 px, admina 110 px. Sprawdzono klawiaturę, Tab i Shift+Tab w menu, Escape, przywracanie fokusu, stan wybranego dnia, ograniczenie ruchu oraz lokalne przewijanie. Wspólny status zapisu i aria-busy uzupełniają blokadę wysłania |
+| Przepływy | 11 scenariuszy portalu w Chromium obejmuje logowanie bez sesji, własny wniosek, konflikt, decyzję, odmowę, dodanie pracownika, menu, ustawienie motywu i PDF. Realne MFA, profil, wylogowanie i odświeżanie tokenu należą do oddzielnego Browser E2E |
+| Inne silniki | [Wstępny przebieg na 3efa9f5](https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/49383411740) zakończył się sukcesem. Firefox i WebKit wykonują po osiem testów stanów i odbioru oraz E01, E04, E06, E08. Pełna macierz axe i porównanie obrazów pozostają w Chromium |
+
+### Powtórzenie
+
+Po instalacji requirements-dev.txt i `npm ci` uruchomić z katalogu repozytorium w Bash.
+
+```bash
+npx playwright install --with-deps chromium firefox webkit
 node --test tests/e2e/portal.test.cjs
+node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs tests/e2e/acceptance.test.cjs
+node --test tests/e2e/visual.test.cjs
+python tests/e2e/compare_visual.py
+for browser in firefox webkit; do
+  E2E_BROWSER="$browser" node --test tests/e2e/ui-states.test.cjs tests/e2e/acceptance.test.cjs
+  E2E_BROWSER="$browser" node --test --test-name-pattern='^E0[1468]:' tests/e2e/portal.test.cjs
+done
 ```
 
-W artefakcie `ui-ux-audit` pliki `results.json` i `index.html` dotyczą 48 scenariuszy Chromium. Osobne katalogi `chromium/` i `firefox/` zawierają zrzuty z dodatkowych testów. Ich asercje blokują CI w razie błędu. Dla bazowych widoków należy sprawdzić także statusy w JSON. Reguły oznaczone przez axe jako incomplete wymagają oceny człowieka.
+Artefakt `ui-ux-audit` obejmuje index.html, results.json, zrzuty, podkatalogi silników i visual. Przepełnienie, naruszenie axe, błąd JS, nieudany scenariusz lub pomiar poniżej 4,5:1 blokują macierz. Nowe nierozstrzygnięte pozycje należy przejrzeć w JSON. Regresja wizualna używa dwóch ręcznie przejrzanych obrazów `tests/e2e/reference` przy 320×640, stałej dacie i fikcyjnych danych, motywie jasnym managera i ciemnym admina, DejaVu Sans, bez animacji i masek. Porównujemy całe strony. Różnica kanału ponad 16 lub zmiana wymiarów generuje ostrzeżenie. Sprawdzić PNG różnic i comparison.json. Rasteryzacja może zależeć od runnera. Powtórzenie lokalne dało 0 zmienionych pikseli. Zmiana wzorca wymaga osobnego przeglądu w PR.
 
-Testy klawiatury w Playwright i inspekcja zrzutów nie potwierdzają działania na fizycznych urządzeniach, w Safari ani z czytnikiem ekranu. Do odbioru ręcznego pozostają te środowiska oraz ocena użyteczności z użytkownikami. Próby na uruchomionym demo są oddzielne od audytu na danych testowych.
+### Ograniczenia
+
+Wyniki odnoszą się do testowych danych i wskazanych ścieżek. WebKit z Playwright nie potwierdza działania Safari. Próba powiększenia czcionki nie zastępuje rzeczywistego zoomu i czytnika ekranu. Do [odbioru G4](../deployment/g4-deployment-plan.md) pozostają dotyk, Safari, czytnik, powiększenie przeglądarki, ocena fokusów i rozmiarów celów w docelowym środowisku oraz użyteczność z użytkownikami. Nie wystawiono deklaracji pełnej zgodności WCAG.

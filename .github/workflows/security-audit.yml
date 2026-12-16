@@ -36,8 +36,28 @@ jobs:
           "$RUNNER_TEMP/scanners/bin/pip" install semgrep==1.185.0 pip-audit==2.10.1
           python -m venv "$RUNNER_TEMP/production"
           "$RUNNER_TEMP/production/bin/pip" install -r requirements.txt
+          "$RUNNER_TEMP/production/bin/pip" check
           "$RUNNER_TEMP/production/bin/pip" freeze > reports/requirements-resolved.txt
+      - name: Verify pinned Semgrep rules alongside both registry packs
+        env:
+          RULES_REVISION: bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3
+        run: |
+          rules="$RUNNER_TEMP/pinned-rules"
+          mkdir -p "$rules"
+          while read -r hash file; do
+            mkdir -p "$rules/$(dirname "$file")"
+            curl --fail --silent --show-error --retry 3 \
+              "https://raw.githubusercontent.com/semgrep/semgrep-rules/$RULES_REVISION/$file" -o "$rules/$file"
+          done < .github/semgrep-rules.sha256
+          (cd "$rules" && sha256sum --strict -c "$GITHUB_WORKSPACE/.github/semgrep-rules.sha256")
+          cp .github/semgrep-rules.sha256 reports/
+          echo "$RULES_REVISION" > reports/semgrep-rules-revision.txt
+          "$RUNNER_TEMP/scanners/bin/semgrep" scan --config "$rules" \
+            --metrics=off --error --strict --time --json --output reports/semgrep-pinned.json \
+            app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py
+          jq -e '(.time.rules | length) >= 6 and (.paths.scanned | length) > 0' reports/semgrep-pinned.json
       - name: Semgrep (findings and scan errors block the build)
+        if: ${{ !cancelled() }}
         run: |
           "$RUNNER_TEMP/scanners/bin/semgrep" scan \
             --config p/security-audit --config p/owasp-top-ten \

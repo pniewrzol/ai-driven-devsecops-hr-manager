@@ -123,3 +123,26 @@ test('E11: zwolnienie z PDF i odczyt tego samego załącznika', async () => with
   assert.deepEqual(await direct.body(),bytes,'Authenticated API must return the original PDF');
   await popup.close();
 }));
+test('E12: SVG navigation icons and accessible toolbar in both themes', async () => withPage('manager', async page => {
+  const toolbar = page.locator('.topbar');
+  const theme = toolbar.locator('[data-theme-toggle]');
+  const check = async () => {
+    const current = await page.locator('html').getAttribute('data-theme');
+    assert.equal(await theme.locator('use').getAttribute('href'), current === 'dark' ? '#ico-sun' : '#ico-moon');
+    for (const selector of ['#notificationOpen','.account-menu summary','[data-theme-toggle]','#mobileNavToggle']) {
+      const control = toolbar.locator(selector);
+      assert.ok(await control.getAttribute('aria-label'));
+      const box = await control.boundingBox();
+      assert.ok(box && box.width >= 44 && box.height >= 44);
+      assert.ok(box.x >= 0 && box.x + box.width <= 320);
+    }
+    const symbols = await page.locator('.navigation .nav use').evaluateAll(nodes =>
+      nodes.every(node => document.getElementById(node.getAttribute('href').slice(1))));
+    assert.ok(symbols);
+  };
+  await check();
+  await theme.click();
+  await check();
+  await toolbar.locator('.account-menu summary').click();
+  assert.ok(await page.locator('#logoutButton').isVisible());
+}, {width:320,height:640}));

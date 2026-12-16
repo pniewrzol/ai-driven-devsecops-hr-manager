@@ -25,13 +25,25 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Capture responsive and accessibility evidence
-        run: node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs
-      - name: Check populated views and keyboard navigation in Firefox
-        env:
-          E2E_BROWSER: firefox
-        run: node --test tests/e2e/ui-states.test.cjs
+        run: node --test tests/e2e/ui-audit.test.cjs tests/e2e/ui-states.test.cjs tests/e2e/acceptance.test.cjs
+      - name: Compare controlled Chromium snapshots with reviewed references
+        run: |
+          node --test tests/e2e/visual.test.cjs
+          python tests/e2e/compare_visual.py
+      - name: Check critical flows, populated views and keyboard navigation in Firefox and WebKit
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          failed=0
+          for engine in firefox webkit; do
+            export E2E_BROWSER="$engine"
+            echo "Testing $engine"
+            node --test tests/e2e/ui-states.test.cjs tests/e2e/acceptance.test.cjs || failed=1
+            node --test --test-name-pattern='^E0[1468]:' tests/e2e/portal.test.cjs || failed=1
+          done
+          exit "$failed"
       - name: Upload UI audit evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

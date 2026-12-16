@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { withPage, seedLeave, navigate } = require('./portal-fixture.cjs');
-const output = path.resolve('reports/ui-audit',process.env.E2E_BROWSER === 'firefox' ? 'firefox' : 'chromium');
+const output = path.resolve('reports/ui-audit',process.env.E2E_BROWSER || 'chromium');
 fs.mkdirSync(output, {recursive:true});
 
 async function checkView(page, name) {
@@ -18,6 +18,13 @@ async function checkView(page, name) {
 test('Menu mobilne utrzymuje fokus i zamyka się po zmianie szerokości', async () => {
   await withPage('employee', async page => {
     await page.emulateMedia({reducedMotion:'reduce'});
+    // Exercise the widest badge without relying on the 30-second polling timer.
+    await page.locator('#notificationCount').evaluate(el=>{el.textContent='99+';el.hidden=false;});
+    const notifications=page.locator('#notificationOpen');
+    assert.ok(await notifications.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'clipped notification count');
+    const badge=await page.locator('#notificationCount').boundingBox();
+    const account=await page.locator('.account-menu summary').boundingBox();
+    assert.ok(badge.x+badge.width<=account.x,'badge overlaps account menu');
     const toggle = page.locator('#mobileNavToggle');
     await toggle.press('Enter');
     await page.waitForSelector('#primarySidebar [aria-current=page]:focus');
@@ -45,6 +52,12 @@ test('Administracja mieści się między progami i pozwala edytować z klawiatur
     await navigate(page,'administration');
     await page.locator('#adminAccounts tbody tr').first().waitFor();
     await checkView(page,'admin-900');
+    const add=page.locator('#addEmployee');
+    for(const width of [1366,900,320]){
+      await page.setViewportSize({width,height:720});
+      const box=await add.boundingBox();
+      assert.ok(box.width>=24 && box.height>=44,'employee action size at '+width);
+    }
     for (const width of [801, 850, 1024, 561, 390, 320]) {
       await page.setViewportSize({width,height:720});
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'width ' + width);
