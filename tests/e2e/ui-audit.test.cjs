@@ -14,7 +14,7 @@ const themes = ['light','dark'];
 const axe = require.resolve('axe-core/axe.min.js');
 for (const role of roles) for (const [width,height] of sizes) for (const theme of themes) {
   const id = role+'-'+width+'x'+height+'-'+theme;
-  test(id, {timeout: 60000}, async () => {
+  test(id, {timeout: 180000}, async () => {
     const row = {id,role,width,height,theme,status:'blocked',views:[],errors:[]};
     results.push(row);
     try {
@@ -26,7 +26,12 @@ for (const role of roles) for (const [width,height] of sizes) for (const theme o
         assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
         await page.evaluate(fs.readFileSync(axe,'utf8'));
         const target = role==='manager'?'approvals':role==='admin'?'administration':role==='hr'?'hrView':'new';
-        for (const view of ['dashboard',target]) {
+        const nav = page.locator('#primarySidebar [data-section]');
+        const views = await nav.evaluateAll(items => items.filter(item => !item.hidden).map(item => item.dataset.section));
+        assert.ok(views.includes('dashboard') && views.includes(target), 'required role views missing');
+        for (const required of ['requests','calendarView','profileView']) assert.ok(views.includes(required), 'missing '+required);
+        if (role==='manager'||role==='admin') assert.ok(views.includes('teamView'), 'missing team view');
+        for (const view of views) {
           if (view!=='dashboard') {
             const toggle=page.locator('#mobileNavToggle');
             if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded')!=='true') await toggle.click();

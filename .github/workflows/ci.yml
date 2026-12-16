@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phase3-${{ github.workflow }}-${{ github.ref }}
+  group: hr-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -115,8 +115,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium and dependencies
+        run: bash scripts/ci-browser-tools.sh browsers chromium
       - name: Run isolated portal scenarios
         run: |
           set -o pipefail
@@ -147,17 +147,9 @@ jobs:
         with:
           name: audited-requirements
           path: resolved/
-      - name: Build using the audited versions
+      - name: Build application and deployment images from audited dependencies
         id: build_image
-        run: |
-          cp resolved/requirements-resolved.txt requirements.txt
-          docker build --pull --platform linux/amd64 \
-            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t hr-leave-manager:ci .
-      - name: Build deployment images from pinned bases
-        run: |
-          docker compose --env-file .env.example build --pull db keycloak caddy
+        run: bash scripts/ci-image-tools.sh build
       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.76.2
@@ -173,8 +165,7 @@ jobs:
           HR_IMAGE_REPOSITORY: localhost:5000/hr-demo
           HR_IMAGE_TAG: ${{ github.sha }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y acl
+          bash scripts/ci-browser-tools.sh packages acl
           docker run -d --name hr-demo-registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
           cleanup() {
             HR_IMAGE_REPOSITORY="$HR_IMAGE_REPOSITORY" HR_IMAGE_TAG="$HR_IMAGE_TAG" \
@@ -216,12 +207,7 @@ jobs:
           docker compose -f compose.demo.yaml stop caddy
           bash scripts/ci-remote-demo.sh
       - name: Export CycloneDX SBOM for all four images
-        run: |
-          mkdir -p reports
-          trivy image --image-src docker --format cyclonedx --output reports/sbom-app.cdx.json hr-leave-manager:ci
-          trivy image --image-src docker --format cyclonedx --output reports/sbom-postgres.cdx.json hr-postgres:local
-          trivy image --image-src docker --format cyclonedx --output reports/sbom-keycloak.cdx.json hr-keycloak:local
-          trivy image --image-src docker --format cyclonedx --output reports/sbom-caddy.cdx.json hr-caddy:local
+        run: bash scripts/ci-image-tools.sh sbom
       - name: Keep image scan report even on failure
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

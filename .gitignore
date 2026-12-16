@@ -52,3 +52,6 @@ playwright-report/
 test-results/
 qa-results/
 /reports/ui-audit/
+
+# Local approved G4 image override
+/.g4-images.json
