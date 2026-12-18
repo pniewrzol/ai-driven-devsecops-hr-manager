@@ -1,4 +1,4 @@
-import type { Locator, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { actionResponse, expect, ledger, mutation, navigate, origin, test } from './fixtures';
 import type { Session } from './fixtures';
 
@@ -62,7 +62,8 @@ export async function prepare(s: Session, kind: Kind, from: string, to: string, 
   await form.locator('[name=start_date]').fill(from);
   await form.locator('[name=end_date]').fill(to);
   await form.locator('[name=reason]').fill(reason);
-  if (file) await form.locator('#newSickPdfFile').setInputFiles(file);
+  // A prior rejected SICK submission can leave its file selected.
+  await form.locator('#newSickPdfFile').setInputFiles(file ?? []);
   return form.locator('button[type=submit]');
 }
 
@@ -102,8 +103,19 @@ export async function filterDates(s: Session, form: string, from: string, to = f
   }
   await panel.locator('[name=date_from]').fill(from);
   await panel.locator('[name=date_to]').fill(to);
-  const response = await actionResponse(s.page, '/leaves/search', 'GET', () => panel.locator('[type=submit]').click());
-  await mutation(response, 200);
+  const name = await panel.locator('[name=name]').inputValue();
+  const [response] = await Promise.all([
+    s.page.waitForResponse(r => {
+      const url = new URL(r.url());
+      const query = url.searchParams;
+      return url.origin === origin && url.pathname === '/leaves/search' && r.request().method() === 'GET' &&
+        query.get('date_from') === from && query.get('date_to') === to &&
+        (query.get('name') ?? '') === name &&
+        (form !== 'approvalSearchForm' || query.get('status') === 'QUEUE');
+    }, { timeout: 20_000 }),
+    panel.locator('[type=submit]').click(),
+  ]);
+  return mutation(response, 200);
 }
 
 export function requestRow(s: Session, id: number, container = 'allRequests') {
@@ -126,8 +138,10 @@ export async function decide(manager: Session, leave: Leave, status: 'APPROVED' 
   await navigate(page, 'approvals');
   const person = (await manager.api('/employees') as Employee[]).find(e => e.id === leave.employee_id);
   expect(person?.manager_account_id).toBe(manager.me.id);
-  await page.locator('#approvalSearchForm [name=name]').fill(employeeName(person!));
-  await filterDates(manager, 'approvalSearchForm', leave.start_date);
+  // The API matches first name, last name or email separately, not full name.
+  await page.locator('#approvalSearchForm [name=name]').fill(person!.email);
+  const queue = await filterDates(manager, 'approvalSearchForm', leave.start_date, leave.end_date);
+  expect(queue.items.some((item: Leave) => item.id === leave.id), 'Target request in filtered manager queue').toBe(true);
   const row = page.locator('#approvalRequests tbody tr')
     .filter({ has: page.getByRole('cell', { name: employeeName(person!), exact: true }) })
     .filter({ has: page.getByRole('cell', { name: dateText(leave.start_date) + ' – ' + dateText(leave.end_date), exact: true }) });
@@ -201,19 +215,44 @@ export function samplePdf(name: string, size?: number): FileInput {
 }
 
 export async function openPdf(s: Session, row: Locator, label: string, path: string) {
-  // The portal fetches the PDF and opens a Blob URL in a new tab.
-  const [popup, response] = await Promise.all([
-    s.page.waitForEvent('popup', { timeout: 20_000 }),
-    actionResponse(s.page, path, 'GET', () => pdfAction(row, label).click()),
-  ]);
+  // Capture the exact Blob handed to the native viewer. Chromium may expose
+  // an empty response.body() for a PDF even when the browser received its bytes.
+  // Delegate to the original API unchanged; do not mock requests or documents.
+  const capture = await s.page.evaluateHandle(() => {
+    const original = URL.createObjectURL;
+    const blobs = new Map<string, Blob>();
+    URL.createObjectURL = (object) => {
+      const url = original.call(URL, object);
+      if (object instanceof Blob) blobs.set(url, object);
+      return url;
+    };
+    return { blobs, restore: () => { URL.createObjectURL = original; } };
+  });
+  let popup: Page | undefined;
   try {
+    const [opened, response] = await Promise.all([
+      s.page.waitForEvent('popup', { timeout: 20_000 }),
+      actionResponse(s.page, path, 'GET', () => pdfAction(row, label).click()),
+    ]);
+    popup = opened;
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/pdf');
-    const bytes = await response.body();
-    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
     await popup.waitForURL(/^blob:/, { timeout: 20_000 });
+    const data = await capture.evaluate(async (state, url) => {
+      const blob = state.blobs.get(url);
+      if (!blob) throw new Error('Opened PDF Blob was not captured');
+      return { type: blob.type, bytes: Array.from(new Uint8Array(await blob.arrayBuffer())) };
+    }, popup.url());
+    expect(data.type).toBe('application/pdf');
+    const bytes = Buffer.from(data.bytes);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
     return bytes;
   } finally {
-    await popup.close();
+    try {
+      await popup?.close();
+    } finally {
+      try { await capture.evaluate(state => state.restore()); }
+      finally { await capture.dispose(); }
+    }
   }
 }
