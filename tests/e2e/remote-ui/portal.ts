@@ -145,9 +145,19 @@ export async function decide(manager: Session, leave: Leave, status: 'APPROVED' 
 }
 
 export async function calendar(s: Session, day: string) {
-  await navigate(s.page, 'calendarView');
   const tile = s.page.locator('#calendarGrid .calendar-day');
-  await expect(tile.first()).toBeVisible();
+  // Opening the calendar (even when already visible) refreshes it asynchronously.
+  // Wait for the previous grid to be replaced before interacting with its tiles.
+  const previousFirst = await tile.count() ? await tile.first().elementHandle() : null;
+  try {
+    await navigate(s.page, 'calendarView');
+    if (previousFirst) {
+      await s.page.waitForFunction(element => !element.isConnected, previousFirst);
+    }
+    await expect(tile.first()).toBeVisible();
+  } finally {
+    await previousFirst?.dispose();
+  }
   const monthNumber = (date: string) => year(date) * 12 + Number(date.slice(5, 7));
   const month = monthNumber(day);
   for (let i = 0; i < 38; i++) {
