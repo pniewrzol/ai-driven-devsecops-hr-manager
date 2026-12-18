@@ -1,5 +1,5 @@
 import { actionResponse, aliases, expect, navigate, origin, roles, test } from './fixtures';
-import { blocked, calendar, employeeName, holidays, statusLabel, today, workday, year } from './portal';
+import { blocked, calendar, dateText, employeeName, holidays, statusLabel, today, workday, year } from './portal';
 import type { Employee, Leave } from './portal';
 
 test('FE01 HTTPS login, role navigation and QA team assignments', { tag: '@smoke' }, async ({ signIn }) => {
@@ -137,12 +137,16 @@ test('FE13 calendar navigation, dates and holidays', { tag: '@smoke' }, async ({
   const tile = await calendar(s, holiday.date);
   await expect(tile).toHaveClass(/is-dayoff/);
   await tile.click();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(s.page.locator('#calendarDayDetails h3')).toHaveText(dateText(holiday.date));
   await expect(s.page.locator('#calendarDayDetails')).toContainText(holiday.name);
   const extra = days.find(h => h.type === 'ORGANIZATION') ?? (await holidays(s, currentYear)).find(h => h.type === 'ORGANIZATION');
   if (extra) {
     const extraTile = await calendar(s, extra.date);
     await expect(extraTile).toHaveClass(/is-dayoff/);
     await extraTile.click();
+    await expect(extraTile).toHaveAttribute('aria-pressed', 'true');
+    await expect(s.page.locator('#calendarDayDetails h3')).toHaveText(dateText(extra.date));
     await expect(s.page.locator('#calendarDayDetails')).toContainText(extra.name);
   } else {
     test.info().annotations.push({ type: 'BLOCKED', description: 'No existing extra day off in either coverage year' });
