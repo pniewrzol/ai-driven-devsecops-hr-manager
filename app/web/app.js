@@ -100,6 +100,7 @@ function translateError(message,status){
  if(Object.hasOwn(translations,message))return translations[message];
  if(status>=500)return 'Usługa jest chwilowo niedostępna. Spróbuj ponownie później.';
  if(businessMessages.has(message)||/^Przekroczony limit urlopu w roku [0-9]{4}\.$/.test(message))return message;
+ if(status===409&&/^Za mało dostępnego urlopu w roku [0-9]{4}: pozostało -?[0-9]+ dni, wymagane [0-9]+\.$/.test(message))return message;
  if(message.includes('end_date must be on or after start_date'))return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';
  if(status===403)return 'Nie masz uprawnień do tej operacji.';
  if(status===404)return 'Nie znaleziono danych lub nie masz do nich dostępu.';

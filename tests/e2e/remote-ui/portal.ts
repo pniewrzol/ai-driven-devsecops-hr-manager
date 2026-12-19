@@ -223,7 +223,7 @@ export async function openPdf(s: Session, row: Locator, label: string, path: str
     const blobs = new Map<string, Blob>();
     URL.createObjectURL = (object) => {
       const url = original.call(URL, object);
-      if (object instanceof Blob) blobs.set(url, object);
+      if (object instanceof Blob && object.type === 'application/pdf') blobs.set(url, object);
       return url;
     };
     return { blobs, restore: () => { URL.createObjectURL = original; } };
@@ -237,12 +237,17 @@ export async function openPdf(s: Session, row: Locator, label: string, path: str
     popup = opened;
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/pdf');
-    await popup.waitForURL(/^blob:/, { timeout: 20_000 });
+    // Match the exact Blob URL, as in the local portal PDF regression test.
+    // PDF viewers do not necessarily dispatch a normal document load event.
+    await expect.poll(() => capture.evaluate(state => state.blobs.size)).toBe(1);
+    const expectedUrl = await capture.evaluate(state => [...state.blobs.keys()][0]);
+    expect(expectedUrl).toMatch(/^blob:/);
+    await popup.waitForURL(url => url.href === expectedUrl, { timeout: 20_000, waitUntil: 'commit' });
     const data = await capture.evaluate(async (state, url) => {
       const blob = state.blobs.get(url);
       if (!blob) throw new Error('Opened PDF Blob was not captured');
       return { type: blob.type, bytes: Array.from(new Uint8Array(await blob.arrayBuffer())) };
-    }, popup.url());
+    }, expectedUrl);
     expect(data.type).toBe('application/pdf');
     const bytes = Buffer.from(data.bytes);
     expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');

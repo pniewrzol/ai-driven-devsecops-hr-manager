@@ -4,7 +4,9 @@ FROM cgr.dev/chainguard/wolfi-base@sha256:1f6b749929164c3d9e7cad0289254f39b2ba51
 # Use maintained Python runtime and OS packages.
 RUN apk upgrade --no-cache \
     && apk add --no-cache python-3.12 'sqlite-libs>=3.54.1' ca-certificates-bundle font-liberation \
-        'openssl-4.0-libcrypto>=4.0.4-r0' 'openssl-4.0-libssl>=4.0.4-r0'
+        'openssl-4.0-libcrypto>=4.0.4-r0' 'openssl-4.0-libssl>=4.0.4-r0' \
+        'glibc-2.44>=2.44-r34' 'glibc-2.44-locale-posix>=2.44-r34' \
+        'ld-linux-2.44>=2.44-r34' 'libcrypt1-2.44>=2.44-r34'
 
 FROM base AS builder
 

@@ -20,14 +20,14 @@ const smokeProjects = browsers.map(browserName => ({
   name: browserName + '-smoke',
   grep: /@smoke/,
   timeout: 120_000,
-  use: { browserName },
+  use: { browserName, ...(browserName === 'chromium' ? { channel: 'chromium' } : {}) },
 }));
 const writeProjects = browsers.map(browserName => ({
   name: browserName + '-functional',
   dependencies: smokeProjects.map(project => project.name),
   grep: /@functional/,
   timeout: 120_000,
-  use: { browserName },
+  use: { browserName, ...(browserName === 'chromium' ? { channel: 'chromium' } : {}) },
 }));
 
 export default defineConfig({
@@ -53,7 +53,7 @@ export default defineConfig({
       name: browserName + '-extended',
       dependencies: smokeProjects.map(project => project.name),
       grep: /@extended/,
-      use: { browserName },
+      use: { browserName, ...(browserName === 'chromium' ? { channel: 'chromium' } : {}) },
     })) : []),
   ],
 });
