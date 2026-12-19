@@ -46,6 +46,17 @@ test('E05: konflikt terminu jest odrzucony', async () => withPage('employee', as
   assert.equal((await response).status(), 409);
   await page.locator('#feedback').filter({hasText:'nakładają się'}).waitFor();
 }));
+test('E05a: brak salda wyświetla bezpieczny, szczegółowy komunikat API', async () => withPage('employee', async page => {
+  await navigate(page, 'new');
+  await dates(page, '2031-02-01', '2031-04-30');
+  const pending = page.waitForResponse(r => r.url() === getBase()+'/leaves' && r.request().method() === 'POST');
+  await page.locator('#leaveForm button[type=submit]').click();
+  const response = await pending;
+  assert.equal(response.status(), 409);
+  const { detail } = await response.json();
+  assert.match(detail, /^Za mało dostępnego urlopu w roku 2031: pozostało [0-9]+ dni, wymagane [0-9]+\.$/);
+  await page.locator('#feedback').filter({hasText:detail}).waitFor();
+}));
 test('E06: manager zatwierdza wniosek pracownika', async () => withPage('manager', async page => {
   const leave = await seedLeave(page, '2030-03-04', '2030-03-05');
   await navigate(page, 'approvals');
