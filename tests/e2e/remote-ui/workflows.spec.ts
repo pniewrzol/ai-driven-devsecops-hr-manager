@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { actionResponse, expect, ledger, mutation, navigate, test } from './fixtures';
+import { actionResponse, expect, ledger, mutation, navigate, origin, test } from './fixtures';
 import type { Session } from './fixtures';
 import {
   attachments, balance, calendar, create, dateText, decide, freeDay, labels, leaves, openPdf, pdfAction,
@@ -25,9 +25,14 @@ async function teamStatus(manager: Session, leave: Leave, status: string) {
   await navigate(page, 'teamView');
   const day = page.locator('#teamDay');
   const alreadySelected = await day.inputValue() === leave.start_date;
-  const response = await actionResponse(page, '/team/availability', 'GET', () => alreadySelected
-    ? page.locator('#teamRefresh').click()
-    : day.fill(leave.start_date));
+  const [response] = await Promise.all([
+    page.waitForResponse(r => {
+      const url = new URL(r.url());
+      return url.origin === origin && url.pathname === '/team/availability' &&
+        r.request().method() === 'GET' && url.searchParams.get('day') === leave.start_date;
+    }, { timeout: 20_000 }),
+    alreadySelected ? page.locator('#teamRefresh').click() : day.fill(leave.start_date),
+  ]);
   expect(response.status()).toBe(200);
   expect(new URL(response.url()).searchParams.get('day')).toBe(leave.start_date);
   await expect(page.locator('#teamAvailability tbody tr')
