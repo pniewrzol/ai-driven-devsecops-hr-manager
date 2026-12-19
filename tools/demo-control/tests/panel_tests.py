@@ -4,10 +4,13 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 import json
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app
 import broker
+import approval
+import approve
 from fastapi.testclient import TestClient
 
 class WebTests(unittest.TestCase):
@@ -93,6 +96,49 @@ class WebTests(unittest.TestCase):
         self.client.post("/action",headers=self.origin,data={"op":"signout","csrf":csrf},follow_redirects=False)
         self.assertFalse(app.SESSIONS)
 
+    def test_preview_required_and_bound(self):
+        csrf = self.login()
+        base = {"page":"data", "csrf":csrf, "date":"2026-12-21", "scenario":"mixed"}
+        with patch.object(app, "broker", return_value={"ok":True,"data":[{"user":"anna","state":"ready","date":"2026-12-21","kind":"REMOTE_WORK"}]}) as call:
+            def post(op, **extra):
+                return self.client.post("/action", headers=self.origin, data={**base,"op":op,**extra})
+            self.assertEqual(post("scenario-apply",confirm="DEMO").status_code,400)
+            self.assertIn("Gotowy do utworzenia",post("scenario-preview").text)
+            self.assertEqual(post("scenario-apply",confirm="DEMO").status_code,200)
+            self.assertEqual(post("scenario-apply",confirm="DEMO").status_code,400)
+            self.assertEqual(call.call_count,2)
+
+    def test_qa_url_and_untrusted_url(self):
+        csrf = self.login()
+        with patch.object(app,"broker",return_value={"ok":True,"data":[]}) as call:
+            for run in ("https://evil.example/actions/runs/50474226418","https://github.com/other/repo/actions/runs/50474226418"):
+                self.assertEqual(self.client.post("/action",headers=self.origin,data={"op":"qa-preview","csrf":csrf,"run":run}).status_code,400)
+            self.assertEqual(self.client.post("/action",headers=self.origin,data={"op":"qa-preview","csrf":csrf,"run":"https://github.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/50474226418"}).status_code,200)
+            call.assert_called_once_with({"op":"qa-preview","run":"50474226418"})
+
+    def test_filtered_accounts_and_history(self):
+        self.login()
+        accounts = [{"user":"admin","group":"Prezentacja","enabled":True,"totp":True},
+                    {"user":"qa.admin","group":"QA","enabled":False,"totp":True}]
+        with patch.object(app,"broker",return_value={"ok":True,"data":accounts}):
+            content = self.client.get("/?page=accounts&group=QA").text
+            self.assertIn("qa.admin",content)
+            self.assertNotIn('value="admin"',content)
+        history = [{"time":"2026-12-19T15:00:00+00:00","operation":"presentation","target":"","result":"SUCCESS","operation_id":"abc"}]
+        with patch.object(app,"broker",return_value={"ok":True,"data":history}):
+            content = self.client.get("/?page=history").text
+            self.assertIn("16:00:00",content)
+            self.assertIn("abc",content)
+
+    def test_preview_parameters_cannot_change(self):
+        csrf = self.login()
+        base = {"page":"data","csrf":csrf,"date":"2026-12-21","scenario":"mixed"}
+        with patch.object(app,"broker",return_value={"ok":True,"data":[]}) as call:
+            self.client.post("/action",headers=self.origin,data={**base,"op":"scenario-preview"})
+            res = self.client.post("/action",headers=self.origin,data={**base,"op":"scenario-apply","date":"2026-12-22","confirm":"DEMO"})
+            self.assertEqual(res.status_code,400)
+            self.assertEqual(call.call_count,1)
+
     def test_rate_limit(self):
         with patch.object(app,"password_ok",return_value=False):
             for _ in range(5):
@@ -132,13 +178,14 @@ class BrokerTests(unittest.TestCase):
             self.assertEqual(call.call_args.args[0]["today"], broker.datetime.now(broker.ZoneInfo("Europe/Warsaw")).date().isoformat())
 
     def test_image_pin(self):
+        approved = approval.read_json(Path(broker.HERE) / "approved-initial.json")
         row={"Config":{"Labels":{"com.docker.compose.project":broker.PROJECT,"com.docker.compose.service":"app"},
-                       "Image":broker.APPROVED_IMAGES["app"]}}
+                       "Image":approved["images"]["app"]}}
         with patch.object(broker,"docker",return_value=json.dumps([row])):
-            self.assertEqual(broker.container("app"),row)
+            self.assertEqual(broker.container("app", approved),row)
         row["Config"]["Image"]="ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager:latest"
         with patch.object(broker,"docker",return_value=json.dumps([row])):
-            with self.assertRaises(RuntimeError):broker.container("app")
+            with self.assertRaises(RuntimeError):broker.container("app", approved)
 
     def test_qa_cleanup_requires_disabled(self):
         rows={u:{"enabled":True,"id":"x"} for u in broker.KNOWN}
@@ -153,6 +200,55 @@ class BrokerTests(unittest.TestCase):
         self.assertTrue(result["password"])
         self.assertIn("warning",result)
         self.assertTrue(call.call_args_list[0].args[2]["temporary"])
+
+    def test_approval_shape(self):
+        approved = approval.read_json(Path(broker.HERE) / "approved-initial.json")
+        self.assertEqual(approval.validate_approval(approved), approved)
+        for ref in ("latest", "ghcr.io/other/image@sha256:" + "a"*64):
+            invalid = {**approved, "images":{**approved["images"],"app":ref}}
+            with self.assertRaises(ValueError):
+                approval.validate_approval(invalid)
+
+    def test_candidate_mixed_release(self):
+        old = approval.read_json(Path(broker.HERE) / "approved-initial.json")
+        sha = "a"*40
+        manifest = {"schema":1,"ready":True,"revision":sha,"images":{}}
+        for key in ("app","postgres","keycloak","caddy"):
+            name = approval.REPO + ("" if key == "app" else "-"+key)
+            manifest["images"][key] = {"tag":name+":"+sha,"image_id":"sha256:"+"b"*64,"digest_ref":name+"@sha256:"+"c"*64}
+        new = approve.candidate(old,manifest,sha,["app","keycloak"])
+        self.assertEqual(new["images"]["db"],old["images"]["db"])
+        self.assertEqual(new["images"]["app"],manifest["images"]["app"]["digest_ref"])
+        with self.assertRaises(ValueError):
+            approve.candidate(old,manifest,sha,["app","db"])
+
+    def test_approval_rejects_symlink_and_open_permissions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"approved.json"
+            p.write_text("{}")
+            p.chmod(0o644)
+            with self.assertRaises(ValueError):
+                approval.load_approval(p)
+            link = Path(tmp)/"link"
+            link.symlink_to(p)
+            with self.assertRaises(OSError):
+                approval.load_approval(link)
+
+    def test_service_account_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p/"broker.json").write_text(json.dumps({"auth_mode":"service-account"}))
+            (p/"kc-password").write_text("dummy-secret")
+            with patch.object(broker,"ETC",p), patch.object(broker,"container"), patch.object(broker,"request",return_value={"access_token":"fake"}) as call:
+                self.assertEqual(broker.token(),"fake")
+                self.assertEqual(call.call_args.args[0],"/identity/realms/hr/protocol/openid-connect/token")
+                self.assertEqual(call.call_args.args[2]["grant_type"],"client_credentials")
+
+    def test_outcome_has_no_password(self):
+        self.assertEqual(broker.outcome({"password":"secret"}),"SUCCESS")
+        self.assertEqual(broker.outcome([{"state":"approved"},{"state":"conflict"}]),"PARTIAL")
+        self.assertEqual(broker.outcome([{"state":"failed"}]),"FAILED")
+        self.assertEqual(broker.outcome([{"state":"approval_pending"}]),"PARTIAL")
 
     def test_no_docker_cli_from_user_text(self):
         with self.assertRaises(ValueError):

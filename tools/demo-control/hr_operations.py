@@ -77,8 +77,15 @@ def plan(db, accounts, data):
             LeaveRequest.start_date <= day, LeaveRequest.end_date >= day,
             LeaveRequest.status.in_(("PENDING", "APPROVED", "CANCEL_REQUESTED"))).limit(1))
         state = "existing" if prior else "conflict" if overlap else "ready"
+        if prior:
+            same = prior.leave_type == kind and prior.start_date == day and prior.end_date == day
+            if same and status == "APPROVED" and prior.status == "PENDING":
+                state = "approval_pending"
+            elif not same or prior.status != status:
+                state = "conflict"
         result.append({"user": user, "date": day.isoformat(), "kind": kind, "status": status,
-                       "state": state, "marker": marker, "id": prior.id if prior else None})
+                       "state": state, "marker": marker, "id": prior.id if prior else None,
+                       "actual_status": prior.status if prior else None})
     return result
 
 
@@ -87,25 +94,28 @@ def generate(db, accounts, data):
     if data["op"] == "scenario-preview":
         return items
     for item in items:
-        if item["state"] != "ready":
+        if item["state"] not in ("ready", "approval_pending"):
             continue
         actor = accounts[item["user"]]
         day = date.fromisoformat(item["date"])
         try:
-            leave = create_leave(LeaveIn(employee_id=actor.employee_id, leave_type=item["kind"],
-                                 start_date=day, end_date=day, reason=item["marker"]), db, actor)
-            item["id"] = leave.id
-            item["state"] = "created"
+            if item["state"] == "ready":
+                leave = create_leave(LeaveIn(employee_id=actor.employee_id, leave_type=item["kind"],
+                                     start_date=day, end_date=day, reason=item["marker"]), db, actor)
+                item["id"] = leave.id
+                item["state"] = "created"
+                item["actual_status"] = "PENDING"
             if item["status"] == "APPROVED":
-                update_status(leave.id, StatusPatch(status="APPROVED", reason="Scenariusz DCC"),
+                update_status(item["id"], StatusPatch(status="APPROVED", reason="Scenariusz DCC"),
                               db, accounts["manager.it"])
                 item["state"] = "approved"
+                item["actual_status"] = "APPROVED"
         except HTTPException as error:
             db.rollback()
-            item["state"] = "conflict" if error.status_code == 409 else "failed"
+            item["state"] = "approval_pending" if item["id"] and item["status"] == "APPROVED" else ("conflict" if error.status_code == 409 else "failed")
         except Exception:
             db.rollback()
-            item["state"] = "failed"
+            item["state"] = "approval_pending" if item["id"] and item["status"] == "APPROVED" else "failed"
     return items
 
 

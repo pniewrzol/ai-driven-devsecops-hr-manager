@@ -22,7 +22,7 @@ ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 IPAddressDeny=any
 IPAddressAllow=localhost
-InaccessiblePaths=-/run/docker.sock -/run/containerd/containerd.sock -/etc/hr-demo-control/kc-password -/etc/hr-demo-control/broker.json
+InaccessiblePaths=-/run/docker.sock -/run/containerd/containerd.sock -/etc/hr-demo-control/kc-password -/etc/hr-demo-control/broker.json -/etc/hr-demo-control/approved.json
 CapabilityBoundingSet=
 RestrictSUIDSGID=yes
 

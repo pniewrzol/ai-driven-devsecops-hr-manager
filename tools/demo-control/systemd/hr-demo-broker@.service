@@ -5,7 +5,7 @@ Description=HR Manager restricted administration operation
 Type=exec
 User=root
 Group=root
-ExecStart=/usr/bin/python3 -I /opt/hr-demo-control/broker.py
+ExecStart=/usr/bin/python3 -I -c "import sys, runpy; sys.path.insert(0, '/opt/hr-demo-control'); runpy.run_module('broker', run_name='__main__')"
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
