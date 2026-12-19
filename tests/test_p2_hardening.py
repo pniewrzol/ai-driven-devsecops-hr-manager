@@ -56,3 +56,26 @@ def test_frontend_audit_checks_both_dependency_sets():
     script = (ROOT / "scripts/ci-audit-frontend.sh").read_text()
     assert script.count("audit --package-lock-only --audit-level=high --json") == 2
     assert "cmp" in script and "--ignore-scripts" in script
+
+
+def test_keycloak_secret_reader_uses_actual_open(tmp_path):
+    import subprocess
+
+    entrypoint = (ROOT / "deploy/keycloak-entrypoint.sh").read_text()
+    reader = "read_secret() {" + entrypoint.split("read_secret() {", 1)[1].split("\n}", 1)[0] + "\n}"
+    # The reader must not rely on mode-bit permission predicates.
+    assert '[ ! -r' not in reader and 'test -r' not in reader.replace('BusyBox test -r', '')
+    # An actual open must succeed, and missing files must fail closed.
+    command = reader + '\nread_secret "$1"'
+    path = tmp_path / "fake-secret"
+    path.write_text("fictional\r\n")
+    result = subprocess.run(["sh", "-ec", command, "sh", str(path)], capture_output=True, text=True)
+    assert result.returncode == 0
+    assert result.stdout == "fictional"
+    assert result.stderr == ""
+    path.unlink()
+    result = subprocess.run(["sh", "-ec", command, "sh", str(path)], capture_output=True, text=True)
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert "Required secret file is not readable" in result.stderr
+    assert "test -r /run/secrets" not in entrypoint

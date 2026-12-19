@@ -203,8 +203,10 @@ check_services() {
     grep -Eq "^Uid:[[:space:]]+1000[[:space:]]+1000" /proc/1/status
     grep -Eq "^CapEff:[[:space:]]+0+$" /proc/1/status
     for secret in keycloak_db_password keycloak_bootstrap_admin_password keycloak_api_client_secret keycloak_iam_client_secret; do
-      test -r "/run/secrets/$secret"
-      test ! -w "/run/secrets/$secret"
+      # Read through the kernel (ACL-aware) without printing the secret.
+      cat "/run/secrets/$secret" >/dev/null
+      # Check the actual bind mount rather than BusyBox mode-bit tests.
+      grep -Eq " /run/secrets/$secret ([^ ]*,)?ro(,| )" /proc/self/mountinfo
     done
   '
   timeout 30 "${docker_env[@]}" docker exec "$(compose ps -q app)" python -m app.readiness

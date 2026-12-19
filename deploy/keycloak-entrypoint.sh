@@ -8,11 +8,12 @@ fi
 umask 077
 
 read_secret() {
-    if [ ! -r "$1" ]; then
+    # BusyBox test -r can ignore named POSIX ACLs. Let the kernel check
+    # access by opening the file; callers capture or discard the value.
+    if ! tr -d '\r\n' < "$1"; then
         printf 'Required secret file is not readable: %s\n' "$1" >&2
-        exit 1
+        return 1
     fi
-    tr -d '\r\n' < "$1"
 }
 
 KC_DB_PASSWORD="$(read_secret /run/secrets/keycloak_db_password)"
@@ -29,7 +30,7 @@ if [ -z "$KC_BOOTSTRAP_ADMIN_PASSWORD" ]; then
 fi
 export KC_BOOTSTRAP_ADMIN_PASSWORD
 # Required by the post-start IAM client configuration; fail before startup if unreadable.
-test -r /run/secrets/keycloak_iam_client_secret
+read_secret /run/secrets/keycloak_iam_client_secret >/dev/null
 
 case "${HR_DOMAIN:-}" in
     ''|*[!A-Za-z0-9.-]*)
