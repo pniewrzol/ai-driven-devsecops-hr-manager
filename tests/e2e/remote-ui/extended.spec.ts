@@ -6,23 +6,32 @@ test('FE19 vacation counts working days across a year boundary and rejects insuf
   const firefox = info.project.name.startsWith('firefox');
   const s = await signIn(firefox ? 'qa.emp.2' : 'qa.emp.3');
   const m = await signIn(firefox ? 'qa.manager.a' : 'qa.manager.b');
-  const fromYear = year(today()) + (today().slice(5) >= '12-20' ? 1 : 0);
-  const toYear = fromYear + 1;
-  const from = fromYear + '-12-22';
-  const to = toYear + '-01-08';
-  const [beforeFrom, beforeTo, offFrom, offTo, existing] = await Promise.all([
-    balance(s, fromYear), balance(s, toYear), holidays(s, fromYear), holidays(s, toYear), leaves(s),
-  ]);
-  if (existing.some(l => l.status !== 'REJECTED' && l.start_date <= to && l.end_date >= from)) blocked('Cross-year fixture overlaps an active request');
-  const closed = new Set([...offFrom, ...offTo].map(day => day.date));
-  const counts = { [fromYear]: 0, [toYear]: 0 };
-  for (const date = new Date(from); iso(date) <= to; date.setUTCDate(date.getUTCDate() + 1)) {
-    const day = iso(date);
-    if (workday(day) && !closed.has(day)) counts[year(day)]++;
+  const firstYear = year(today()) + (today().slice(5) >= '12-20' ? 1 : 0);
+  const existing = await leaves(s);
+  const active = (status: string) => ['PENDING', 'APPROVED', 'CANCEL_REQUESTED'].includes(status);
+  // Prior completed QA runs may already occupy the first year boundary.
+  // Search a bounded set of future boundaries while keeping the same assertions.
+  async function candidate(fromYear: number) {
+    const toYear = fromYear + 1;
+    const from = fromYear + '-12-22';
+    const to = toYear + '-01-08';
+    if (existing.some(l => active(l.status) && l.start_date <= to && l.end_date >= from)) return;
+    const [beforeFrom, beforeTo, offFrom, offTo] = await Promise.all([
+      balance(s, fromYear), balance(s, toYear), holidays(s, fromYear), holidays(s, toYear),
+    ]);
+    const closed = new Set([...offFrom, ...offTo].map(day => day.date));
+    const counts = { [fromYear]: 0, [toYear]: 0 };
+    for (const date = new Date(from); iso(date) <= to; date.setUTCDate(date.getUTCDate() + 1)) {
+      const day = iso(date);
+      if (workday(day) && !closed.has(day)) counts[year(day)]++;
+    }
+    if ([beforeFrom, beforeTo].some(b => counts[b.year] < 1 || b.available_days < counts[b.year])) return;
+    return { toYear, from, to, beforeFrom, beforeTo, closed, counts };
   }
-  if ([beforeFrom, beforeTo].some(b => counts[b.year] < 1 || b.available_days < counts[b.year])) {
-    blocked('Insufficient QA leave capacity for the cross-year fixture');
-  }
+  let fixture: Awaited<ReturnType<typeof candidate>> = undefined;
+  for (let offset = 0; offset < 2 && !fixture; offset++) fixture = await candidate(firstYear + offset);
+  if (!fixture) blocked('No conflict-free cross-year fixture with sufficient QA capacity in either candidate year');
+  const { toYear, from, to, beforeFrom, beforeTo, closed, counts } = fixture;
   const leave = await create(s, 'VACATION', from, marker, info, to);
   await showRequest(s, leave, 'PENDING');
   for (const [day, before] of [[from, beforeFrom], [to, beforeTo]] as const) {
@@ -43,7 +52,7 @@ test('FE19 vacation counts working days across a year boundary and rejects insuf
   let end = '';
   for (const date = new Date(toYear + '-01-09'); year(iso(date)) === toYear; date.setUTCDate(date.getUTCDate() + 1)) {
     const day = iso(date);
-    if (occupied.some(l => l.status !== 'REJECTED' && l.start_date <= day && l.end_date >= day)) {
+    if (occupied.some(l => active(l.status) && l.start_date <= day && l.end_date >= day)) {
       start = '';
       working = 0;
       continue;
@@ -61,7 +70,9 @@ test('FE19 vacation counts working days across a year boundary and rejects insuf
   const result = await actionResponse(s.page, '/leaves', 'POST', () => submit.click());
   if (result.status() === 201) ledger(info, marker, { action: 'unexpected-create', id: (await result.json()).id });
   expect(result.status()).toBe(409);
-  await expect(s.page.locator('#feedback')).toContainText('Za mało dostępnego urlopu');
+  const detail = 'Za mało dostępnego urlopu w roku ' + toYear + ': pozostało ' + remaining + ' dni, wymagane ' + working + '.';
+  expect(await result.json()).toMatchObject({ detail });
+  await expect(s.page.locator('#feedback')).toContainText(detail);
   expect((await leaves(s)).some(l => l.reason === marker + '-over-limit')).toBe(false);
 });
 
