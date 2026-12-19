@@ -54,7 +54,7 @@ jobs:
           echo "$RULES_REVISION" > reports/semgrep-rules-revision.txt
           "$RUNNER_TEMP/scanners/bin/semgrep" scan --config "$rules" \
             --metrics=off --error --strict --time --json --output reports/semgrep-pinned.json \
-            app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py
+            app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py tools/demo-control/app.py tools/demo-control/broker.py tools/demo-control/configure.py tools/demo-control/hr_operations.py
           jq -e '(.time.rules | length) >= 6 and (.paths.scanned | length) > 0' reports/semgrep-pinned.json
       - name: Semgrep (findings and scan errors block the build)
         if: ${{ !cancelled() }}
@@ -62,7 +62,7 @@ jobs:
           "$RUNNER_TEMP/scanners/bin/semgrep" scan \
             --config p/security-audit --config p/owasp-top-ten \
             --metrics=off --error --strict --time --json \
-            --output reports/semgrep.json app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py
+            --output reports/semgrep.json app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py tools/demo-control/app.py tools/demo-control/broker.py tools/demo-control/configure.py tools/demo-control/hr_operations.py
           jq -e '(.time.rules | length) > 0 and (.paths.scanned | length) > 0' reports/semgrep.json
           jq -r '.time.rules[]' reports/semgrep.json | LC_ALL=C sort -u > reports/semgrep-rule-ids.txt
           sha256sum reports/semgrep-rule-ids.txt > reports/semgrep-rule-ids.sha256
@@ -72,6 +72,12 @@ jobs:
           "$RUNNER_TEMP/scanners/bin/pip-audit" \
             -r reports/requirements-resolved.txt --no-deps --disable-pip \
             --format json --output reports/pip-audit.json
+      - name: Audit isolated Demo Control Center template dependency
+        if: ${{ !cancelled() }}
+        run: |
+          "$RUNNER_TEMP/scanners/bin/pip-audit" \
+            -r tools/demo-control/requirements-ci.txt --no-deps --disable-pip \
+            --format json --output reports/demo-control-pip-audit.json
       - name: Keep security reports even on failure
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

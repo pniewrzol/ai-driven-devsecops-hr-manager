@@ -1,0 +1,14 @@
+[Unit]
+Description=HR Manager restricted local administration socket
+
+[Socket]
+ListenStream=/run/hr-demo-control.sock
+Accept=yes
+SocketUser=root
+SocketGroup=hr-demo
+SocketMode=0660
+RemoveOnStop=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

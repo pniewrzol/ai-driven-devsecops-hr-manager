@@ -1,0 +1,2 @@
+# The existing CI job installs pinned FastAPI, httpx and MarkupSafe from requirements-dev.txt.
+Jinja2==3.1.6
