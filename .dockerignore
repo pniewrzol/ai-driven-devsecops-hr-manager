@@ -8,8 +8,11 @@
 !migrations/**
 !create_account.py
 !scripts/
+scripts/**
 !scripts/demo_people.py
 !scripts/seed_hr_postgres_demo.py
+!scripts/demo_sick_pdf.py
+!scripts/upgrade_demo_sick_attachments.py
 !app/
 !app/**
 

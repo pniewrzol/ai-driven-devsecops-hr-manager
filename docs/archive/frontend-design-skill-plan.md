@@ -59,10 +59,10 @@ Start with **Złóż wniosek**. The date fields, validation, conditional attachm
 
 | Existing project detail | What the skill should do |
 |---|---|
-| [index.html](app/web/index.html) loads [style.css](app/web/style.css) before [redesign.css](app/web/redesign.css). | Inspect both before proposing overrides. Reuse `--ui-bg`, `--ui-surface`, `--ui-ink`, `--ui-muted`, `--ui-focus`, and the existing theme switch. |
+| [index.html](../../app/web/index.html) loads [style.css](../../app/web/style.css) before [redesign.css](../../app/web/redesign.css). | Inspect both before proposing overrides. Reuse `--ui-bg`, `--ui-surface`, `--ui-ink`, `--ui-muted`, `--ui-focus`, and the existing theme switch. |
 | The lighter text token `--ui-subtle` is `#8b96a1` in light mode. | On white it yields **3.01:1**. For normal-size informative text on white, evaluate `--ui-muted` (`#626e7a`, **5.21:1**) instead. Confirm the rendered background and recheck dark mode before changing a shared token. |
 | Controls use 6px corners, panels 8px, and status badges 4px in the main stylesheet overrides. | Preserve these roles when extending a form. Group the two dates side by side when space permits and stack them in reading order when it runs out. Keep the date error next to the fields. |
-| Navigation uses an SVG sprite. [app.js](app/web/app.js) also builds row action icons. Both use a 24-unit viewBox and 1.8-unit strokes. | Reuse the appropriate local pattern. Give each icon-only action a Polish accessible name. Size the button independently of the glyph. |
+| Navigation uses an SVG sprite. [app.js](../../app/web/app.js) also builds row action icons. Both use a 24-unit viewBox and 1.8-unit strokes. | Reuse the appropriate local pattern. Give each icon-only action a Polish accessible name. Size the button independently of the glyph. |
 | The mobile sidebar has a 180ms transition with a reduced-motion override. | Preserve the timing for related navigation. Show validation immediately. Verify that opening and closing navigation works when transitions are disabled. |
 
 **Example recovery state.** If the end date precedes the start date, keep both values visible, mark the affected field invalid, and associate it with the existing message “Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.” Check that the message clears when the range becomes valid and that the form can be completed using the keyboard.

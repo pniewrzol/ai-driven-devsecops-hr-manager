@@ -85,6 +85,7 @@ services:
     image: ${HR_IMAGE_REPOSITORY:-ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager}:${HR_IMAGE_TAG:?Set HR_IMAGE_TAG}
     pull_policy: always
     environment:
+      HR_ENABLE_OPENAPI: "false"
       HR_DATABASE_HOST: db
       HR_DATABASE_NAME: hr
       HR_DATABASE_USER: hr_app

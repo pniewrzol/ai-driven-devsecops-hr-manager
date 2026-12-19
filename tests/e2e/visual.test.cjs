@@ -11,7 +11,15 @@ for(const [role,theme] of [['manager','light'],['admin','dark']]){
       await page.reload();
       await page.locator('#balanceDetails').filter({hasText:'Limit 2026'}).waitFor();
       await page.locator('#recentEmpty').waitFor();
-      await page.addStyleTag({content:'html, body, button, select, input, summary {font-family:"DejaVu Sans" !important}'});
+      // Keep the production CSP active while normalizing the screenshot font.
+      const fontUrl = new URL('/portal/static/qa-reference-font.css', page.url()).href;
+      await page.route(fontUrl, route => route.fulfill({
+        status:200,
+        contentType:'text/css',
+        body:'html, body, button, select, input, summary {font-family:"DejaVu Sans" !important}'
+      }));
+      await page.addStyleTag({url:fontUrl});
+      assert.ok(await page.locator('body').evaluate(el=>getComputedStyle(el).fontFamily.includes('DejaVu Sans')));
       await page.evaluate(()=>document.fonts.ready);
       assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
       assert.equal(await page.locator('#dashboardScope').innerText(),role==='manager'?'Marta Testowa':'Anna Testowa');

@@ -5,11 +5,16 @@
 # Internal Docker DNS and loopback-only host provisioning. Never publish this
 # listener on the VM's project interface.
 https://hr-manager.pn-it-services.eu {
+    header Strict-Transport-Security "max-age=31536000"
+    header ?X-Content-Type-Options nosniff
+    header ?Referrer-Policy same-origin
+
     tls internal
     handle /identity/* {
         reverse_proxy keycloak:8080
     }
     handle {
+        header ?X-Frame-Options DENY
         reverse_proxy app:8080
     }
 }
@@ -17,6 +22,10 @@ https://hr-manager.pn-it-services.eu {
 # Public-facing origin, mapped to 10.77.30.10:443. Do not authorize admin
 # requests by remote_ip: all incoming requests may be from the CHR proxy.
 https://hr-manager.pn-it-services.eu:8443 {
+    header Strict-Transport-Security "max-age=31536000"
+    header ?X-Content-Type-Options nosniff
+    header ?Referrer-Policy same-origin
+
     tls internal
     @public_identity path /identity/realms/hr/protocol/openid-connect/* /identity/realms/hr/login-actions/* /identity/realms/hr/.well-known/* /identity/resources/*
     handle @public_identity {
@@ -30,7 +39,12 @@ https://hr-manager.pn-it-services.eu:8443 {
     handle /identity* {
         respond "Identity endpoint not available publicly" 403
     }
+    @api_docs path /docs /docs/* /redoc /redoc/* /openapi.json /openapi.json/*
+    handle @api_docs {
+        respond 404
+    }
     handle {
+        header ?X-Frame-Options DENY
         reverse_proxy app:8080
     }
 }

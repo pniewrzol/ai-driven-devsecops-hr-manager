@@ -1,6 +1,7 @@
 """HR Leave Manager: local DevSecOps demonstration with Keycloak."""
 from contextlib import asynccontextmanager
 from pathlib import Path
+import os
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,11 +15,28 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def documentation_options():
+    # Explicit dev-only opt-in. Compose demo environments force this off.
+    enabled = os.getenv("HR_ENABLE_OPENAPI", "").strip().lower() == "true"
+    return {"docs_url": "/docs" if enabled else None,
+            "redoc_url": "/redoc" if enabled else None,
+            "openapi_url": "/openapi.json" if enabled else None}
+
+
+# SPA loads same-origin modules, styles, assets and OIDC requests. It opens
+# PDF blobs in a new tab; it does not embed third-party scripts or iframes.
+PORTAL_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; "
+              "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+              "frame-src 'none'; object-src 'none'; base-uri 'none'; "
+              "form-action 'self'; frame-ancestors 'none'")
+
+
 app = FastAPI(
     title="HR Leave Manager — DevSecOps",
     description="Lokalny portal HR: Keycloak, uprawnienia, wnioski, kalendarz i PDF.",
     version="0.4.0",
     lifespan=lifespan,
+    **documentation_options(),
 )
 app.include_router(auth.router)
 app.include_router(management.router)
@@ -36,6 +54,12 @@ app.include_router(notifications.router)
 @app.middleware("http")
 async def prevent_sensitive_caching(request, call_next):
     response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    if request.url.path not in ("/docs", "/docs/oauth2-redirect", "/redoc") or not app.docs_url:
+        # Developer-only Swagger/ReDoc may load their own CDN assets.
+        response.headers["Content-Security-Policy"] = PORTAL_CSP
     if request.url.path.startswith(("/auth/", "/employees", "/leaves", "/attachments", "/management", "/calendar", "/team", "/hr", "/iam", "/notifications")):
         response.headers["Cache-Control"] = "private, no-store"
     return response

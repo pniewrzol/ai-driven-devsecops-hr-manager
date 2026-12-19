@@ -1,4 +1,8 @@
 {$HR_DOMAIN} {
+    header Strict-Transport-Security "max-age=31536000"
+    header ?X-Content-Type-Options nosniff
+    header ?Referrer-Policy same-origin
+
     @keycloak_admin path /identity/admin* /identity/realms/master*
     @operator_network remote_ip private_ranges
 
@@ -14,6 +18,7 @@
     }
 
     handle {
+        header ?X-Frame-Options DENY
         reverse_proxy app:8080
     }
 }

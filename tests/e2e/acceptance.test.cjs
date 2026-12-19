@@ -96,7 +96,16 @@ test('Telefon poziomo, duże litery i długie wartości w raporcie HR',async()=>
     });
     await navigate(page,'hrView');
     await page.locator('#hrRows tbody tr').nth(49).waitFor();
-    await page.addStyleTag({content:'html {font-size:200%} #hrView th, #hrView td, #hrView button {font-size: 2rem}'});
+    // Load the test-only stylesheet from the portal origin, preserving the real CSP.
+    const largeTextUrl = new URL('/portal/static/qa-large-text.css', page.url()).href;
+    await page.route(largeTextUrl, route => route.fulfill({
+      status:200,
+      contentType:'text/css',
+      body:'html {font-size:200%} #hrView th, #hrView td, #hrView button {font-size: 2rem}'
+    }));
+    await page.addStyleTag({url:largeTextUrl});
+    assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).fontSize),'32px');
+    assert.equal(await page.locator('#hrRows tbody td').first().evaluate(el=>getComputedStyle(el).fontSize),'64px');
     for(const width of [844,390,320]){
       await page.setViewportSize({width,height:390});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'width '+width);

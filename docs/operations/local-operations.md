@@ -23,11 +23,13 @@ docker compose exec app python -m alembic current
 docker compose logs --tail=80 app
 ```
 
-Oczekiwana rewizja migracji dla obecnego kalendarza to `20261127_04`. Jeśli baza ma inną wersję, najpierw ustalamy przyczynę, zamiast uruchamiać migrację na ślepo. Endpoint `/health` sprawdza działanie aplikacji, ale nie dowodzi poprawnego logowania ani dostępności obu baz.
+Oczekiwana rewizja migracji dla obecnego kalendarza to `20261213_08`. Jeśli baza ma inną wersję, najpierw ustalamy przyczynę, zamiast uruchamiać migrację na ślepo. Endpoint `/health` sprawdza działanie aplikacji, ale nie dowodzi poprawnego logowania ani dostępności obu baz.
 
 ## 3. Pierwsze uruchomienie
 
-Zaczynamy od [instrukcji głównej](../../README.md). Jeżeli to nowa instalacja, skrypt `scripts/local-compose-up.sh` przygotowuje sekrety i lokalne HTTPS.
+Zaczynamy od [instrukcji głównej](../../README.md). Jeżeli to nowa instalacja, skrypt `scripts/local-compose-up.sh` przygotowuje sekrety i lokalne HTTPS. Wymaga narzędzia `setfacl` (pakiet `acl`); nadaje UID 10001 prawo odczytu jedynie wymaganych plików sekretów.
+
+OpenAPI, Swagger i ReDoc są domyślnie wyłączone. Wyłącznie dla lokalnej pracy deweloperskiej można ustawić `HR_ENABLE_OPENAPI=true` w `.env` i odtworzyć kontener app. Warianty Demo i Remote Demo wymuszają wyłączenie.
 
 Dopiero dla **nowej pustej bazy HR** tworzymy tabele jako właściciel bazy:
 

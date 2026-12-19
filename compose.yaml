@@ -82,6 +82,7 @@ services:
     image: ${HR_APP_IMAGE:-hr-leave-manager:local}
     build: .
     environment:
+      HR_ENABLE_OPENAPI: ${HR_ENABLE_OPENAPI:-false}
       HR_DATABASE_HOST: db
       HR_DATABASE_NAME: hr
       HR_DATABASE_USER: hr_app

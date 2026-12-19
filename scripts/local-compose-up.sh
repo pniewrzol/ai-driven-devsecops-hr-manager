@@ -6,7 +6,13 @@ if [ ! -f .env ]; then
     printf 'Created .env from .env.example; review the local-only settings before continuing.\n'
 fi
 
+for cmd in docker python3 openssl setfacl; do
+    command -v "$cmd" >/dev/null || { printf 'Missing %s (install the acl package for setfacl).\n' "$cmd" >&2; exit 1; }
+done
 sh ./scripts/create-local-secrets.sh
+# Compose file-backed secrets retain host ownership. Grant only the app UID
+# access to the three runtime secrets and the owner secret used for migrations.
+docker compose config --format json | python3 ./scripts/local-secret-acl.py
 docker compose build app db keycloak caddy
 docker compose up -d caddy
 docker compose exec -T caddy caddy trust --config /etc/caddy/Caddyfile --adapter caddyfile
