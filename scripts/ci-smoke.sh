@@ -195,6 +195,20 @@ assert isinstance(operate(os.environ["CI_SUBJECT"], "ci@example.test", "sessions
 PY
 }
 check_services() {
+  for service in app caddy db identity-db keycloak; do
+    compose exec -T "$service" sh -ec 'grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/1/status'
+  done
+  compose exec -T keycloak sh -ec '
+    test "$(id -u)" = 1000
+    grep -Eq "^Uid:[[:space:]]+1000[[:space:]]+1000" /proc/1/status
+    grep -Eq "^CapEff:[[:space:]]+0+$" /proc/1/status
+    for secret in keycloak_db_password keycloak_bootstrap_admin_password keycloak_api_client_secret keycloak_iam_client_secret; do
+      # Read through the kernel (ACL-aware) without printing the secret.
+      cat "/run/secrets/$secret" >/dev/null
+      # Check the actual bind mount rather than BusyBox mode-bit tests.
+      grep -Eq " /run/secrets/$secret ([^ ]*,)?ro(,| )" /proc/self/mountinfo
+    done
+  '
   timeout 30 "${docker_env[@]}" docker exec "$(compose ps -q app)" python -m app.readiness
   compose exec -T app python -c 'from zoneinfo import ZoneInfo; ZoneInfo("Europe/Warsaw")'
   # Parse both actual deployment configurations with the built Caddy binary.

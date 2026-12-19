@@ -55,6 +55,20 @@ assert os.getuid() == 10001
 assert {p.name for p in mounted} == allowed
 assert all(os.access(p, os.R_OK) and not os.access(p, os.W_OK) for p in mounted)
 PYTHON
+for service in app caddy db identity-db keycloak; do
+  compose exec -T "$service" sh -ec 'grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/1/status'
+done
+compose exec -T keycloak sh -ec '
+  test "$(id -u)" = 1000
+  grep -Eq "^Uid:[[:space:]]+1000[[:space:]]+1000" /proc/1/status
+  grep -Eq "^CapEff:[[:space:]]+0+$" /proc/1/status
+  for secret in keycloak_db_password keycloak_bootstrap_admin_password keycloak_api_client_secret keycloak_iam_client_secret; do
+    # Read through the kernel (ACL-aware) without printing the secret.
+    cat "/run/secrets/$secret" >/dev/null
+    # Check the actual bind mount rather than BusyBox mode-bit tests.
+    grep -Eq " /run/secrets/$secret ([^ ]*,)?ro(,| )" /proc/self/mountinfo
+  done
+'
 echo 'IPAM regression: dynamic services started before static Caddy.'
 docker run -d --name hr-remote-ci-proxy --network host \
   -v "$PWD/deploy/Caddyfile.chr.example:/etc/caddy/Caddyfile:ro" \

@@ -29,6 +29,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
       - name: Install isolated scanners and resolve production dependencies
         run: |
           mkdir -p reports
@@ -78,6 +81,9 @@ jobs:
           "$RUNNER_TEMP/scanners/bin/pip-audit" \
             -r tools/demo-control/requirements-ci.txt --no-deps --disable-pip \
             --format json --output reports/demo-control-pip-audit.json
+      - name: Audit locked npm and vendored frontend dependencies
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci-audit-frontend.sh
       - name: Keep security reports even on failure
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

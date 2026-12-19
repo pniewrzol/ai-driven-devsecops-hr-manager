@@ -27,7 +27,7 @@ Skrypt ustawia SHA bieżącego checkoutu jako **jednakowy tag czterech obrazów*
 Skrypt:
 1. Weryfikuje `.env`, Compose oraz lokalne mapowanie portów.
 2. Tworzy wyłącznie brakujące pliki sekretów (nie umieszcza haseł w obrazie).
-3. Udostępnia UID 10001 odczyt trzech sekretów przez ACL, bez `chmod 644`.
+3. Nadaje przez ACL minimalny odczyt sekretów UID 10001 (app i migracje) oraz UID 1000 (Keycloak), bez `chmod 644`.
 4. Pobiera obrazy, uruchamia Caddy i eksportuje certyfikat lokalnego CA.
 5. Uruchamia obie bazy; gdy brak roli `hr_app`, tworzy ją. **Nie zmienia hasła już istniejącej roli.**
 6. Uruchamia migrację Alembic tylko na pustym schemacie; przy nieznanej/nieaktualnej wersji zatrzymuje się.
