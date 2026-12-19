@@ -5,9 +5,9 @@
     "test:remote-ui": "playwright test --config playwright.remote.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.1",
-    "@types/node": "24.10.1",
-    "axe-core": "4.10.3",
-    "typescript": "5.9.3"
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "axe-core": "4.14.1",
+    "typescript": "7.0.2"
   }
 }
