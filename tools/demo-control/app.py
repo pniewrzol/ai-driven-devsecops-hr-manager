@@ -6,7 +6,7 @@ import secrets
 import socket
 import time
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -85,8 +85,13 @@ def run_id(value):
     return match[1]
 
 
+def date_bounds():
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    return today, today + timedelta(days=90)
+
+
 def default_date():
-    day = datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    day, _ = date_bounds()
     while day.weekday() >= 5:
         day += timedelta(days=1)
     return day.isoformat()
@@ -192,7 +197,7 @@ def page_view(page, auth, output=None, error=None, group="Wszystkie", history_op
             error = "Broker niedostępny."
     return render("index.html", page=page, title=TITLE[page], csrf=auth["csrf"], result=output,
                   error=error, titles=TITLE, groups=GROUPS, group=group, history_op=history_op,
-                  default_date=default_date())
+                  default_date=default_date(), min_date=date_bounds()[0].isoformat(), max_date=date_bounds()[1].isoformat())
 
 
 @app.get("/")
@@ -223,6 +228,18 @@ async def action(req: Request):
         if data["op"] in MUTATE and data.get("confirm") != "DEMO":
             return Response("Potwierdź operację.", 400)
         op = data["op"]
+        if op in ("scenario-preview", "scenario-apply"):
+            today, latest = date_bounds()
+            try:
+                selected = date.fromisoformat(data.get("date", ""))
+                valid_date = selected.isoformat() == data.get("date") and today <= selected <= latest
+            except ValueError:
+                valid_date = False
+            if not valid_date:
+                auth.pop("preview", None)
+                return render("result.html", csrf=auth["csrf"], page=page, op=op, preview=None, summary={},
+                              result=None, error=f"Data musi mieścić się w zakresie {today:%d.%m.%Y} – {latest:%d.%m.%Y} (90 dni).",
+                              code="DATE_RANGE", operation_id="—", requested_date=data.get("date"))
         if op in ("qa-preview", "qa-clean"):
             data["run"] = run_id(data.get("run", "").strip())
         if op in ("scenario-apply", "qa-clean"):

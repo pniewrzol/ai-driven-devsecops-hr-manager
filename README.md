@@ -85,7 +85,7 @@ Skrypt przygotowuje potrzebne lokalne sekrety, certyfikat Caddy i usługi. Przy 
 docker compose exec app python -m alembic current
 ```
 
-Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](docs/operations/local-operations.md), używając konta właściciela bazy i pliku sekretu. Obecna wersja schematu powinna być na rewizji `20261127_04`. Przed zmianami istniejących danych robimy kopię zapasową.
+Dla nowej, pustej bazy migracje wykonujemy zgodnie z [instrukcją operatora](docs/operations/local-operations.md), używając konta właściciela bazy i pliku sekretu. Obecna wersja schematu powinna być na rewizji `20261213_08`. Przed zmianami istniejących danych robimy kopię zapasową.
 
 ### 4. Logowanie
 

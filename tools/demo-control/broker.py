@@ -9,7 +9,7 @@ import socket
 import ssl
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode, quote
 from uuid import UUID
@@ -234,8 +234,21 @@ def history():
     return result[::-1]
 
 
+class DateRangeError(ValueError):
+    pass
+
+
+class NoWorkingDayError(ValueError):
+    pass
+
+
 def dispatch(data):
     op = validate(data)
+    today = None
+    if op in ("scenario-preview", "scenario-apply"):
+        today = datetime.now(ZoneInfo("Europe/Warsaw")).date()
+        if not today <= date.fromisoformat(data["date"]) <= today + timedelta(days=90):
+            raise DateRangeError("Date outside 90-day window")
     if op == "status":
         return status()
     if op == "checks":
@@ -272,8 +285,11 @@ def dispatch(data):
     if op in ("scenario-preview", "scenario-apply"):
         # Host Debian has zoneinfo; the pinned slim application image does not.
         # This value is derived on the trusted broker, never supplied by the web client.
-        payload["today"] = datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat()
-    return hr(payload)
+        payload["today"] = today.isoformat()
+    result = hr(payload)
+    if op in ("scenario-preview", "scenario-apply") and result == {"error": "NO_WORKING_DAY"}:
+        raise NoWorkingDayError("No working day within allowed range")
+    return result
 
 
 def outcome(result):
@@ -319,13 +335,18 @@ def main():
                 raise
     except Exception as error:
         # Never log exception text, command output, tokens or passwords.
-        code = ("IMAGE_MISMATCH" if isinstance(error, ImageMismatch) else
+        code = ("DATE_RANGE" if isinstance(error, DateRangeError) else
+                "NO_WORKING_DAY" if isinstance(error, NoWorkingDayError) else
+                "IMAGE_MISMATCH" if isinstance(error, ImageMismatch) else
                 "BUSY" if isinstance(error, BlockingIOError) else
                 "INVALID_INPUT" if isinstance(error, ValueError) else "OPERATION_FAILED")
         logging.warning("DCC operation=%s id=%s code=%s type=%s",
                         data.get("op") if isinstance(data, dict) and isinstance(data.get("op"), str) and data["op"] in OPERATIONS else "invalid",
                         operation_id, code, type(error).__name__)
-        response = {"ok": False, "error": "Operacja zablokowana lub nieukończona. Sprawdź stan przed ponowieniem.",
+        message = {"DATE_RANGE": "Data wykracza poza dozwolony zakres 90 dni.",
+                   "NO_WORKING_DAY": "Nie ma dostępnego dnia roboczego w dozwolonym zakresie. Wybierz wcześniejszą datę."}.get(
+                       code, "Operacja zablokowana lub nieukończona. Sprawdź stan przed ponowieniem.")
+        response = {"ok": False, "error": message,
                     "code": code, "operation_id": operation_id}
     sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
     sys.stdout.flush()

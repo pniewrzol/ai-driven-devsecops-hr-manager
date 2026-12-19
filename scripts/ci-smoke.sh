@@ -196,6 +196,10 @@ PY
 }
 check_services() {
   timeout 30 "${docker_env[@]}" docker exec "$(compose ps -q app)" python -m app.readiness
+  compose exec -T app python -c 'from zoneinfo import ZoneInfo; ZoneInfo("Europe/Warsaw")'
+  # Parse both actual deployment configurations with the built Caddy binary.
+  compose exec -T caddy caddy adapt --config - --adapter caddyfile < "$root/deploy/Caddyfile" >/dev/null
+  compose exec -T caddy caddy adapt --config - --adapter caddyfile < "$root/deploy/Caddyfile.remote" >/dev/null
   for service in db identity-db keycloak app; do
     [[ -z $(docker_clean port "$(compose ps -q "$service")") ]] || { printf 'Unexpected published port: %s\n' "$service" >&2; return 1; }
   done
@@ -212,6 +216,17 @@ check_services() {
   port=${port##*:}
   curl --noproxy '*' --fail --silent --show-error --cacert "$scratch/$project.crt" \
     --resolve "hr-test.invalid:$port:127.0.0.1" "https://hr-test.invalid:$port/health" >/dev/null
+  local headers path code
+  headers=$(curl --noproxy '*' --fail --silent --show-error --cacert "$scratch/$project.crt" \
+    --resolve "hr-test.invalid:$port:127.0.0.1" -D - -o /dev/null "https://hr-test.invalid:$port/portal")
+  grep -qi '^content-security-policy:' <<< "$headers"
+  grep -qi '^x-content-type-options: nosniff' <<< "$headers"
+  grep -qi '^x-frame-options: DENY' <<< "$headers"
+  for path in docs redoc openapi.json; do
+    code=$(curl --noproxy '*' --silent --show-error --cacert "$scratch/$project.crt" \
+      --resolve "hr-test.invalid:$port:127.0.0.1" -o /dev/null -w '%{http_code}' "https://hr-test.invalid:$port/$path")
+    [[ $code == 404 ]]
+  done
   curl --noproxy '*' --fail --silent --show-error --cacert "$scratch/$project.crt" \
     --resolve "hr-test.invalid:$port:127.0.0.1" "https://hr-test.invalid:$port/identity/realms/hr/.well-known/openid-configuration" >/dev/null
 }

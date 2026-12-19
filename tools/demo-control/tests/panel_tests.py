@@ -98,8 +98,8 @@ class WebTests(unittest.TestCase):
 
     def test_preview_required_and_bound(self):
         csrf = self.login()
-        base = {"page":"data", "csrf":csrf, "date":"2026-12-21", "scenario":"mixed"}
-        with patch.object(app, "broker", return_value={"ok":True,"data":[{"user":"anna","state":"ready","date":"2026-12-21","kind":"REMOTE_WORK"}]}) as call:
+        base = {"page":"data", "csrf":csrf, "date":app.default_date(), "scenario":"mixed"}
+        with patch.object(app, "broker", return_value={"ok":True,"data":[{"user":"anna","state":"ready","date":app.default_date(),"kind":"REMOTE_WORK"}]}) as call:
             def post(op, **extra):
                 return self.client.post("/action", headers=self.origin, data={**base,"op":op,**extra})
             self.assertEqual(post("scenario-apply",confirm="DEMO").status_code,400)
@@ -132,12 +132,25 @@ class WebTests(unittest.TestCase):
 
     def test_preview_parameters_cannot_change(self):
         csrf = self.login()
-        base = {"page":"data","csrf":csrf,"date":"2026-12-21","scenario":"mixed"}
+        base = {"page":"data","csrf":csrf,"date":app.default_date(),"scenario":"mixed"}
         with patch.object(app,"broker",return_value={"ok":True,"data":[]}) as call:
             self.client.post("/action",headers=self.origin,data={**base,"op":"scenario-preview"})
-            res = self.client.post("/action",headers=self.origin,data={**base,"op":"scenario-apply","date":"2026-12-22","confirm":"DEMO"})
+            res = self.client.post("/action",headers=self.origin,data={**base,"op":"scenario-apply","date":(app.date_bounds()[0]+app.timedelta(days=10)).isoformat(),"confirm":"DEMO"})
             self.assertEqual(res.status_code,400)
             self.assertEqual(call.call_count,1)
+
+    def test_date_range_rejected_before_broker(self):
+        csrf = self.login()
+        today, maximum = app.date_bounds()
+        response = self.client.get("/?page=data")
+        self.assertIn(f'max="{maximum.isoformat()}"', response.text)
+        self.assertIn(f'min="{today.isoformat()}"', response.text)
+        with patch.object(app, "broker") as call:
+            res = self.client.post("/action", headers=self.origin, data={
+                "op":"scenario-preview", "csrf":csrf, "page":"data",
+                "date":(maximum+app.timedelta(days=1)).isoformat(), "scenario":"mixed"})
+            self.assertIn("DATE_RANGE", res.text)
+            call.assert_not_called()
 
     def test_rate_limit(self):
         with patch.object(app,"password_ok",return_value=False):
@@ -168,9 +181,16 @@ class BrokerTests(unittest.TestCase):
                 broker.validate(data)
         self.assertEqual(broker.validate({"op":"qa-clean","run":"50474226418","confirm":"DEMO"}),"qa-clean")
 
+    def test_broker_rejects_outside_date_before_access(self):
+        with patch.object(broker, "token") as call:
+            with self.assertRaises(broker.DateRangeError):
+                broker.dispatch({"op":"scenario-preview","scenario":"mixed",
+                                 "date":(app.date_bounds()[1]+app.timedelta(days=1)).isoformat()})
+            call.assert_not_called()
+
     def test_scenario_uses_trusted_host_date(self):
         rows = {u: {"id": u} for u in broker.KNOWN}
-        payload = {"op": "scenario-preview", "date": "2026-12-21", "scenario": "day"}
+        payload = {"op": "scenario-preview", "date": app.default_date(), "scenario": "day"}
         with self.assertRaises(ValueError):
             broker.validate({**payload, "today": "2026-01-01"})
         with patch.object(broker, "token", return_value="token"), patch.object(broker, "identities", return_value=rows), patch.object(broker, "hr", return_value=[]) as call:

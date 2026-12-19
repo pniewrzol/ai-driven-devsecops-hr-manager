@@ -99,3 +99,18 @@ def test_dependency_versions_and_npm_integrity_are_locked():
         if name:
             assert metadata["resolved"].startswith("https://registry.npmjs.org/"), name
             assert metadata["integrity"].startswith("sha512-"), name
+
+
+def test_runtime_script_allowlist_matches_copy_sources():
+    import re
+    lines = (ROOT / ".dockerignore").read_text().splitlines()
+    required = set(re.findall(r"^COPY (scripts/[^ ]+)", (ROOT / "Dockerfile").read_text(), re.M))
+    allowed = {line[1:] for line in lines if line.startswith("!scripts/") and line != "!scripts/"}
+    assert required == allowed
+    assert lines.index("!scripts/") < lines.index("scripts/**")
+    assert all(lines.index("scripts/**") < lines.index("!" + path) for path in required)
+
+
+def test_secret_templates_include_iam_client():
+    for path in (".env.example", "deploy/remote-demo.env.example"):
+        assert "HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE=./deploy/secrets/keycloak-iam-client-secret" in (ROOT / path).read_text()
