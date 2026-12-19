@@ -5,6 +5,9 @@ import json
 import secrets
 import socket
 import time
+import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -24,6 +27,19 @@ READ = {"status", "accounts", "history", "checks", "scenario-preview", "qa-previ
 MUTATE = {"presentation", "qa-enable", "qa-disable", "enable", "disable", "logout", "password",
           "scenario-apply", "qa-clean"}
 PAGES = {"status", "accounts", "data", "history"}
+GROUPS = ("Wszystkie", "Prezentacja", "Demo", "QA")
+OP_LABEL = {"presentation":"Tryb prezentacji","qa-enable":"Włącz QA","qa-disable":"Wyłącz QA i sesje",
+            "enable":"Włącz konto","disable":"Wyłącz konto","logout":"Zakończ sesje","password":"Hasło tymczasowe",
+            "scenario-preview":"Podgląd scenariusza","scenario-apply":"Utwórz scenariusz",
+            "qa-preview":"Podgląd QA","qa-clean":"Porządkowanie QA","checks":"Diagnostyka"}
+STATE_LABEL = {"healthy":"Gotowy","running":"Uruchomiony","exited":"Zatrzymany","dead":"Zatrzymany",
+               "unhealthy":"Błąd healthcheck","starting":"Uruchamianie","unavailable":"Niedostępny",
+               "image-mismatch":"Niezgodny digest","ready":"Gotowy do utworzenia","existing":"Już istnieje",
+               "conflict":"Konflikt dat","failed":"Błąd","approved":"Zatwierdzony","created":"Utworzony",
+               "pending":"Oczekujący","rejected":"Odrzucony","approval_pending":"Utworzony — zatwierdzenie nieukończone",
+               "PASS":"Sukces","SUCCESS":"Sukces","PARTIAL":"Częściowy sukces","BLOCKED":"Zablokowano",
+               "FAILED":"Błąd — możliwe częściowe zmiany","START":"Rozpoczęto"}
+KIND_LABEL = {"REMOTE_WORK":"Praca zdalna","OTHER":"Inny","VACATION":"Urlop","SICK":"Chorobowy"}
 TITLE = {"status": "Pulpit", "accounts": "Użytkownicy", "data": "Dane demonstracyjne", "history": "Historia"}
 templates = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(("html",)))
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -50,8 +66,35 @@ def broker(data):
     return json.loads(raw)
 
 
+def local_time(value):
+    try:
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None:
+            return value
+        return dt.astimezone(ZoneInfo("Europe/Warsaw")).strftime("%d.%m.%Y %H:%M:%S")
+    except (ValueError, TypeError):
+        return value
+
+
+def run_id(value):
+    if re.fullmatch(r"[0-9]{6,20}", value):
+        return value
+    match = re.fullmatch(r"https://github\.com/pniewrzol/ai-driven-devsecops-hr-manager/actions/runs/([0-9]{6,20})/?", value)
+    if not match:
+        raise ValueError("Invalid run")
+    return match[1]
+
+
+def default_date():
+    day = datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    return day.isoformat()
+
+
 def render(template, **values):
-    return HTMLResponse(templates.get_template(template).render(**values))
+    return HTMLResponse(templates.get_template(template).render(
+        op_labels=OP_LABEL, state_labels=STATE_LABEL, kind_labels=KIND_LABEL, local_time=local_time, **values))
 
 
 def session(req):
@@ -139,7 +182,7 @@ async def login(req: Request):
     return res
 
 
-def page_view(page, auth, output=None, error=None):
+def page_view(page, auth, output=None, error=None, group="Wszystkie", history_op=""):
     if page in {"status", "accounts", "history"} and output is None:
         try:
             reply = broker({"op": page})
@@ -148,15 +191,16 @@ def page_view(page, auth, output=None, error=None):
         except Exception:
             error = "Broker niedostępny."
     return render("index.html", page=page, title=TITLE[page], csrf=auth["csrf"], result=output,
-                  error=error, titles=TITLE)
+                  error=error, titles=TITLE, groups=GROUPS, group=group, history_op=history_op,
+                  default_date=default_date())
 
 
 @app.get("/")
-def dashboard(req: Request, page: str = "status"):
+def dashboard(req: Request, page: str = "status", group: str = "Wszystkie", history_op: str = ""):
     auth = session(req)
     if not auth:
         return RedirectResponse("/login", 303)
-    return page_view(page if page in PAGES else "status", auth)
+    return page_view(page if page in PAGES else "status", auth, group=group if group in GROUPS else "Wszystkie", history_op=history_op if history_op in OP_LABEL else "")
 
 
 @app.post("/action")
@@ -178,10 +222,31 @@ async def action(req: Request):
             return Response("Invalid operation", 400)
         if data["op"] in MUTATE and data.get("confirm") != "DEMO":
             return Response("Potwierdź operację.", 400)
+        op = data["op"]
+        if op in ("qa-preview", "qa-clean"):
+            data["run"] = run_id(data.get("run", "").strip())
+        if op in ("scenario-apply", "qa-clean"):
+            expected = auth.pop("preview", None)
+            actual = {k: v for k, v in data.items() if k != "confirm"}
+            if not expected or expected["data"] != actual or expected["expires"] < time.monotonic():
+                return Response("Najpierw wykonaj aktualny podgląd tej operacji.", 400)
+        elif op in ("scenario-preview", "qa-preview"):
+            auth.pop("preview", None)
         # Blocking socket call runs off the async event loop.
         from starlette.concurrency import run_in_threadpool
         reply = await run_in_threadpool(broker, data)
-        return render("result.html", csrf=auth["csrf"], page=page,
-                      result=reply.get("data"), error=reply.get("error"))
+        preview = None
+        if reply.get("ok") and op in ("scenario-preview", "qa-preview"):
+            preview = {**data, "op": "scenario-apply" if op == "scenario-preview" else "qa-clean"}
+            auth["preview"] = {"data": preview, "expires": time.monotonic() + 300}
+        result = reply.get("data")
+        summary = {}
+        if isinstance(result, list):
+            for item in result:
+                state = item.get("state", item.get("result", "unknown"))
+                summary[state] = summary.get(state, 0) + 1
+        return render("result.html", csrf=auth["csrf"], page=page, op=op, preview=preview, summary=summary,
+                      result=result, error=reply.get("error"), code=reply.get("code"),
+                      operation_id=reply.get("operation_id"), requested_date=data.get("date"))
     except Exception:
         return Response("Operacja nieukończona. Sprawdź stan przed ponowieniem.", 400)

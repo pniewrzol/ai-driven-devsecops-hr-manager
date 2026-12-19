@@ -1,6 +1,7 @@
 """Privileged, fixed-operation broker. Only callable through a local systemd socket."""
 import fcntl
 import json
+import logging
 import http.client
 import re
 import secrets
@@ -13,6 +14,7 @@ from pathlib import Path
 from urllib.parse import urlencode, quote
 from uuid import UUID
 from zoneinfo import ZoneInfo
+from approval import load_approval, ImageMismatch
 
 HERE = Path(__file__).resolve().parent
 ETC = Path("/etc/hr-demo-control")
@@ -23,15 +25,6 @@ ISSUER = ORIGIN + "/identity/realms/hr"
 USERS = "/identity/admin/realms/hr/users"
 PROJECT = "hr-manager-remote-demo"
 SERVICES = ("app", "keycloak", "db", "identity-db", "caddy")
-APPROVED_REVISION = "7645a529f22f9ef78c2920251f9aa6656525cfb4"
-REPO = "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager"
-POSTGRES = REPO + "-postgres@sha256:3d20d38b71ce2396d92a9ccc63fac20a393fb20d53a01a2588d16291a84f9b20"
-APPROVED_IMAGES = {
-    "app": REPO + "@sha256:f0b2de1c48555d90bf3c0e69c559057c489c85ac84d33451b9bd93a8845cb6b7",
-    "keycloak": REPO + "-keycloak@sha256:48487544c5023a49a92a37958abb8bc27dcbd599d23f9e8ffb5f544b2671d877",
-    "db": POSTGRES, "identity-db": POSTGRES,
-    "caddy": REPO + "-caddy@sha256:bf3be9956a64f4d0a62e8d4a4492067b961e57819b7d94f6dddb7bcf07e0f770",
-}
 PRESENTATION = ("admin", "manager.it", "anna.kowalska", "adam.nowak")
 QA = ("qa.admin", "qa.manager.a", "qa.manager.b", "qa.emp.1", "qa.emp.2", "qa.emp.3")
 DEMO = ("admin", "manager.it", "manager.hr", "manager.ops", "anna.kowalska", "adam.nowak",
@@ -106,9 +99,15 @@ def token():
     for service in SERVICES:
         container(service)
     cfg = json.loads((ETC / "broker.json").read_text())
-    body = {"client_id": "admin-cli", "grant_type": "password",
-            "username": cfg["admin_user"], "password": (ETC / "kc-password").read_text().strip()}
-    return request("/identity/realms/master/protocol/openid-connect/token", "POST", body, form=True)["access_token"]
+    if cfg.get("auth_mode") == "service-account":
+        body = {"client_id": "hr-demo-control", "grant_type": "client_credentials",
+                "client_secret": (ETC / "kc-password").read_text().strip()}
+        realm = "hr"
+    else:
+        body = {"client_id": "admin-cli", "grant_type": "password",
+                "username": cfg["admin_user"], "password": (ETC / "kc-password").read_text().strip()}
+        realm = "master"
+    return request(f"/identity/realms/{realm}/protocol/openid-connect/token", "POST", body, form=True)["access_token"]
 
 
 def docker(*args, input_data=None, timeout=40):
@@ -118,15 +117,16 @@ def docker(*args, input_data=None, timeout=40):
     return result.stdout
 
 
-def container(service):
+def container(service, approval=None):
     if service not in SERVICES:
         raise ValueError("Unknown service")
     row, = json.loads(docker("inspect", PROJECT + "-" + service + "-1"))
     labels = row["Config"]["Labels"]
     if labels.get("com.docker.compose.project") != PROJECT or labels.get("com.docker.compose.service") != service:
         raise RuntimeError("Wrong deployment")
-    if row["Config"]["Image"] != APPROVED_IMAGES[service]:
-        raise RuntimeError("Unexpected image")
+    approval = approval if approval is not None else load_approval(ETC / "approved.json")
+    if row["Config"]["Image"] != approval["images"][service]:
+        raise ImageMismatch("Unexpected image")
     return row
 
 
@@ -178,21 +178,32 @@ def account_change(access, row, op):
 
 
 def status():
+    approval = load_approval(ETC / "approved.json")
     rows = []
     for service in SERVICES:
         try:
-            row = container(service)
+            row = container(service, approval)
             state = row["State"]
             health = state.get("Health", {}).get("Status", state["Status"])
             rows.append({"service": service, "state": health, "image": row["Config"]["Image"],
                          "revision": row["Config"]["Labels"].get("org.opencontainers.image.revision", "")})
+        except ImageMismatch:
+            rows.append({"service": service, "state": "image-mismatch", "image": ""})
         except Exception:
             rows.append({"service": service, "state": "unavailable", "image": ""})
     try:
         https = request("/health").get("status") == "ok"
     except Exception:
         https = False
-    return {"services": rows, "https": https, "approved_revision": APPROVED_REVISION}
+    result = {"services": rows, "https": https, "approved_revision": approval["revision"]}
+    if all(r["state"] in ("healthy", "running") for r in rows):
+        try:
+            accounts = identities(token())
+            result["presentation_active"] = sum(accounts[u]["enabled"] for u in PRESENTATION)
+            result["qa_active"] = sum(accounts[u]["enabled"] for u in QA)
+        except Exception:
+            pass
+    return result
 
 
 def checks():
@@ -254,7 +265,7 @@ def dispatch(data):
         return results
     if op in ("enable", "disable", "logout", "password"):
         return account_change(access, rows[data["user"]], op)
-    if op == "qa-clean" and any(rows[u]["enabled"] for u in QA):
+    if op in ("qa-clean", "scenario-apply") and any(rows[u]["enabled"] for u in QA):
         raise RuntimeError("Disable QA first")
     payload = {**{k: v for k, v in data.items() if k != "confirm"},
                "links": {u: r["id"] for u, r in rows.items()}}
@@ -265,11 +276,23 @@ def dispatch(data):
     return hr(payload)
 
 
-def audit(data, result):
+def outcome(result):
+    if isinstance(result, list):
+        states = [item.get("result", item.get("state")) for item in result]
+        bad = [v for v in states if v not in ("PASS", "approved", "created", "existing", "rejected")]
+        if bad:
+            return "PARTIAL" if len(bad) < len(states) or "approval_pending" in states else ("FAILED" if any(v != "conflict" for v in bad) else "BLOCKED")
+    if isinstance(result, dict) and result.get("warning"):
+        return "PARTIAL"
+    return "SUCCESS"
+
+
+def audit(data, result, operation_id):
     if data["op"] not in MUTATIONS:
         return
     record = {"time": datetime.now(timezone.utc).isoformat(), "operation": data["op"],
-              "target": data.get("user", data.get("run", data.get("scenario", ""))), "result": result}
+              "target": data.get("user", data.get("run", data.get("scenario", ""))), "result": result,
+              "operation_id": operation_id}
     with (STATE / "audit.jsonl").open("a", encoding="utf-8") as file:
         file.write(json.dumps(record) + "\n")
         file.flush()
@@ -277,6 +300,7 @@ def audit(data, result):
 
 def main():
     data = {}
+    operation_id = secrets.token_hex(8)
     try:
         raw = sys.stdin.buffer.readline(4097)
         if len(raw) > 4096 or not raw.endswith(b"\n"):
@@ -286,15 +310,23 @@ def main():
         with (STATE / "operations.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             try:
-                audit(data, "START")
+                audit(data, "START", operation_id)
                 result = dispatch(data)
-                audit(data, "RETURNED — verify item results")
+                audit(data, outcome(result), operation_id)
                 response = {"ok": True, "data": result}
             except Exception:
-                audit(data, "FAILED — possible partial operation")
+                audit(data, "FAILED", operation_id)
                 raise
-    except Exception:
-        response = {"ok": False, "error": "Operacja zablokowana lub nieukończona. Sprawdź warunki i stan przed ponowieniem."}
+    except Exception as error:
+        # Never log exception text, command output, tokens or passwords.
+        code = ("IMAGE_MISMATCH" if isinstance(error, ImageMismatch) else
+                "BUSY" if isinstance(error, BlockingIOError) else
+                "INVALID_INPUT" if isinstance(error, ValueError) else "OPERATION_FAILED")
+        logging.warning("DCC operation=%s id=%s code=%s type=%s",
+                        data.get("op") if isinstance(data, dict) and isinstance(data.get("op"), str) and data["op"] in OPERATIONS else "invalid",
+                        operation_id, code, type(error).__name__)
+        response = {"ok": False, "error": "Operacja zablokowana lub nieukończona. Sprawdź stan przed ponowieniem.",
+                    "code": code, "operation_id": operation_id}
     sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 

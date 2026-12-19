@@ -2,3 +2,4 @@
 
 :root[data-theme="dark"]{color-scheme:dark;--bg:#111925;--panel:#1b2736;--line:#334256;--ink:#e4edf7;--muted:#a9bacd;--accent:#2769a9;--good:#6ee0a4;--bad:#ff9c9b}
 .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.login .theme-toggle{float:right;margin:0 0 12px 12px;font-size:13px}.theme-toggle{white-space:nowrap}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.filters a{color:var(--ink);padding:8px 12px}.filters a[aria-current]{background:var(--accent);color:white}.result .metrics{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.result table{margin-bottom:20px}.result form{margin:18px 0}.result .summary .panel{padding:12px;margin:0 0 12px}.result .summary .panel strong{font-size:23px}

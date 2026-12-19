@@ -1,0 +1,10 @@
+{
+  "revision": "7645a529f22f9ef78c2920251f9aa6656525cfb4",
+  "images": {
+    "app": "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager@sha256:f0b2de1c48555d90bf3c0e69c559057c489c85ac84d33451b9bd93a8845cb6b7",
+    "keycloak": "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager-keycloak@sha256:48487544c5023a49a92a37958abb8bc27dcbd599d23f9e8ffb5f544b2671d877",
+    "db": "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager-postgres@sha256:3d20d38b71ce2396d92a9ccc63fac20a393fb20d53a01a2588d16291a84f9b20",
+    "identity-db": "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager-postgres@sha256:3d20d38b71ce2396d92a9ccc63fac20a393fb20d53a01a2588d16291a84f9b20",
+    "caddy": "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager-caddy@sha256:bf3be9956a64f4d0a62e8d4a4492067b961e57819b7d94f6dddb7bcf07e0f770"
+  }
+}
