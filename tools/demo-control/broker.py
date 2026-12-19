@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, quote
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
 ETC = Path("/etc/hr-demo-control")
@@ -255,8 +256,13 @@ def dispatch(data):
         return account_change(access, rows[data["user"]], op)
     if op == "qa-clean" and any(rows[u]["enabled"] for u in QA):
         raise RuntimeError("Disable QA first")
-    return hr({**{k: v for k, v in data.items() if k != "confirm"},
-               "links": {u: r["id"] for u, r in rows.items()}})
+    payload = {**{k: v for k, v in data.items() if k != "confirm"},
+               "links": {u: r["id"] for u, r in rows.items()}}
+    if op in ("scenario-preview", "scenario-apply"):
+        # Host Debian has zoneinfo; the pinned slim application image does not.
+        # This value is derived on the trusted broker, never supplied by the web client.
+        payload["today"] = datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat()
+    return hr(payload)
 
 
 def audit(data, result):

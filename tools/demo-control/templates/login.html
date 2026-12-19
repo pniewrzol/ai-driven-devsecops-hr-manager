@@ -1,4 +1,4 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HR Manager · Demo Control</title><link rel="stylesheet" href="/style.css"></head>
-<body class="login"><main class="panel login-box"><h1>HR Manager</h1><p class="muted">Demo Control Center</p>
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HR Manager · Demo Control</title><link rel="stylesheet" href="/style.css"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><script src="/theme.js"></script></head>
+<body class="login"><main class="panel login-box"><button class="secondary theme-toggle" type="button" data-theme-toggle aria-label="Zmień motyw">Zmień motyw</button><h1>HR Manager</h1><p class="muted">Demo Control Center</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" action="/login"><label>Hasło administratora<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label><button>Zaloguj się</button></form></main></body></html>

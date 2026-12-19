@@ -2,8 +2,7 @@
 import json
 import re
 import sys
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -57,7 +56,7 @@ def manager_for(db, accounts, employee, expected):
 
 
 def plan(db, accounts, data):
-    now = datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    now = date.fromisoformat(data["today"])
     selected = date.fromisoformat(data["date"])
     if not now <= selected <= now + timedelta(days=90):
         raise ValueError("Date outside 90-day window")

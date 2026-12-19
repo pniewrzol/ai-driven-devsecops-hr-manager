@@ -7,7 +7,7 @@ deployment="$(realpath -e -- "$1")"
 [[ "$(basename "$deployment")" = hr-manager-remote-demo ]] || exit 1
 [[ -f "$deployment/.env" && -f "$deployment/compose.remote-demo.yaml" ]] || exit 1
 apt-get update
-apt-get install -y --no-install-recommends python3-fastapi python3-uvicorn python3-jinja2
+apt-get install -y --no-install-recommends python3-fastapi python3-uvicorn python3-jinja2 tzdata
 if ! getent passwd hr-demo >/dev/null; then
     useradd --system --user-group --no-create-home --shell /usr/sbin/nologin hr-demo
 fi
@@ -25,7 +25,9 @@ done
 for f in login.html index.html result.html; do
     install -m 0644 "$source_dir/templates/$f" "/opt/hr-demo-control/templates/$f"
 done
-install -m 0644 "$source_dir/static/style.css" /opt/hr-demo-control/static/style.css
+for f in style.css theme.js favicon.svg; do
+    install -m 0644 "$source_dir/static/$f" "/opt/hr-demo-control/static/$f"
+done
 cd /opt/hr-demo-control
 /usr/bin/python3 configure.py "$deployment"
 chown root:hr-demo /etc/hr-demo-control/web-password.json
