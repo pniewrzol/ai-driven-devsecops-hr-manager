@@ -15,7 +15,6 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 HERE = Path(__file__).resolve().parent
 PASSWORD_FILE = Path("/etc/hr-demo-control/web-password.json")
 SOCKET = "/run/hr-demo-control.sock"
-ORIGINS = {"http://127.0.0.1:8090", "http://localhost:8090"}
 HOSTS = {"127.0.0.1:8090", "localhost:8090"}
 SESSION_TTL = 1800
 COOKIE = "dcc_session"
@@ -65,15 +64,16 @@ def session(req):
 
 @app.middleware("http")
 async def protection(request, call_next):
-    if request.headers.get("host") not in HOSTS:
+    host = request.headers.get("host")
+    if host not in HOSTS:
         return Response("Invalid host", 400)
     if request.method not in ("GET", "POST"):
         return Response("Not allowed", 405)
-    if request.method == "POST" and request.headers.get("origin") not in ORIGINS:
+    if request.method == "POST" and request.headers.get("origin") != f"http://{host}":
         return Response("Invalid origin", 403)
     response = await call_next(request)
     response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
         "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
     return response
 

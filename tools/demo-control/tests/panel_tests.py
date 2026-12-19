@@ -35,6 +35,15 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.post("/login", data={"password":"x"}, headers={"origin":"http://evil.example"}).status_code, 403)
         self.assertEqual(self.client.put("/action").status_code, 405)
 
+    def test_login_form_retains_same_origin(self):
+        # Native HTML form submissions under no-referrer carry Origin: null.
+        response = self.client.get("/login")
+        self.assertEqual(response.headers["referrer-policy"], "same-origin")
+        for origin in ("null", "http://localhost:8090", "http://evil.example"):
+            self.assertEqual(self.client.post("/login", data={"password": "x"},
+                              headers={"origin": origin}).status_code, 403)
+        self.login()
+
     def test_csrf_and_confirmation(self):
         csrf = self.login()
         with patch.object(app, "broker") as call:
