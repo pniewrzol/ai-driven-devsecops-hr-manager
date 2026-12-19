@@ -44,6 +44,15 @@ class WebTests(unittest.TestCase):
                               headers={"origin": origin}).status_code, 403)
         self.login()
 
+    def test_theme_and_favicon(self):
+        response = self.client.get("/login")
+        self.assertIn('href="/favicon.svg"', response.text)
+        self.assertIn('src="/theme.js"', response.text)
+        self.assertIn("script-src 'self'", response.headers["content-security-policy"])
+        self.assertIn("img-src 'self'", response.headers["content-security-policy"])
+        self.assertEqual(self.client.get("/theme.js").status_code, 200)
+        self.assertEqual(self.client.get("/favicon.svg").headers["content-type"], "image/svg+xml")
+
     def test_csrf_and_confirmation(self):
         csrf = self.login()
         with patch.object(app, "broker") as call:
@@ -112,6 +121,15 @@ class BrokerTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 broker.validate(data)
         self.assertEqual(broker.validate({"op":"qa-clean","run":"50474226418","confirm":"DEMO"}),"qa-clean")
+
+    def test_scenario_uses_trusted_host_date(self):
+        rows = {u: {"id": u} for u in broker.KNOWN}
+        payload = {"op": "scenario-preview", "date": "2026-12-21", "scenario": "day"}
+        with self.assertRaises(ValueError):
+            broker.validate({**payload, "today": "2026-01-01"})
+        with patch.object(broker, "token", return_value="token"), patch.object(broker, "identities", return_value=rows), patch.object(broker, "hr", return_value=[]) as call:
+            broker.dispatch(payload)
+            self.assertEqual(call.call_args.args[0]["today"], broker.datetime.now(broker.ZoneInfo("Europe/Warsaw")).date().isoformat())
 
     def test_image_pin(self):
         row={"Config":{"Labels":{"com.docker.compose.project":broker.PROJECT,"com.docker.compose.service":"app"},

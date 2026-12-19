@@ -74,7 +74,7 @@ async def protection(request, call_next):
     response = await call_next(request)
     response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
-        "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
+        "Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"})
     return response
 
 
@@ -95,6 +95,16 @@ async def form(req):
 @app.get("/style.css")
 def style():
     return Response((HERE / "static/style.css").read_text(), media_type="text/css")
+
+
+@app.get("/theme.js")
+def theme_script():
+    return Response((HERE / "static/theme.js").read_text(), media_type="application/javascript")
+
+
+@app.get("/favicon.svg")
+def favicon():
+    return Response((HERE / "static/favicon.svg").read_text(), media_type="image/svg+xml")
 
 
 @app.get("/login")

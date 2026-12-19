@@ -1,7 +1,7 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ title }} · Demo Control</title><link rel="stylesheet" href="/style.css"></head>
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ title }} · Demo Control</title><link rel="stylesheet" href="/style.css"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><script src="/theme.js"></script></head>
 <body><aside><div class="brand">HR Manager<small>Demo Control Center</small></div><nav>{% for key, label in titles.items() %}<a href="/?page={{ key }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
 <form method="post" action="/action"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" name="op" value="signout">Wyloguj</button></form></aside>
-<main><header><div><h1>{{ title }}</h1><p class="muted">devsecops-hr-manager · środowisko demonstracyjne</p></div><a class="button secondary" href="/?page={{ page }}">Odśwież</a></header>
+<main><header><div><h1>{{ title }}</h1><p class="muted">devsecops-hr-manager · środowisko demonstracyjne</p></div><div class="toolbar"><button class="secondary theme-toggle" type="button" data-theme-toggle aria-label="Zmień motyw">Zmień motyw</button><a class="button secondary" href="/?page={{ page }}">Odśwież</a></div></header>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% macro hidden(op) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="page" value="{{ page }}"><input type="hidden" name="op" value="{{ op }}">{% endmacro %}
 {% macro confirm() %}<label class="check"><input type="checkbox" name="confirm" value="DEMO" required> Potwierdzam operację DEMO; testy QA nie trwają.</label>{% endmacro %}
