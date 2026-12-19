@@ -55,13 +55,17 @@ def test_acl_only_grants_required_files(tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     config = {"secrets": {}}
-    for name in (*mod.NAMES, "keycloak_bootstrap_admin_password"):
+    for name in set(mod.APP_NAMES + mod.KEYCLOAK_NAMES):
         path = tmp_path / name
         path.touch()
         config["secrets"][name] = {"file": str(path)}
     with patch.object(mod.subprocess, "run") as call:
+        from unittest.mock import call as expected
         mod.apply(config)
-        call.assert_called_once_with(["setfacl", "-m", "u:10001:r", "--", *[str(tmp_path / name) for name in mod.NAMES]], check=True)
+        assert call.call_args_list == [
+            expected(["setfacl", "-m", "u:10001:r", "--", *[str(tmp_path / name) for name in mod.APP_NAMES]], check=True),
+            expected(["setfacl", "-m", "u:1000:r", "--", *[str(tmp_path / name) for name in mod.KEYCLOAK_NAMES]], check=True),
+        ]
 
 
 def test_scenario_never_shifts_past_ninety_days():

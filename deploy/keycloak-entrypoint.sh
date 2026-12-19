@@ -1,10 +1,11 @@
 #!/bin/sh
 set -eu
 
-if [ "$(id -u)" -ne 0 ]; then
-    printf 'Keycloak bootstrap entrypoint must start as root to read Docker secrets\n' >&2
+if [ "$(id -u)" -ne 1000 ]; then
+    printf 'Keycloak entrypoint must run as UID 1000\n' >&2
     exit 1
 fi
+umask 077
 
 read_secret() {
     if [ ! -r "$1" ]; then
@@ -21,14 +22,14 @@ if [ -z "$KC_DB_PASSWORD" ]; then
 fi
 export KC_DB_PASSWORD
 
-if [ -r /run/secrets/keycloak_bootstrap_admin_password ]; then
-    KC_BOOTSTRAP_ADMIN_PASSWORD="$(read_secret /run/secrets/keycloak_bootstrap_admin_password)"
-    if [ -z "$KC_BOOTSTRAP_ADMIN_PASSWORD" ]; then
-        printf 'Keycloak bootstrap administrator password file is empty\n' >&2
-        exit 1
-    fi
-    export KC_BOOTSTRAP_ADMIN_PASSWORD
+KC_BOOTSTRAP_ADMIN_PASSWORD="$(read_secret /run/secrets/keycloak_bootstrap_admin_password)"
+if [ -z "$KC_BOOTSTRAP_ADMIN_PASSWORD" ]; then
+    printf 'Keycloak bootstrap administrator password file is empty\n' >&2
+    exit 1
 fi
+export KC_BOOTSTRAP_ADMIN_PASSWORD
+# Required by the post-start IAM client configuration; fail before startup if unreadable.
+test -r /run/secrets/keycloak_iam_client_secret
 
 case "${HR_DOMAIN:-}" in
     ''|*[!A-Za-z0-9.-]*)
@@ -51,5 +52,5 @@ sed -e "s/__HR_DOMAIN__/${HR_DOMAIN}/g" \
     /opt/keycloak/data/import-template/hr-realm.template.json \
     > /opt/keycloak/data/import/hr-realm.json
 
-chown 1000:0 /opt/keycloak/data/import/hr-realm.json
-exec su-exec 1000:0 /opt/keycloak/bin/kc.sh "$@"
+chmod 600 /opt/keycloak/data/import/hr-realm.json
+exec /opt/keycloak/bin/kc.sh "$@"

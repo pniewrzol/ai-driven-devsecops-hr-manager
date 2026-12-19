@@ -60,10 +60,9 @@ assert all(p["host_ip"]=="127.0.0.1" for p in c["services"]["caddy"]["ports"])
 ' || die "Niebezpieczna lub niepoprawna konfiguracja Compose."
 log "Sekrety lokalne"
 sh ./scripts/create-local-secrets.sh
-# Keep secrets 0600 for the operator. FastAPI runs as UID 10001 and needs
-# explicit access to its bind-mounted files. Keycloak reads secrets only in
-# its root bootstrap entrypoint and immediately drops to UID 1000.
-setfacl -m u:10001:r deploy/secrets/hr-db-app-password deploy/secrets/keycloak-api-client-secret deploy/secrets/keycloak-iam-client-secret deploy/secrets/hr-db-owner-password
+# File-backed Compose secrets retain host ownership. Grant scoped read ACLs
+# for app/migrations (UID 10001) and non-root Keycloak (UID 1000).
+compose config --format json | python3 scripts/local-secret-acl.py
 log "Pobieranie czterech wersjonowanych obrazów GHCR"
 compose pull app db identity-db keycloak caddy || die "GHCR niedostępny, brak pakietów lub wymagane docker login ghcr.io."
 log "Lokalny certyfikat Caddy"

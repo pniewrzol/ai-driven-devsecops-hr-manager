@@ -4,7 +4,9 @@
 
 requirements.txt zawiera wersje bezpośrednich i przechodnich zależności wykonawczych zweryfikowane w CI PR #47. requirements-dev.txt przypina dodatkowe pakiety testowe. Zakres: Python 3.12 na Linux; nie jest to lockfile z hashami artefaktów ani gwarancja identycznego obrazu bit po bicie. Aktualizacje grupujemy w PR, uruchamiamy testy oraz skany. Nie podnosimy FastAPI i OpenTelemetry niezależnie bez sprawdzenia kompatybilności.
 
-CI rozwiązuje zależności, sprawdza je pip-audit, przekazuje listę do budowania i publikuje przetestowane obrazy bez ponownego budowania. Dependabot proponuje aktualizacje pip i GitHub Actions; nie scala ich automatycznie. Przed akceptacją sprawdzamy zgodność wszystkich przypiętych wersji.
+CI rozwiązuje zależności, sprawdza je pip-audit, przekazuje listę do budowania i publikuje przetestowane obrazy bez ponownego budowania. Dependabot proponuje aktualizacje pip, npm i GitHub Actions; nie scala ich automatycznie. Przed akceptacją sprawdzamy zgodność wszystkich przypiętych wersji.
+
+Audyt źródeł wykonuje `npm audit` dla głównego lockfile (w tym zależności testowych) i osobno dla dokładnej wersji vendored Keycloak JS odczytanej z jej metadanych. W drugim przypadku lockfile powstaje wyłącznie w tymczasowym katalogu audytu i jest zachowany w raporcie; instalacja nie wykonuje skryptów npm ani nie trafia do obrazu. Porównujemy bajty wszystkich vendored modułów JS z pakietem npm. Podatności HIGH/CRITICAL oraz błędy audytu lub niezgodność plików blokują CI. Aktualizację biblioteki vendored wykonujemy świadomie wraz z testami portalu, nie przez automatyczną podmianę plików.
 
 ## Publikacja
 

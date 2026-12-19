@@ -27,7 +27,7 @@ Oczekiwana rewizja migracji dla obecnego kalendarza to `20261213_08`. Jeśli baz
 
 ## 3. Pierwsze uruchomienie
 
-Zaczynamy od [instrukcji głównej](../../README.md). Jeżeli to nowa instalacja, skrypt `scripts/local-compose-up.sh` przygotowuje sekrety i lokalne HTTPS. Wymaga narzędzia `setfacl` (pakiet `acl`); nadaje UID 10001 prawo odczytu jedynie wymaganych plików sekretów.
+Zaczynamy od [instrukcji głównej](../../README.md). Jeżeli to nowa instalacja, skrypt `scripts/local-compose-up.sh` przygotowuje sekrety i lokalne HTTPS. Wymaga narzędzia `setfacl` (pakiet `acl`); nadaje UID 10001 (app i migracje) oraz UID 1000 (Keycloak) prawo odczytu jedynie wymaganych plików sekretów.
 
 OpenAPI, Swagger i ReDoc są domyślnie wyłączone. Wyłącznie dla lokalnej pracy deweloperskiej można ustawić `HR_ENABLE_OPENAPI=true` w `.env` i odtworzyć kontener app. Warianty Demo i Remote Demo wymuszają wyłączenie.
 
