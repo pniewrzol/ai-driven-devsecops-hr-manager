@@ -12,6 +12,7 @@ def test_only_complete_verified_release_has_manifest(monkeypatch, tmp_path, fail
     output = tmp_path / "release.json"
     pulled = []
     digest = "sha256:" + "b" * 64
+    config = "sha256:" + "d" * 64
 
     def pull(cmd, check):
         assert cmd[:2] == ["docker", "pull"] and check
@@ -21,10 +22,10 @@ def test_only_complete_verified_release_has_manifest(monkeypatch, tmp_path, fail
 
     def inspect(ref):
         if ref in [local for local, _ in release.IMAGES.values()]:
-            return {"Id": digest}
+            return {"Id": config}
         assert ref == pulled[-1]
         name = ref.split("@")[0].removesuffix(":" + sha)
-        image = {"Id": digest, "RepoDigests": [name + "@" + digest, "other@" + digest]}
+        image = {"Id": config, "RepoDigests": [name + "@" + digest, "other@" + digest]}
         if len(pulled) == 4:
             if failure == "different":
                 image["Id"] = "sha256:" + "c" * 64
@@ -47,6 +48,7 @@ def test_only_complete_verified_release_has_manifest(monkeypatch, tmp_path, fail
     assert set(data["images"]) == {"app", "postgres", "keycloak", "caddy"}
     assert pulled == [repository + suffix + ":" + sha for suffix in ("", "-postgres", "-keycloak", "-caddy")]
     for image in data["images"].values():
+        assert image["image_id"] == config
         assert image["digest_ref"] == image["tag"].removesuffix(":" + sha) + "@" + digest
     with pytest.raises(ValueError):
         release.verify(repository, sha, output)

@@ -8,32 +8,31 @@ revision=$3
 override=$(realpath "$4")
 source "$here/g4-common.sh"
 g4_init "$1"
-python3 "$here/g4_release.py" "$manifest" "$revision" --check-local
 [[ "$(git rev-parse HEAD)" == "$revision" ]]
 [[ -f .g4-images.json ]] && cmp -s .g4-images.json "$override" || g4_die 'approved override must match persistent .g4-images.json'
-python3 - "$manifest" "$override" "$here" "$revision" <<'PY'
-import sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[3])
-from g4_release import load_manifest, validate_override
-validate_override(load_manifest(Path(sys.argv[1]), sys.argv[4]), Path(sys.argv[2]))
-PY
 compose config --quiet
+containers=()
 for svc in app db identity-db keycloak caddy; do
   id=$(compose ps -q "$svc")
   [[ -n "$id" && "$id" != *$'\n'* ]]
-  expected=$(python3 - "$manifest" "$svc" <<'PY'
-import json,sys
-key = "postgres" if sys.argv[2] in ("db","identity-db") else sys.argv[2]
-print(json.load(open(sys.argv[1]))["images"][key]["image_id"])
-PY
-)
-  [[ "$(docker inspect --format '{{.Image}}' "$id")" == "$expected" ]]
-  [[ "$(docker inspect --format '{{.State.Running}}' "$id")" == true ]]
-  if [[ "$svc" != caddy ]]; then
-    [[ "$(docker inspect --format '{{.State.Health.Status}}' "$id")" == healthy ]]
-  fi
+  containers+=("$svc" "$id")
 done
+python3 - "$manifest" "$override" "$here" "$revision" "${containers[@]}" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[3])
+from g4_release import load_manifest, validate_override, check_images, check_container
+images = load_manifest(Path(sys.argv[1]), sys.argv[4])
+validate_override(images, Path(sys.argv[2]))
+local_ids = check_images(images)
+for service, container_id in zip(sys.argv[5::2], sys.argv[6::2], strict=True):
+    result = subprocess.run(["docker", "inspect", "--type", "container", container_id],
+                            check=True, capture_output=True, text=True)
+    row, = json.loads(result.stdout)
+    check_container(service, row, images, local_ids)
+PY
 [[ "$(compose exec -T app id -u)" == 10001 ]]
 [[ "$(compose exec -T db psql -X -U hr_owner -d hr -v ON_ERROR_STOP=1 -tAc 'SELECT version_num FROM alembic_version;')" == 20261213_08 ]]
 compose exec -T app python -m app.readiness

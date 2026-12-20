@@ -5,6 +5,11 @@ from pathlib import Path
 import re
 import subprocess
 
+if __package__:
+    from .image_identity import config_id
+else:
+    from image_identity import config_id
+
 REPOSITORY = "ghcr.io/pniewrzol/ai-driven-devsecops-hr-manager"
 SUFFIXES = {"app": "", "postgres": "-postgres", "keycloak": "-keycloak", "caddy": "-caddy"}
 SERVICES = {"app": "app", "db": "postgres", "identity-db": "postgres", "keycloak": "keycloak", "caddy": "caddy"}
@@ -49,14 +54,32 @@ def load_manifest(path, revision):
 
 
 def check_images(images, pull=False):
+    local_ids = {}
     for key, image in images.items():
         ref = image["digest_ref"]
         if pull:
             subprocess.run(["docker", "pull", ref], check=True)
         result = subprocess.run(["docker", "image", "inspect", ref], check=True, capture_output=True, text=True)
         actual, = json.loads(result.stdout)
-        if actual["Id"] != image["image_id"] or ref not in actual.get("RepoDigests", []):
+        if ref not in actual.get("RepoDigests", []):
+            raise ValueError(f"{key}: repository digest mismatch")
+        if config_id(actual, ref.rsplit("@", 1)[1]) != image["image_id"]:
             raise ValueError(f"{key}: downloaded image differs from approved manifest")
+        local_ids[key] = actual["Id"]
+    return local_ids
+
+
+def check_container(service, row, images, local_ids):
+    """Bind the running container to the exact verified digest and image identity."""
+    key = SERVICES[service]
+    expected = images[key]
+    if (row["Config"]["Image"] != expected["digest_ref"]
+            or row["Image"] not in (local_ids[key], expected["image_id"])):
+        raise ValueError(f"{service}: container does not use approved image")
+    if row["State"]["Running"] is not True:
+        raise ValueError(f"{service}: container is not running")
+    if service != "caddy" and row["State"].get("Health", {}).get("Status") != "healthy":
+        raise ValueError(f"{service}: container is not healthy")
 
 
 def expected_override(images):
