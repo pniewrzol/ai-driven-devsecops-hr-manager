@@ -137,6 +137,8 @@ test('Pusty pulpit pokazuje saldo i prowadzi do kalendarza obsługiwanego klawia
     const days = grid.locator('.calendar-day');
     await days.first().waitFor();
     assert.equal(await days.count(),31);
+    assert.equal(await days.first().getAttribute('data-date'),'2026-12-01');
+    assert.match(await days.first().getAttribute('aria-label'),/^1[, ]/);
     await days.nth(23).press('ArrowRight');
     assert.ok(await days.nth(24).evaluate(el => el === document.activeElement));
     await page.keyboard.press('Enter');
@@ -148,7 +150,7 @@ test('Pusty pulpit pokazuje saldo i prowadzi do kalendarza obsługiwanego klawia
       await checkView(page,'calendar-'+width);
       assert.ok(await days.evaluateAll(items => items.every(el => el.scrollWidth <= el.clientWidth + 1)));
       const violations = await grid.evaluate(async el => {
-        const audit = await window.axe.run(el,{runOnly:['aria-required-children','aria-allowed-attr','button-name','color-contrast']});
+        const audit = await window.axe.run(el,{runOnly:['aria-required-children','aria-allowed-attr','button-name','color-contrast','label-content-name-mismatch']});
         return audit.violations.map(v=>v.id);
       });
       assert.deepEqual(violations,[]);

@@ -7,8 +7,8 @@ const source = fs.readFileSync('app/web/leave-ui.js', 'utf8');
 const start = source.indexOf('// Polish plural form');
 const stop = source.indexOf('export function createLeaveUI', start);
 assert(start >= 0 && stop > start, 'The calendar helpers must remain defined');
-const helpers = vm.runInNewContext(source.slice(start, stop) + '\n({requestCountLabel,calendarEventClass})');
-const {requestCountLabel, calendarEventClass} = helpers;
+const helpers = vm.runInNewContext(source.slice(start, stop) + '\n({requestCountLabel,calendarEventClass,calendarAccessibleLabel})');
+const {requestCountLabel, calendarEventClass, calendarAccessibleLabel} = helpers;
 
 test('Polish singular/paucal/plural counts including teens and hundreds', () => {
   const cases = [
@@ -66,4 +66,15 @@ test('Holiday names are shortened only in tiles, not in detailed view', () => {
   assert.equal(label('Drugi dzień Bożego Narodzenia'), 'Drugi dzień świąt');
   assert.equal(label('Boże Narodzenie'), 'Boże Narodzenie');
   assert.ok(source.includes("day.name+' ('"));
+});
+
+test('Calendar accessible names start with the visible label and preserve context', () => {
+  assert.equal(calendarAccessibleLabel(1,'2026-12-01',null,0,[]),
+    '1, 2026-12-01, 0 wniosków');
+  assert.equal(calendarAccessibleLabel(24,'2026-12-24','Wigilia Bożego Narodzenia',2,['Urlop','Praca zdalna']),
+    '24 Wigilia 2 wnioski, 2026-12-24, Wolne, Wigilia Bożego Narodzenia, Urlop; Praca zdalna');
+  assert.equal(calendarAccessibleLabel(26,'2026-12-26','Drugi dzień Bożego Narodzenia',0,[]),
+    '26 Drugi dzień świąt, 2026-12-26, Wolne, Drugi dzień Bożego Narodzenia, 0 wniosków');
+  assert.match(source, /button\.dataset\.date=dateString/);
+  assert.match(source, /button\.setAttribute\('aria-label',calendarAccessibleLabel\(/);
 });

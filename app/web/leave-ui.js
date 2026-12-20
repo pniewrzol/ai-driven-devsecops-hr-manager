@@ -21,6 +21,20 @@ function holidayTileLabel(name){
  if(name==='Drugi dzień Bożego Narodzenia')return 'Drugi dzień świąt';
  return name;
 }
+// WCAG 2.5.3: start with the tile's visible label, then add context.
+function calendarAccessibleLabel(day,dateString,holiday,eventCount,eventNames){
+ const visible=[String(day)];
+ if(holiday)visible.push(holidayTileLabel(holiday));
+ if(eventCount)visible.push(requestCountLabel(eventCount));
+ const context=[dateString];
+ if(holiday){
+   context.push('Wolne');
+   if(holiday!==holidayTileLabel(holiday))context.push(holiday);
+ }
+ if(!eventCount)context.push('0 wniosków');
+ if(eventNames.length)context.push(eventNames.join('; '));
+ return visible.join(' ')+', '+context.join(', ');
+}
 export function createLeaveUI(deps) {
  const el = id => document.getElementById(id);
  const {api, notice, render, getAccount, getEmployees, getCurrentEmployee, dateText} = deps;
@@ -184,6 +198,7 @@ export function createLeaveUI(deps) {
      const events=listing.items.filter(x=>x.start_date<=dateString&&x.end_date>=dateString);
      const button=node('button',String(day),'calendar-day');
      button.type='button';
+     button.dataset.date=dateString;
      if(new Date(monthYear,monthNumber-1,day).getDay()%6===0)button.classList.add('is-weekend');
      if(dayOff)button.classList.add('is-dayoff');
      const eventClass=calendarEventClass(events);
@@ -193,14 +208,14 @@ export function createLeaveUI(deps) {
      if(dayOff){
        const holiday=node('span',holidayTileLabel(dayOff.name),'calendar-indicator calendar-holiday-name');
        holiday.title=dayOff.name;
-       button.append(holiday);
+       button.append(' ',holiday);
      }
      if(events.length){
        const count=node('span',requestCountLabel(events.length),'calendar-indicator calendar-count');
        count.dataset.count=String(events.length);
-       button.append(count);
+       button.append(' ',count);
      }
-     button.setAttribute('aria-label',dateString+(dayOff?', '+dayOff.name:'')+', '+requestCountLabel(events.length)+' widocznych'+(events.length?', '+events.map(eventName).join('; '):''));
+     button.setAttribute('aria-label',calendarAccessibleLabel(day,dateString,dayOff?.name,events.length,events.map(eventName)));
      button.addEventListener('click',async()=>{
        const request=++dayRequest;
        const params=new URLSearchParams({date_from:dateString,date_to:dateString,page_size:'100'});

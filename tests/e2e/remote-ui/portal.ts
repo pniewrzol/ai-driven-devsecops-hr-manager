@@ -175,11 +175,11 @@ export async function calendar(s: Session, day: string) {
   const monthNumber = (date: string) => year(date) * 12 + Number(date.slice(5, 7));
   const month = monthNumber(day);
   for (let i = 0; i < 38; i++) {
-    const current = (await tile.first().getAttribute('aria-label'))!.slice(0, 10);
-    if (monthNumber(current) === month) return tile.and(s.page.locator('[aria-label^="' + day + '"]'));
+    const current = (await tile.first().getAttribute('data-date'))!;
+    if (monthNumber(current) === month) return tile.and(s.page.locator('[data-date="' + day + '"]'));
     const direction = monthNumber(current) < month ? '#calendarNext' : '#calendarPrev';
     await s.page.locator(direction).click();
-    await expect(tile.first()).not.toHaveAttribute('aria-label', new RegExp('^' + current));
+    await expect(tile.first()).not.toHaveAttribute('data-date', current);
   }
   throw new Error('Calendar target out of navigation range: ' + day);
 }
