@@ -57,7 +57,7 @@ jobs:
           echo "$RULES_REVISION" > reports/semgrep-rules-revision.txt
           "$RUNNER_TEMP/scanners/bin/semgrep" scan --config "$rules" \
             --metrics=off --error --strict --time --json --output reports/semgrep-pinned.json \
-            app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py tools/demo-control/app.py tools/demo-control/broker.py tools/demo-control/configure.py tools/demo-control/hr_operations.py
+            app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py tools/demo-control/*.py
           jq -e '(.time.rules | length) >= 6 and (.paths.scanned | length) > 0' reports/semgrep-pinned.json
       - name: Semgrep (findings and scan errors block the build)
         if: ${{ !cancelled() }}
@@ -65,7 +65,7 @@ jobs:
           "$RUNNER_TEMP/scanners/bin/semgrep" scan \
             --config p/security-audit --config p/owasp-top-ten \
             --metrics=off --error --strict --time --json \
-            --output reports/semgrep.json app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py tools/demo-control/app.py tools/demo-control/broker.py tools/demo-control/configure.py tools/demo-control/hr_operations.py
+            --output reports/semgrep.json app/ scripts/*.py migrations/ deploy/keycloak/configure-mfa.py create_account.py tools/demo-control/*.py
           jq -e '(.time.rules | length) > 0 and (.paths.scanned | length) > 0' reports/semgrep.json
           jq -r '.time.rules[]' reports/semgrep.json | LC_ALL=C sort -u > reports/semgrep-rule-ids.txt
           sha256sum reports/semgrep-rule-ids.txt > reports/semgrep-rule-ids.sha256

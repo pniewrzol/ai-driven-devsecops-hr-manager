@@ -39,7 +39,8 @@ W realmie hr administrator może utworzyć osobny poufny klient OIDC `hr-demo-co
 ```bash
 cd tools/demo-control
 python -m unittest discover -s tests -p "*_tests.py" -v
-bash -n install.sh uninstall.sh
+bash -n install.sh
+bash -n uninstall.sh
 ```
 Testy offline używają atrap brokera, nie zmieniają danych. Na VM po instalacji: otwórz panel przez SSH, sprawdź pulpit, audyt i listę kont. Dopiero po kontroli wykonaj podgląd scenariusza i wybranej operacji. Skontroluj efekty w HR Managerze. Nie uruchamiaj E2E podczas operacji.
 
