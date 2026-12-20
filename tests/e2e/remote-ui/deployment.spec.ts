@@ -5,6 +5,9 @@ test('Deployment health, portal assets and Keycloak exposure', { tag: '@smoke' }
     ['/health', 200],
     ['/portal', 200],
     ['/portal/static/favicon.svg', 200],
+    ['/docs', 404],
+    ['/redoc', 404],
+    ['/openapi.json', 404],
     ['/identity/admin/', 403],
     ['/identity/realms/master/.well-known/openid-configuration', 403],
     ['/identity/realms/hr/.well-known/openid-configuration', 200],
@@ -12,6 +15,19 @@ test('Deployment health, portal assets and Keycloak exposure', { tag: '@smoke' }
   for (const [path, status] of paths) {
     const response = await request.get(origin + path, { maxRedirects: 0, timeout: 15_000 });
     expect(response.status(), path).toBe(status);
+    if (path === '/portal') {
+      const headers = response.headers();
+      expect(headers['strict-transport-security']).toMatch(/(?:^|;\s*)max-age=31536000(?:;|$)/i);
+      expect(headers['x-content-type-options']).toBe('nosniff');
+      expect(headers['x-frame-options']).toBe('DENY');
+      expect(headers['referrer-policy']).toBe('same-origin');
+      const csp = headers['content-security-policy'] ?? '';
+      expect(csp).not.toMatch(/'unsafe-inline'|'unsafe-eval'/);
+      for (const directive of ["default-src 'none'", "script-src 'self'", "connect-src 'self'",
+        "frame-ancestors 'none'", "object-src 'none'"]) {
+        expect(csp.split(';').map(value => value.trim())).toContain(directive);
+      }
+    }
     if (path === '/health') expect(await response.json()).toMatchObject({ status: 'ok' });
     if (path.startsWith('/identity/realms/hr/')) {
       expect(await response.json()).toMatchObject({ issuer: origin + '/identity/realms/hr' });
