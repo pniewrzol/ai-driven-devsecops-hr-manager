@@ -114,3 +114,18 @@ def test_runtime_script_allowlist_matches_copy_sources():
 def test_secret_templates_include_iam_client():
     for path in (".env.example", "deploy/remote-demo.env.example"):
         assert "HR_KEYCLOAK_IAM_CLIENT_SECRET_FILE=./deploy/secrets/keycloak-iam-client-secret" in (ROOT / path).read_text()
+
+
+def test_demo_control_security_checks_cover_all_python_entrypoints():
+    workflow = (ROOT / ".github/workflows/security-audit.yml").read_text(encoding="utf-8")
+    scan_targets = [line for line in workflow.splitlines() if "tools/demo-control/*.py" in line]
+    assert len(scan_targets) == 2  # Pinned rules and registry rules.
+    for name in ("approval.py", "approve.py", "broker.py", "app.py"):
+        assert (ROOT / "tools/demo-control" / name).is_file()
+
+
+def test_demo_control_shell_scripts_are_checked_individually():
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    commands = {line.strip() for line in workflow.splitlines()}
+    for name in ("install.sh", "uninstall.sh"):
+        assert f"bash -n tools/demo-control/{name}" in commands

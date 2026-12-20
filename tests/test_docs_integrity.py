@@ -4,7 +4,8 @@ import re
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = [ROOT / "README.md", *ROOT.glob("docs/**/*.md"), *ROOT.glob("phases/**/*.md")]
+DOCS = [ROOT / "README.md", *ROOT.glob("docs/**/*.md"), *ROOT.glob("phases/**/*.md"),
+        *ROOT.glob("tools/**/*.md"), *ROOT.glob("scripts/**/*.md")]
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 
 
@@ -28,7 +29,7 @@ def test_documentation_relative_links_exist():
 def test_documentation_filenames_follow_convention():
     """Dokumenty są po angielsku, małymi literami, w kebab-case."""
     invalid = []
-    for file in [*ROOT.glob("docs/**/*.md"), *ROOT.glob("phases/**/*.md")]:
+    for file in DOCS:
         if file.name == "README.md":
             continue
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*\.md", file.name):
@@ -108,3 +109,8 @@ def test_polish_heading_anchors_and_duplicates():
     assert _github_heading_anchors(text) == {
         "e-bezpieczeństwo--security", "starsze-materiały", "starsze-materiały-1"
     }
+
+
+def test_operational_tool_documentation_is_included():
+    assert ROOT / "tools/demo-control/README.md" in DOCS
+    assert ROOT / "scripts/README.md" in DOCS
