@@ -16,18 +16,25 @@ if (suite !== 'smoke' && process.env.QA_CONFIRM_WRITES !== 'REMOTE_DEMO_ONLY') {
 
 const browsers = browser === 'both' ? ['chromium', 'firefox'] as const
   : [browser as 'chromium' | 'firefox'];
+// Playwright disables Firefox's native PDF viewer by default (downloads instead).
+// These acceptance scenarios intentionally verify the real inline Blob viewer.
+const browserUse = (browserName: 'chromium' | 'firefox') => ({
+  browserName,
+  ...(browserName === 'chromium' ? { channel: 'chromium' } :
+    { launchOptions: { firefoxUserPrefs: { 'pdfjs.disabled': false } } }),
+});
 const smokeProjects = browsers.map(browserName => ({
   name: browserName + '-smoke',
   grep: /@smoke/,
   timeout: 120_000,
-  use: { browserName, ...(browserName === 'chromium' ? { channel: 'chromium' } : {}) },
+  use: browserUse(browserName),
 }));
 const writeProjects = browsers.map(browserName => ({
   name: browserName + '-functional',
   dependencies: smokeProjects.map(project => project.name),
   grep: /@functional/,
   timeout: 120_000,
-  use: { browserName, ...(browserName === 'chromium' ? { channel: 'chromium' } : {}) },
+  use: browserUse(browserName),
 }));
 
 export default defineConfig({
@@ -53,7 +60,7 @@ export default defineConfig({
       name: browserName + '-extended',
       dependencies: smokeProjects.map(project => project.name),
       grep: /@extended/,
-      use: { browserName, ...(browserName === 'chromium' ? { channel: 'chromium' } : {}) },
+      use: browserUse(browserName),
     })) : []),
   ],
 });

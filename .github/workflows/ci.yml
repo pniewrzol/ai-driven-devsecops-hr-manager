@@ -121,18 +121,24 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Install Chromium and dependencies
-        run: bash scripts/ci-browser-tools.sh browsers chromium
+      - name: Install Chromium, Firefox and dependencies
+        run: bash scripts/ci-browser-tools.sh browsers chromium firefox
       - name: Run isolated portal scenarios
         run: |
           set -o pipefail
           mkdir -p reports
           node --test --test-reporter=tap tests/e2e/portal.test.cjs | tee reports/portal-e2e.tap
+      - name: Verify native PDF viewer in isolated Firefox
+        run: |
+          set -o pipefail
+          E2E_BROWSER=firefox node --test --test-name-pattern='E11:' --test-reporter=tap tests/e2e/portal.test.cjs | tee reports/portal-firefox-pdf.tap
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: portal-e2e-report
-          path: reports/portal-e2e.tap
+          path: |
+            reports/portal-e2e.tap
+            reports/portal-firefox-pdf.tap
           retention-days: 30
           if-no-files-found: warn
 

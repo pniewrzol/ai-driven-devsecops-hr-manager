@@ -43,6 +43,7 @@ export function createLeaveUI(deps) {
  const labels=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
  const weekdays=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
  let leavePage=1,approvalPage=1,historyPage=1;
+ let leaveRequest=0;
  let monthYear=new Date().getFullYear(),monthNumber=new Date().getMonth()+1;
  let selectedDay=null;
  let dayRequest=0;
@@ -82,9 +83,14 @@ export function createLeaveUI(deps) {
    host.append(previous,caption,next);
  }
  async function loadLeavePage(){
+   const request=++leaveRequest;
    const params=paramsFromForm('leaveSearchForm');
    params.set('page',String(leavePage));
-   const result=await api('/leaves/search?'+params.toString());
+   let result;
+   try{result=await api('/leaves/search?'+params.toString());}
+   catch(error){if(request!==leaveRequest)return;throw error;}
+   // An older navigation/refresh request must not overwrite newer filters.
+   if(request!==leaveRequest)return;
    render('allRequests',result.items);
    addPager('leavePagination',result,async next=>{
      leavePage=next;
@@ -268,7 +274,7 @@ export function createLeaveUI(deps) {
  el('leaveSearchForm').addEventListener('submit',async e=>{
    e.preventDefault();leavePage=1;try{await loadLeavePage();}catch(err){notice(err.message,true);}
  });
- el('leaveSearchForm').addEventListener('reset',()=>{leavePage=1;window.setTimeout(()=>loadLeavePage().catch(e=>notice(e.message,true)),0);});
+ el('leaveSearchForm').addEventListener('reset',()=>{leavePage=1;leaveRequest++;window.setTimeout(()=>loadLeavePage().catch(e=>notice(e.message,true)),0);});
  el('approvalSearchForm').addEventListener('submit',async e=>{
    e.preventDefault();approvalPage=1;historyPage=1;try{await loadApprovalPage();}catch(err){notice(err.message,true);}
  });

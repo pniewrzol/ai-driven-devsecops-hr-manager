@@ -35,7 +35,11 @@ before(async () => {
   if (!ready) throw Error(`Test server did not start: ${errors}`);
   const engine = process.env.E2E_BROWSER || 'chromium';
   if (engine === 'firefox' || engine === 'webkit') {
-    browser = await (engine === 'webkit' ? webkit : firefox).launch({headless:true});
+    browser = await (engine === 'webkit' ? webkit : firefox).launch({
+      headless:true,
+      // Exercise the same native PDF viewer as the remote Firefox QA project.
+      ...(engine === 'firefox' ? {firefoxUserPrefs:{'pdfjs.disabled':false}} : {}),
+    });
   } else if (engine === 'chromium') {
     browser = await chromium.launch({headless:true, ...(process.env.E2E_BROWSER_PATH ? {executablePath: process.env.E2E_BROWSER_PATH} : {channel:'chromium'})});
   } else {
